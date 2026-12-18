@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const z = require('../public/scanner');
+const z = require('../public/vendor/scanner');
 const { cleanSerial, readLabel } = require('../public/mobile');
 
 function qr(text) {

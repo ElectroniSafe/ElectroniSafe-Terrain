@@ -59,7 +59,6 @@
 .rt-queue small,
 .rt-stop small,
 .rt-choice small,
-.rt-radio,
 .rt-note,
 .rt-config small,
 #rt-plan small,
@@ -149,8 +148,7 @@
   cursor: default;
 }
 .rt-stop:not(:disabled):hover,
-.rt-choice:hover,
-.rt-radio:hover {
+.rt-choice:hover {
   background: var(--raised);
 }
 .rt-stop > span:first-child {
@@ -220,22 +218,6 @@
   justify-content: start;
   padding: 9px;
 }
-.rt-radio {
-  display: flex;
-  align-items: start;
-  gap: 12px;
-  cursor: pointer;
-  padding: 12px;
-  border-radius: 8px;
-  border: 1px solid var(--stroke);
-  margin: 8px 0;
-}
-.rt-radio b {
-  display: block;
-  color: var(--ink);
-  font-size: 14px;
-}
-.rt-radio input,
 .rt-choice input {
   width: 18px;
   height: 18px;

@@ -1,6 +1,6 @@
 # ElectroniSafe Terrain · Licence Pro hors ligne
 
-Terrain fonctionne sans abonnement avec **un responsable et trois techniciens actifs**. Pour activer des options Pro, le responsable importe un fichier signé. La vérification se fait sur le serveur de l’installateur, sans accès à Internet. Les droits sur le code restent ceux de la [licence AGPL-3.0-only](LICENSE), indépendamment des options commerciales.
+Terrain fonctionne sans abonnement avec **un responsable et trois techniciens actifs**. Pour activer des options Pro, le responsable importe un fichier signé. La vérification se fait sur le serveur de l’installateur, sans accès à Internet. Les droits sur le code restent ceux de la [licence AGPL-3.0-only](../LICENSE), indépendamment des options commerciales.
 
 ## Activation par le responsable
 
@@ -52,6 +52,6 @@ La signature relève du service d’émission externe. Les anciennes attestation
 
 ## Clés de l’éditeur et limites du contrôle local
 
-L’éditeur intègre les clés publiques Ed25519 au format PEM SPKI dans [lib/licence.js](lib/licence.js). Pour une rotation, une mise à jour peut accepter simultanément l’ancienne et la nouvelle clé. Une mise à jour ultérieure retire l’ancienne après renouvellement des licences concernées. L’injection d’une clé dans `service()` est réservée aux tests, avec des clés éphémères en mémoire.
+L’éditeur intègre les clés publiques Ed25519 au format PEM SPKI dans [lib/licence.js](../lib/licence.js). Pour une rotation, une mise à jour peut accepter simultanément l’ancienne et la nouvelle clé. Une mise à jour ultérieure retire l’ancienne après renouvellement des licences concernées. L’injection d’une clé dans `service()` est réservée aux tests, avec des clés éphémères en mémoire.
 
 Le contrôle dépend de l’horloge du serveur et des clés de la version installée. Hors ligne, la révocation immédiate à distance et la détection des copies entre installations de même raison sociale sont impossibles.

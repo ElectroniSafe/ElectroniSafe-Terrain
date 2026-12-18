@@ -60,4 +60,4 @@ Avant une mise en service, remplir la [fiche d’essai sur Android et iPhone](ES
 
 Lors d’une modification des ressources de l’interface, vérifier les listes fermées dans `public/sw.js`, puis changer le nom de version du cache. Fermer puis rouvrir les fenêtres de l’application pour activer la nouvelle version. Tester une nouvelle préparation en ligne. Les tests de cohérence s’exécutent avec `node --test test/mobile.test.js`.
 
-Le module `public/scanner.js` est une copie inchangée de `umd/index.min.js` du paquet navigateur `@zxing/library@0.23.0`. L’exécution côté serveur ne requiert aucune installation de dépendance npm. Les licences sont fournies dans [LICENSE-Scanner.txt](LICENSE-Scanner.txt).
+Le module `public/vendor/scanner.js` est une copie inchangée de `umd/index.min.js` du paquet navigateur `@zxing/library@0.23.0`. L’exécution côté serveur ne requiert aucune installation de dépendance npm. Les licences sont fournies dans [LICENSE-Scanner.txt](../public/vendor/LICENSE-Scanner.txt).

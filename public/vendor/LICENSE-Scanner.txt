@@ -1,5 +1,5 @@
 ZXing JS library 0.23.0, https://github.com/zxing-js/library
-Bundle navigateur UMD inchangé, index.min.js, servi depuis /scanner.js.
+Bundle navigateur UMD inchangé, index.min.js, servi depuis /vendor/scanner.js.
 
                                  Apache License
                            Version 2.0, January 2004

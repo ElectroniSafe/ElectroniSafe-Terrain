@@ -907,7 +907,7 @@ if (typeof window !== 'undefined')
       if (!decoder)
         decoder = new Promise((resolve, reject) => {
           const script = document.createElement('script');
-          script.src = '/scanner.js';
+          script.src = '/vendor/scanner.js';
           script.onload = () => resolve(window.ZXing);
           script.onerror = () => {
             decoder = null;

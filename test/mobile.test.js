@@ -111,7 +111,7 @@ test('service worker limité aux fichiers statiques publiés, sans requêtes ni 
     '/mobile.js',
     '/mobile.css',
     '/manifest.webmanifest',
-    '/scanner.js',
+    '/vendor/scanner.js',
     '/temps.js',
   ]) {
     assert(accepts({ method: 'GET', url: origin + path }));
@@ -146,7 +146,7 @@ test('manifeste installable et images déclarées aux bonnes dimensions', () => 
   }
 });
 test('lecteur local, extraction du numéro, rejet des liens et caractères de contrôle', () => {
-  const z = require('../public/scanner');
+  const z = require('../public/vendor/scanner');
   assert.equal(typeof z.MultiFormatReader, 'function');
   assert.equal(tour.cleanSerial('S/N: 109-7A'), '109-7A');
   assert.equal(tour.cleanSerial('0000007'), '0000007');

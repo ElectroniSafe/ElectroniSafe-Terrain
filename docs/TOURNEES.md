@@ -43,3 +43,5 @@ Renseigner les variables dans l’environnement du processus serveur, puis redé
 | `TERRAIN_GEOCODER_KEY`, `TERRAIN_ROUTER_KEY`, `TERRAIN_TILE_KEY` | Facultatives. Chaque service reçoit uniquement sa clé dans l’en-tête `X-API-Key`, en HTTPS. |
 
 Privilégier HTTPS. Les URL avec identifiants, paramètres ou fragment sont refusées. Ne jamais déposer une clé dans les sources, les journaux ou la fiche client. Sans service d’adresses, placer le repère à la main. Sans tuiles, vérifier et saisir directement les coordonnées. Sans service routier, les trajets concernés restent inconnus et Terrain signale le manque au responsable. La [cartographie Europe](LICENCE-PRO.md) n’a pas encore d’adresse éditeur.
+
+Depuis la racine du dépôt, `node scripts/communes.js --check` vérifie hors ligne le nombre de lignes et le SHA-256. Pour régénérer le fichier, utiliser `node scripts/communes.js --from communes.json` avec l’extraction archivée ou `node scripts/communes.js --download` pour interroger explicitement la source publique. Si elle a changé, utiliser `--output candidat.tsv` et examiner les écarts avant de mettre à jour la date et les empreintes du [script](../scripts/communes.js).

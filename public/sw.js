@@ -1,6 +1,6 @@
 'use strict';
 // Incrémenter à chaque publication de l’interface. Aucun fichier métier ne figure dans ces listes.
-const CACHE = 'terrain-interface-v3-12';
+const CACHE = 'terrain-interface-v3-13';
 const shell = [
   '/',
   '/index.html',
@@ -31,7 +31,7 @@ const shell = [
   '/forms.js',
   '/mission.js',
   '/mobile.js',
-  '/scanner.js',
+  '/vendor/scanner.js',
   '/logo.png',
   '/terrain192.png',
   '/terrain512.png',
