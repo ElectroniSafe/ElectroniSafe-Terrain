@@ -1,0 +1,301 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const { createServer } = require('../server');
+
+const day = { date: '2099-02-04', userId: 'u1' };
+const request = (ids, options) => ({ ...day, ids, start: '08:30', end: '17:30', limit: 5, ...options });
+const base = { city: 'Chambéry', lat: 45.565, lng: 5.918 };
+const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0);
+const clock = ({ time }) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+async function fixture(t) {
+  // Seul le client de test peut joindre le serveur local. Aucun appel de cartographie externe.
+  const send = globalThis.fetch;
+  const external = t.mock.method(globalThis, 'fetch', () => assert.fail('Requête externe inattendue.'));
+  const server = createServer({ filename: ':memory:', demo: true });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  t.after(async () => {
+    server.close();
+    await once(server, 'close');
+    assert.equal(external.mock.callCount(), 0);
+  });
+  function session() {
+    let cookie;
+    return async (path, body, status = 200, method = body === undefined ? 'GET' : 'POST') => {
+      const headers = { origin, 'content-type': 'application/json' };
+      if (cookie) headers.cookie = cookie;
+      const res = await send(origin + '/api/' + path, { method, headers, body: JSON.stringify(body) });
+      if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0];
+      const data = await res.json();
+      assert.equal(res.status, status, method + ' ' + path + ' → ' + JSON.stringify(data).slice(0, 200));
+      return data;
+    };
+  }
+  const boss = session(),
+    tech = session();
+  const { me } = await boss('state');
+  await tech('demo', { id: day.userId });
+  const site = async (n, fields = {}) =>
+    (
+      await boss('clients', {
+        name: 'Site ' + n,
+        city: 'Chambéry',
+        zip: '73000',
+        address: n + ' rue de test',
+        contact: 'Contact confidentiel',
+        maintenanceMinutes: 45,
+        installationMinutes: 100,
+        ...fields,
+      })
+    ).id;
+  const visit = async (clientId, fields = {}) =>
+    (
+      await boss('jobs', {
+        clientId,
+        type: 'Maintenance',
+        status: 'planned',
+        userId: null,
+        date: '2099-02-05',
+        time: '09:00',
+        notes: 'Consigne confidentielle',
+        ...fields,
+      })
+    ).id;
+  const jobs = async (ids) => (await boss('state')).jobs.filter((j) => ids.includes(j.id));
+  const audit = async (action) =>
+    (await boss('security/audit')).items.filter((e) => e.action === action && e.actor === me.id);
+  return { boss, tech, site, visit, jobs, audit };
+}
+
+test('six sites à Chambéry et un à Albertville, cinq arrêts proches proposés sans réservation préalable', async (t) => {
+  const { boss, tech, site, visit, jobs, audit } = await fixture(t);
+  const far = await visit(await site(1, { city: 'Albertville', zip: '73200' }));
+  const ids = [far];
+  for (let n = 2; n <= 7; n++) ids.push(await visit(await site(n)));
+  const before = await jobs(ids);
+  assert.ok(before.every((j) => j.userId === null));
+  const plan = await boss('routes/preview', request(ids));
+  assert.ok(plan.token);
+  assert.equal(plan.stops.length, 5);
+  assert.equal(new Set(plan.stops.map((s) => s.clientId)).size, 5);
+  for (const stop of plan.stops) {
+    assert.ok(stop.proposed && ids.includes(stop.id) && stop.id !== far);
+    assert.equal(stop.precision, 'city');
+    assert.equal(stop.city, 'Chambéry');
+    assert.equal(stop.date, day.date);
+    assert.equal(stop.due, '2099-02-05');
+  }
+  assert.equal(plan.work, 5 * 45);
+  assert.equal(plan.legs.length, 4);
+  assert.ok(plan.km > 0 && plan.minutes > 0);
+  assert.equal(plan.km, sum(plan.legs, 'km'));
+  assert.equal(plan.minutes, sum(plan.legs, 'minutes'));
+  for (const [i, leg] of plan.legs.entries()) {
+    const a = plan.stops[i],
+      b = plan.stops[i + 1];
+    assert.equal(leg.from, a.id);
+    assert.equal(leg.to, b.id);
+    assert.ok(clock(a) + a.duration + leg.minutes <= clock(b));
+  }
+  assert.deepEqual(await jobs(ids), before);
+  assert.deepEqual((await tech('routes/day', day)).stops, []);
+  assert.deepEqual(await audit('affectation-tournee'), []);
+  const { token } = plan;
+  await tech('routes/apply', { token }, 403);
+  const result = await boss('routes/apply', { token });
+  assert.equal(result.count, 5);
+  await boss('routes/apply', { token }, 409);
+  const after = await jobs(ids);
+  const log = await audit('affectation-tournee');
+  assert.equal(log.length, 5);
+  for (const j of before) {
+    const updated = after.find((a) => a.id === j.id);
+    const stop = plan.stops.find((s) => s.id === j.id);
+    if (!stop) assert.deepEqual(updated, j);
+    else {
+      assert.equal(updated.version, j.version + 1);
+      assert.equal(updated.userId, day.userId);
+      assert.equal(updated.date, day.date);
+      assert.equal(updated.time, stop.time);
+      assert.ok(log.some((e) => e.resource === 'jobs' && e.target === j.id));
+    }
+  }
+  const route = await tech('routes/day', day);
+  assert.deepEqual(route, await boss('routes/day', day));
+  assert.deepEqual(
+    route.stops.map((s) => s.id),
+    plan.stops.map((s) => s.id),
+  );
+  assert.deepEqual(route.legs, plan.legs);
+  assert.equal(route.work, plan.work);
+  assert.doesNotMatch(JSON.stringify(route), /confidenti|hourlyRate|contact|email|notes/);
+});
+
+test('la tournée personnelle reste privée et la configuration reste réservée au responsable', async (t) => {
+  const { boss, tech, site, visit, audit } = await fixture(t);
+  const id = await visit(await site(1));
+  await boss('droits/assign', {
+    id: day.userId,
+    profile: 'chef',
+    overrides: { creer_modifier_sites_clients: true },
+    version: 0,
+  });
+  const settings = { mode: 'local', base, version: 0 };
+  await tech('routes/settings', settings, 403);
+  await tech('routes/search', { q: 'Rue de test' }, 403);
+  await tech('routes/preview', request([id]), 403);
+  await tech('routes/day', { ...day, userId: 'u2' }, 403);
+  await tech('routes/day', { ...day, userId: 'u0' }, 403);
+  assert.ok(!(await tech('state')).jobs.some((j) => j.id === id));
+  await boss('routes/settings', { ...settings, mode: 'inconnu' }, 400);
+  await boss('routes/settings', { ...settings, base: { ...base, lat: 100 } }, 400);
+  const saved = await boss('routes/settings', settings);
+  assert.equal(saved.version, 1);
+  await boss('routes/settings', { ...settings, base: null }, 409);
+  const proposal = await boss('routes/preview', request([id]));
+  assert.equal(proposal.legs.length, 2);
+  assert.equal(proposal.legs[0].from, 'base');
+  assert.equal(proposal.legs[1].to, 'base');
+  assert.ok(proposal.minutes > 0);
+  await boss('routes/settings', { version: saved.version, mode: 'ign', base: null });
+  await boss('routes/apply', { token: proposal.token }, 409);
+  assert.equal((await audit('reglages-tournees')).length, 2);
+});
+
+test('les durées par site alimentent la proposition, une modification invalide le calcul', async (t) => {
+  const { boss, tech, site, visit, jobs } = await fixture(t);
+  const a = await site(1),
+    b = await site(2);
+  const fixed = await visit(a, { ...day, type: 'Installation', time: '11:00' });
+  const pending = await visit(b);
+  const assigned = await visit(b, { ...day, date: '2099-02-07' });
+  const override = await visit(b, { duration: 35, date: '2099-03-08' });
+  const proposal = await boss('routes/preview', request([pending]));
+  assert.equal(proposal.work, 145);
+  assert.equal(proposal.stops.find((j) => j.id === fixed).time, '11:00');
+  assert.equal(proposal.stops.find((j) => j.id === fixed).duration, 100);
+  assert.ok(proposal.legs.every((leg) => !leg.conflict));
+  const saved = (await boss('state')).clients.find((c) => c.id === b);
+  await boss('droits/assign', {
+    id: day.userId,
+    profile: 'chef',
+    overrides: { creer_modifier_sites_clients: true },
+    version: 0,
+  });
+  for (const patch of [{ maintenanceMinutes: 60 }, { installationMinutes: 60 }, { lat: 45.56, lng: 5.92 }])
+    await tech('clients/' + b, { ...saved, ...patch }, 403, 'PUT');
+  await boss('clients/' + b, { ...saved, maintenanceMinutes: 0 }, 400, 'PUT');
+  await boss('clients/' + b, { ...saved, maintenanceMinutes: 65 }, 200, 'PUT');
+  await boss('routes/apply', { token: proposal.token }, 409);
+  const changed = await jobs([pending, assigned, override]);
+  assert.equal(changed.find((j) => j.id === pending).duration, 65);
+  assert.equal(changed.find((j) => j.id === assigned).duration, 45);
+  assert.equal(changed.find((j) => j.id === override).duration, 35);
+  const revised = await boss('routes/preview', request([pending]));
+  assert.equal(revised.work, 165);
+  await boss('routes/apply', { token: revised.token });
+  assert.equal((await tech('routes/day', day)).work, 165);
+});
+
+test('aucune affectation partielle si un rendez-vous a été ajouté après la proposition', async (t) => {
+  const { boss, site, visit, jobs, audit } = await fixture(t);
+  const ids = [await visit(await site(1)), await visit(await site(2))];
+  const before = await jobs(ids);
+  const plan = await boss('routes/preview', request(ids));
+  assert.equal(plan.stops.length, 2);
+  await visit(await site(3), { ...day, time: plan.stops[1].time });
+  await boss('routes/apply', { token: plan.token }, 409);
+  assert.deepEqual(await jobs(ids), before);
+  assert.deepEqual(await audit('affectation-tournee'), []);
+});
+
+test('sélection contrôlée, échéance unique par site et aucun jeton si le créneau est insuffisant', async (t) => {
+  const { boss, site, visit, jobs } = await fixture(t);
+  const clientId = await site(1);
+  const first = await visit(clientId),
+    second = await visit(clientId, { date: '2099-03-01' });
+  const assigned = await visit(await site(2), { ...day, date: '2099-03-02' });
+  for (const ids of [[], [first, first], [first, second], Array.from({ length: 31 }, (_, i) => 'q' + i)])
+    await boss('routes/preview', request(ids), 400);
+  await boss('routes/preview', request([assigned]), 409);
+  for (const patch of [{ date: '2001-01-01' }, { end: '07:00' }, { limit: 11 }])
+    await boss('routes/preview', request([first], patch), 400);
+  const empty = await boss('routes/preview', request([first], { end: '09:00' }));
+  assert.equal(empty.token, undefined);
+  assert.ok(empty.reason);
+  assert.equal(empty.stops.length, 0);
+  assert.ok((await jobs([first, second])).every((j) => j.userId === null));
+});
+
+test('les échéances du contrat ne sortent pas de sa période et tiennent compte de la durée du site', async (t) => {
+  const { boss, site, visit, jobs } = await fixture(t);
+  const clientId = await site(1, { maintenanceMinutes: 75 });
+  const { scheduled } = await boss('contracts', {
+    clientId,
+    number: 'SUIVI',
+    automatic: true,
+    visits: 1,
+    amount: 350,
+    start: '2099-02-01',
+    end: '2099-02-28',
+    firstVisit: '2099-02-15',
+    visitDuration: 30,
+  });
+  assert.equal(scheduled.length, 1);
+  for (const date of ['2099-01-31', '2099-03-01'])
+    await boss('routes/preview', request(scheduled, { date }), 409);
+  const plan = await boss('routes/preview', request(scheduled));
+  assert.equal(plan.work, 75);
+  assert.ok(plan.token);
+  await visit(clientId, day);
+  await boss('routes/preview', request(scheduled), 409);
+  await boss('routes/apply', { token: plan.token }, 409);
+  const [unassigned] = await jobs(scheduled);
+  assert.equal(unassigned.userId, null);
+  assert.equal(unassigned.date, '2099-02-15');
+});
+
+test('trajet inconnu et temps de route insuffisant sont signalés sur la tournée du technicien', async (t) => {
+  const { boss, tech, site, visit } = await fixture(t);
+  await visit(await site(1), { ...day, time: '09:00' });
+  await visit(await site(2, { city: 'Albertville', zip: '73200' }), { ...day, time: '09:45' });
+  const known = await tech('routes/day', day);
+  assert.ok(known.legs[0].conflict);
+  assert.ok(known.km > 0 && known.minutes > 0);
+  const unknown = await site(3, { city: 'Commune fictive', zip: '00000' });
+  await visit(unknown, { ...day, time: '14:00' });
+  const partial = await tech('routes/day', day);
+  assert.equal(partial.work, 135);
+  assert.equal(partial.incomplete, true);
+  assert.equal(partial.km, null);
+  assert.equal(partial.minutes, null);
+  assert.equal(partial.legs[1].km, null);
+  const candidate = await visit(await site(4));
+  const preview = await boss('routes/preview', request([candidate]));
+  assert.equal(preview.token, undefined);
+  assert.ok(preview.reason);
+});
+
+test('la position GPS exige deux valeurs valides et ne suit pas une ancienne adresse', async (t) => {
+  const { boss, site } = await fixture(t);
+  const id = await site(1, { lat: 45.566, lng: 5.92 });
+  const get = async () => (await boss('state')).clients.find((c) => c.id === id);
+  const before = await get();
+  for (const patch of [
+    { installationMinutes: 1.5 },
+    { maintenanceMinutes: 1441 },
+    { lat: 91 },
+    { lat: null },
+    { lng: -181 },
+  ])
+    await boss('clients/' + id, { ...before, ...patch }, 400, 'PUT');
+  await boss('clients/' + id, { ...before, address: 'Autre voie' }, 200, 'PUT');
+  const moved = await get();
+  assert.equal(moved.lat, undefined);
+  assert.equal(moved.lng, undefined);
+  assert.equal(moved.installationMinutes, 100);
+});

@@ -41,6 +41,7 @@ function createServer({
   }
   const auth = sessions(database.db, demo, !!publicOrigin, !!automation);
   const security = require('./lib/securite').security({ database, auth, demo, signedIn });
+  const routing = require('./lib/routes').service({ database, signedIn, security });
   const reports = require('./lib/rapports').service({ database, demo, signedIn, security, mailTransport });
   const retention = require('./lib/conservation').conservation({ database, security, signedIn, reports });
   let sender;
@@ -85,6 +86,7 @@ function createServer({
     }
     return {
       ...state(database, me, demo),
+      routing: me?.role === 'admin' ? require('./lib/routes').settings(database) : undefined,
       permissions: me?.role === 'admin' ? rights.config(database) : undefined,
       retention: me?.role === 'admin' ? retention.plan() : undefined,
       licence: me?.role === 'admin' ? licence.info() : undefined,
@@ -226,6 +228,7 @@ function createServer({
     headers(res, !!publicOrigin);
     checkOrigin(req, publicOrigin);
     const pathname = req.url.split('?', 1)[0];
+    if (pathname.startsWith('/api/routes/')) return routing(req, res, pathname);
     if (pathname.startsWith('/api/droits/'))
       return rights.route(database, security, signedIn, req, res, pathname);
     if (pathname.startsWith('/api/licence/')) return licence.route(req, res, pathname);
