@@ -1,0 +1,129 @@
+.droits-settings {
+  display: flex;
+  margin-bottom: 10px;
+}
+.droits-fiche {
+  margin-bottom: 14px;
+}
+.droits-heading,
+.droits-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.droits-heading h3,
+#droits-editor > h3 {
+  margin: 0;
+}
+.droits-list .row .info :is(b, small) {
+  white-space: normal;
+}
+.droits-list .droits-note {
+  padding: 12px 14px;
+  margin: 14px 0 0;
+  background: var(--raised);
+  border-radius: 10px;
+}
+#droits-editor [hidden] {
+  display: none;
+}
+#droits-editor .contact {
+  margin-bottom: 12px;
+}
+#droits-editor .contact b {
+  min-width: 0;
+}
+#droits-editor .avatar {
+  flex-shrink: 0;
+}
+.droits-summary {
+  min-height: 36px;
+  font-size: 13px;
+}
+.droits-group {
+  border: 0;
+  padding: 0;
+  margin: 20px 0 0;
+  min-width: 0;
+}
+.droits-group legend {
+  margin-bottom: 9px;
+  padding: 0;
+  font-weight: 750;
+  font-size: 15px;
+}
+.droits-group legend svg {
+  color: var(--mint);
+  margin-right: 8px;
+}
+.droits-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.droits-rule {
+  background: #101f35;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  scroll-margin-block: 84px;
+}
+.droits-rule:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+.droits-rule:hover {
+  border-color: #3a526e;
+}
+.droits-rule:has(:focus-visible) {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.droits-rule label {
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  flex: 1;
+  gap: 10px;
+  padding: 12px;
+  font-size: 13px;
+}
+.droits-rule input[type='checkbox'] {
+  margin: 2px 0 0;
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  scroll-margin-block: 90px;
+}
+.droits-rule small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: #b2c2d7;
+}
+.droits-rule:has(button:not([hidden])) {
+  border-color: #876744;
+}
+.droits-rule button {
+  border-top: 1px solid var(--stroke);
+  margin: 0 12px;
+  padding-block: 5px;
+  min-height: 38px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  white-space: normal;
+}
+.droits-rule button span {
+  color: #ffc97b;
+}
+@media (max-width: 610px) {
+  .droits-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .droits-summary > button {
+    min-height: 40px;
+  }
+}

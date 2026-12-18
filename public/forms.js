@@ -229,7 +229,7 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
           : addLabels[table],
     `
  ${linked.length ? `<p>${many(linked.filter((j) => j.status === 'done').length, 'visite effectuée', 'visites effectuées')} · ${many(linked.filter((j) => j.status !== 'done').length, 'visite prévue', 'visites prévues')}</p>` : ''}
- <form id="record">${table === 'users' && o.role !== 'admin' ? Licence.quota() : ''}<fieldset class="grid" ${canEdit ? '' : 'disabled'}>${fields(table, o, site)}${Temps.fields(table, o)}</fieldset>${errorBox}
+ <form id="record">${table === 'users' && admin && o.role === 'tech' && o.id ? Droits.fiche(o.id) : ''}${table === 'users' && o.role !== 'admin' ? Licence.quota() : ''}<fieldset class="grid" ${canEdit ? '' : 'disabled'}>${fields(table, o, site)}${Temps.fields(table, o)}</fieldset>${errorBox}
  <div class="actions${table === 'equipment' ? ' sticky' : ''}">${allowDelete ? ib('remove', 'trash-2', 'Supprimer') : ''}${btn('close', canEdit ? 'Annuler' : 'Fermer')}${more ? Catalogue.more() : ''}${canEdit ? submit(saveLabel) : ''}</div></form>`,
     parent,
     table === 'equipment' ? 'wide' : '',

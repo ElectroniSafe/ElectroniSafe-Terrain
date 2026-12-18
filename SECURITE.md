@@ -20,9 +20,53 @@ Les secrets TOTP sont chiffrés individuellement par AES-256-GCM et liés à l�
 - Sauvegarder cette clé séparément de la base, sous protection forte. La sauvegarde SQLite n’inclut pas le fichier. Lors d’une migration, restaurer la même clé avant de rouvrir le service. Ne jamais la copier dans le dépôt, un rapport ni un fichier public. En cas d’erreur de déchiffrement, la connexion TOTP est refusée. Les codes de secours restent utilisables. Il n’existe pas de rotation automatique de la clé.
 - Après une restauration, des codes de secours consommés depuis la sauvegarde peuvent redevenir utilisables. Renouveler les codes, réexaminer les accès et rétablir les révocations. Pour les comptes dont la configuration a changé, réenrôler les appareils.
 
+## Gérer les droits des techniciens
+
+**Accès jamais délégables.** Seul le responsable gère les comptes et réinitialise les mots de passe des autres utilisateurs. La licence, les durées de conservation, le journal des actions, les réglages SMTP, la configuration de l’envoi automatique et la gestion des profils et des droits lui sont réservés. Cocher toutes les cases ne change pas le rôle du compte. Aucun technicien ne peut modifier ses propres droits, les droits d’un collègue ou la double authentification d’un autre compte. Chaque utilisateur garde la main sur son propre mot de passe et son second facteur. Le responsable ne peut pas consulter le secret du second facteur d’un technicien.
+
+1. Dans **Paramètres → Droits des techniciens**, choisir un profil pour modifier les droits de toutes les personnes qui l’utilisent. Les trois profils fournis gardent leur nom. **Nouveau profil** copie les droits actuels de **Technicien** dans un profil indépendant que le responsable peut nommer puis renommer.
+2. Pour une seule personne, choisir son nom dans **Par technicien** ou ouvrir **Équipe → fiche du technicien → Droits du technicien**. Sélectionner son profil. Les comptes sans affectation explicite, y compris ceux créés avant cette mise à jour, héritent de **Technicien**.
+3. Cocher ou décocher une case sur la fiche individuelle crée une exception. Elle reste prioritaire si le profil est modifié ou remplacé. **Revenir au profil** retire cette dérogation. **Retirer les exceptions** rétablit tous les droits du profil choisi.
+4. Cliquer sur **Enregistrer**. Le serveur applique les nouveaux droits dès la requête suivante, sans reconnexion. Il filtre les données transmises et refuse les opérations interdites. En cas de modification concurrente, actualiser la page et vérifier les nouveaux réglages avant de réessayer.
+
+### Droits initiaux des profils
+
+Les valeurs ci-dessous décrivent les profils livrés avant personnalisation. Pour les deux droits de portée, cocher la case élargit l’accès à « tous ». La décocher rétablit la portée restreinte.
+
+| Groupe | Droit | Technicien | Chef d’équipe | Apprenti | Effet |
+| --- | --- | --- | --- | --- | --- |
+| Argent | `voir_tarifs_montants` | Non | Non | Non | Affiche le tarif à la minute, l’estimation du chronomètre et les montants internes. Le PDF client ne contient aucun tarif interne. |
+| Argent | `voir_contrats` | Non | Non | Non | Ouvre la liste et le détail des contrats des sites accessibles. Un numéro de contrat associé à une intervention peut rester dans son historique. |
+| Argent | `voir_paiements` | Non | Non | Non | Indique sur la fiche du site le montant à encaisser et le statut du règlement, indépendamment de l’accès aux contrats. |
+| Clients et sites | `voir_sites` | `ouverts` | `tous` | `ouverts` | La portée `ouverts` limite les fiches aux sites où le technicien a au moins une intervention prévue ou en cours. |
+| Clients et sites | `voir_coordonnees_client` | Oui | Oui | Non | Affiche le contact, le téléphone et l’adresse e-mail. L’adresse du site reste disponible pour le déplacement. |
+| Clients et sites | `voir_historique_site` | `miens` | `tous` | `miens` | La portée `miens` montre ses propres interventions passées. Voir celles des autres exige aussi que le site soit accessible. |
+| Clients et sites | `creer_modifier_sites_clients` | Non | Non | Non | Permet de créer des fiches et de modifier celles qui sont accessibles. Les créations hors du périmètre du technicien restent visibles par le responsable. |
+| Planning | `voir_planning_equipe` | Non | Oui | Non | Montre les créneaux des autres intervenants sans leurs travaux, leurs photos ni les données des sites inaccessibles. |
+| Planning | `creer_modifier_rendez_vous` | Non | Oui | Non | Permet de créer, déplacer ou réattribuer des visites planifiées sur les sites accessibles. Pour déplacer la visite d’un collègue, il faut aussi voir le planning de l’équipe. |
+| Matériel | `ajouter_materiel_en_visite` | Oui | Oui | Non | Autorise l’ajout d’un équipement sur un site où le technicien a une intervention ouverte. |
+| Matériel | `remplacer_materiel` | Oui | Oui | Non | Permet de préparer un remplacement et de le valider à la clôture de l’intervention. |
+| Matériel | `modifier_cartes_sim` | Oui | Oui | Non | Permet de voir, saisir ou modifier les numéros de carte SIM des équipements. |
+| Matériel | `modifier_catalogue` | Non | Non | Non | Permet de gérer les modèles du catalogue commun à toute l’équipe. |
+| Rapports | `cloturer_sans_signature` | Oui | Oui | Non | Autorise la clôture de l’intervention sans signature du client. |
+| Rapports | `envoyer_rapport_client` | Oui | Oui | Non | Permet de déclencher l’envoi au destinataire enregistré si la messagerie est configurée. L’accès à l’adresse e-mail dépend du droit sur les coordonnées. |
+| Rapports | `telecharger_pdf` | Oui | Oui | Non | Permet de télécharger le PDF d’un rapport accessible. |
+| Rapports | `exporter_consommations` | Non | Non | Non | Autorise l’export CSV des consommations de piles et batteries sur le périmètre autorisé. |
+| Hors ligne | `tournee_hors_ligne` | Oui | Oui | Non | Permet de préparer sur l’appareil les visites ouvertes du technicien pour la journée choisie. |
+
+### Réviser les accès et protéger les copies
+
+Dans **Paramètres → Journal des actions**, vérifier les créations et modifications de profils, les affectations et les dérogations. Pour chaque changement d’un droit effectif, le journal indique le droit concerné et ses valeurs avant et après. Une modification de profil peut ainsi produire plusieurs lignes, une par droit et par personne dont l’accès change.
+
+**Portée des autorisations.** L’accès à un rapport déjà clôturé inclut les travaux effectués, sa signature éventuelle et ses photos. Les droits de modification du matériel concernent les opérations à réaliser. Le retrait du droit de gérer les SIM masque aussi leurs numéros et les mentions automatiques des derniers chiffres. Le serveur vérifie séparément le téléchargement du PDF, la remise du rapport par courriel et l’export CSV. Un utilisateur peut toujours recopier ou imprimer avec son appareil les informations qu’il est autorisé à lire.
+
+**Minimisation des données (RGPD).** Accorder les accès nécessaires à la mission. Par exemple, pour permettre un encaissement, activer uniquement le droit sur les paiements si le technicien n’a besoin ni des contrats ni des tarifs internes. Réexaminer les dérogations après un remplacement, un changement de poste ou un départ. Éviter de recopier des coordonnées ou des montants dans les notes et les photos. Voir les recommandations de la CNIL sur la [minimisation](https://www.cnil.fr/fr/definition/minimisation) et la [gestion des habilitations](https://www.cnil.fr/fr/securite-gerer-les-habilitations).
+
+**Hors ligne.** Une tournée déjà téléchargée ne peut pas être révoquée à distance tant que l’appareil n’a pas reçu le nouvel état. Au retour du réseau, Terrain vérifie notamment le compte, les visites affectées et les droits sur la tournée et les coordonnées. Prévoir le verrouillage de l’appareil. Après utilisation, supprimer les copies locales devenues inutiles. Le retrait d’un droit ne récupère pas les PDF ou CSV déjà téléchargés ni les courriels déjà envoyés.
+
 ## Journal des actions
 
-Le responsable consulte **Paramètres → Journal des actions**. Le journal présente vingt événements par page, du plus récent au plus ancien. Les libellés de personnes affichent le nom actuel associé à leur identifiant. Après suppression du compte, seul l’identifiant subsiste. Les traces enregistrent l’horodatage, l’identifiant de l’auteur, la nature de l’opération et la référence de l’objet. Elles évitent de recopier les fiches, numéros de téléphone, photos, mots de passe et secrets. Elles ne donnent pas les valeurs avant et après modification.
+Le responsable consulte **Paramètres → Journal des actions**. Le journal présente vingt événements par page, du plus récent au plus ancien. Les libellés de personnes affichent le nom actuel associé à leur identifiant. Après suppression du compte, seul l’identifiant subsiste. Les traces enregistrent l’horodatage, l’identifiant de l’auteur, la nature de l’opération et la référence de l’objet. Elles évitent de recopier les fiches, numéros de téléphone, photos, mots de passe et secrets. Les valeurs avant et après modification sont réservées aux changements de droits et de dérogations.
 
 Les traces couvrent les écritures métier intégrées au serveur et les changements de sécurité, dont les connexions réussies et l’usage des secours. Ce journal applicatif ne constitue ni une preuve infalsifiable ni une surveillance exhaustive des lectures ou des opérations hors ligne. L’administrateur système qui contrôle la base peut la modifier. Pour les usages sensibles, prévoir une centralisation indépendante des journaux, un contrôle des consultations et des alertes.
 

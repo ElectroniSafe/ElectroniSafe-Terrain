@@ -1,6 +1,6 @@
 'use strict';
 // Incrémenter à chaque publication de l’interface. Aucun fichier métier ne figure dans ces listes.
-const CACHE = 'terrain-interface-v3-7';
+const CACHE = 'terrain-interface-v3-8';
 const shell = [
   '/',
   '/index.html',
@@ -15,6 +15,8 @@ const shell = [
   '/materiel.js',
   '/licence.js',
   '/licence.css',
+  '/droits.css',
+  '/droits.js',
   '/conservation.js',
   '/conservation.css',
   '/consommation.js',
