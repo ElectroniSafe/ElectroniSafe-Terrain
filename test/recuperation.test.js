@@ -10,7 +10,7 @@ const { service } = require('../lib/recuperation');
 const email = 'patron@example.org';
 const parse = (msg) => ({
   id: new URL(msg.text.match(/https?:\/\/\S+/)[0]).searchParams.get('recuperation'),
-  code: msg.text.match(/\b\d{12}\b/)[0],
+  code: msg.text.match(/^Code personnel à saisir dans le formulaire : (\d{12})$/m)[1],
 });
 async function start(t, smtp = true) {
   const sent = [];
@@ -56,6 +56,8 @@ test('récupération neutre, code distinct du lien, consommation atomique, révo
   assert.equal(sent.length, 1);
   const { id, code } = parse(sent[0]);
   assert.ok(id);
+  // La fin d’un UUID peut aussi être composée de douze chiffres.
+  assert.equal(parse({ text: sent[0].text.replace(id, id.slice(0, -12) + '123456789012') }).code, code);
   assert.ok(!sent[0].text.match(/http\S+/)[0].includes(code));
   const password = randomUUID();
   await visitor('reset', { id, code: '0', password }, 400);
