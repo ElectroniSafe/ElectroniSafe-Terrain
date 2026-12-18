@@ -144,13 +144,15 @@ const Rapports = (() => {
           new Date(r.sentAt).toLocaleString('fr-FR')
         : pending
           ? 'Envoi automatique en attente.'
-          : r.delivery === 'uncertain'
-            ? 'Envoi non confirmé. Vérifiez le relais avant un nouvel envoi.'
-            : !r.recipient
-              ? 'Aucune adresse disponible. Téléchargez le PDF pour le transmettre.'
-              : !r.enabled
-                ? 'Messagerie non activée. Téléchargez le PDF pour le transmettre.'
-                : 'Vérifiez l’adresse avant l’envoi.';
+          : r.delivery === 'cancelled'
+            ? 'Envoi automatique annulé. Vérifiez le destinataire avant une remise manuelle.'
+            : r.delivery === 'uncertain'
+              ? 'Envoi non confirmé. Vérifiez le relais avant un nouvel envoi.'
+              : !r.recipient
+                ? 'Aucune adresse disponible. Téléchargez le PDF pour le transmettre.'
+                : !r.enabled
+                  ? 'Messagerie non activée. Téléchargez le PDF pour le transmettre.'
+                  : 'Vérifiez l’adresse avant l’envoi.';
       box.innerHTML = `<div><b>${esc(r.recipient || 'Remise du rapport')}</b><p>${esc(desc)}</p></div>${r.enabled && !pending ? btn('send-report:' + j.id, r.sentAt ? 'Renvoyer' : 'Envoyer par e-mail', 'arrow-up-right', 'btn slim') : ''}`;
       if (pending)
         setTimeout(() => {

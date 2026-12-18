@@ -8,6 +8,11 @@ const terrainSecurity = (() => {
     'keep-obligation': 'Conservation · obligation',
     'keep-suivi': 'Conservation · suivi du dossier',
     'keep-correction': 'Conservation · correction',
+    'licence-import': 'Licence importée',
+    'licence-remove': 'Licence retirée',
+    'licence-expired': 'Ancienne licence effacée',
+    'auto-cancelled': 'Envoi automatique annulé',
+    'auto-uncertain': 'Envoi à vérifier',
     setup: 'Création du responsable',
     login: 'Connexion',
     logout: 'Déconnexion',
@@ -33,6 +38,7 @@ const terrainSecurity = (() => {
   };
   const resources = {
     retention: 'Conservation',
+    licence: 'Licence Pro',
     users: 'Compte',
     clients: 'Site',
     jobs: 'Intervention',

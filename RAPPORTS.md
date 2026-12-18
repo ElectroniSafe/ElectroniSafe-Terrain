@@ -29,6 +29,10 @@ La configuration s’appuie sur [Nodemailer](https://nodemailer.com/smtp). Ne ja
 
 **Données sensibles.** Un PDF contenant des informations de sûreté, des photos ou des signatures demande une protection adaptée. Le TLS du relais ne chiffre pas la pièce jointe de bout en bout. Vérifier les règles de confidentialité du client, la conservation par le fournisseur de messagerie et le canal autorisé avant tout envoi. Ne pas activer l’automatisation lorsque les rapports exigent un canal distinct.
 
+## Envoi à la clôture
+
+Avec l’option [Terrain Pro](LICENCE-PRO.md) `envoi_auto` et le relais configuré, le responsable peut autoriser l’envoi sur la fiche du site. Vérifier l’adresse et la sélection de l’envoi lors de la clôture. Contrôler ensuite le statut dans les rapports. Si la licence expire ou si le droit est retiré, les demandes encore en attente sont annulées. Un renouvellement ne les relance pas. Pour une remise incertaine, vérifier le relais avant tout envoi manuel.
+
 ## Stockage
 
 Les tracés et les informations de remise sont conservés avec le dossier. Aucun relevé de pression ou d’horodatage par point du tracé n’est transmis. Les droits d’accès suivent ceux du rapport. Prévoir une information des personnes et une durée justifiée. Consulter [la gestion des données](DONNEES.md) pour l’export et l’effacement d’un site.

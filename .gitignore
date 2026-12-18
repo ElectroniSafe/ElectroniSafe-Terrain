@@ -32,5 +32,7 @@ site.json
 *.photos/
 *.eml
 *.licence.json
+licence*.json
+*.license.json
 *.p8
 *.local

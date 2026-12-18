@@ -386,7 +386,7 @@ function dashboard() {
       );
     })
     .join('');
-  return `${titlebar('Tableau de bord', longDate(now()), newJob())}${stats()}
+  return `${titlebar('Tableau de bord', longDate(now()), newJob())}${Licence.dashboard()}${stats()}
  <div class="dash">
  <section class="panel schedule">${panelHead('Interventions du jour', 'page:planning', 'Voir le planning', `<span class="counter">${list.length}</span>`)}
  ${
@@ -733,11 +733,11 @@ function settings() {
   show(
     'Paramètres',
     `<div class="contact">${icon('building-2')}<b>${esc(db.company)}</b></div>${admin ? btn('edit:users:' + db.me.id, 'Modifier mon accès', 'user') + ' ' + btn('page:users', 'Gérer l’équipe', 'users') : btn('profile', 'Mon profil', 'user')}
- <h3>Accès et sécurité</h3>${terrainSecurity.buttons()}${Conservation.settings()}${TerrainMobile.menu()}
+ <h3>Accès et sécurité</h3>${terrainSecurity.buttons()}${Conservation.settings()}${Licence.settings()}${TerrainMobile.menu()}
  <p>Stockage · ${db.encrypted ? 'Base et fichiers photo chiffrés' : 'Base non chiffrée'}${db.hosted ? ' · Terrain Pro Hébergé' : ''}</p>
  <h3>Affichage</h3><p>Les rendez-vous sont saisis en heure locale. Les alertes signalent les contrats à renouveler sous 30 jours, les piles de plus de deux ans et les remplacements à vérifier. Les seuils de consommation se règlent sur les équipements. Vérifiez la durée recommandée par le fabricant.</p>
  <h3>Confidentialité</h3><p>Les dossiers restent sur le serveur de votre entreprise. L’ouverture d’un itinéraire communique l’adresse au service de cartographie choisi.</p>
- <h3>${db.hosted ? 'Terrain Pro Hébergé' : 'Terrain Libre'}</h3>${db.hosted ? '<p>Envoi automatique · ' + (db.automaticReports ? 'Disponible pour les sites autorisés' : 'Licence ou messagerie à vérifier') + '</p>' : ''}<p>Version 0.3 · <a href="/LICENSE" target="_blank" rel="noreferrer">Licence AGPL-3.0</a>${db.sourceUrl === '/source.tar.gz' ? ` · <a href="${esc(db.sourceUrl)}" rel="noreferrer" target="_blank">Code source</a>` : ''}</p>`,
+ <h3>${db.hosted ? 'Terrain Pro Hébergé' : db.licence?.state === 'active' ? 'Terrain Pro' : 'Terrain Libre'}</h3>${db.hosted ? '<p>Envoi automatique · ' + (db.automaticReports ? 'Disponible pour les sites autorisés' : 'Licence ou messagerie à vérifier') + '</p>' : ''}<p>Version 0.3 · <a href="/LICENSE" target="_blank" rel="noreferrer">Licence AGPL-3.0</a>${db.sourceUrl === '/source.tar.gz' ? ` · <a href="${esc(db.sourceUrl)}" rel="noreferrer" target="_blank">Code source</a>` : ''}</p>`,
   );
 }
 function help() {
@@ -751,6 +751,7 @@ function help() {
 }
 async function action(key) {
   const [a, k, id, c] = key.split(':');
+  if (a === 'licence' && admin) return Licence.action(k);
   if (a === 'retention' && admin) return Conservation.action(k, id);
   if (a === 'edit-sim') return Materiel.sim(k);
   if (a === 'usage' && admin) return navigate('consumption', k);

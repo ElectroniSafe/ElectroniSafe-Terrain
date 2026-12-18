@@ -65,9 +65,9 @@ const Sites = (() => {
   ${!o.id ? `<div class="span" id="newCustomer" ${o.customerId ? 'hidden' : ''}>${field('customerName', 'Raison sociale ou nom du client', '', 'text', 'placeholder="Nom du site si le champ reste vide"')}</div>` : ''}`;
   }
   function notice(o) {
-    if (!db.hosted && !o.autoReport) return '';
+    if (!db.hosted && !db.licence?.options.includes('envoi_auto') && !o.autoReport) return '';
     return `<div class="span auto-site">${check('autoReport', 'Envoyer le PDF automatiquement après clôture', o.autoReport)}
-  <small>${db.automaticReports ? 'Le rapport et les photos partiront à l’adresse du site. Vérifiez le destinataire avant d’activer cette option.' : 'Service suspendu. Vérifiez la licence hébergée et le relais SMTP.'}</small></div>`;
+  <small>${db.automaticReports ? 'Le rapport et les photos partiront à l’adresse du site. Vérifiez le destinataire avant d’activer cette option.' : 'Service suspendu. Vérifiez l’option d’envoi et le relais SMTP.'}</small></div>`;
   }
   function badge(c) {
     if (!admin) return '';

@@ -26,6 +26,7 @@ function createServer({
   publicOrigin = null,
   mailTransport = null,
   automation = null,
+  licencePublicKey,
 }) {
   if (
     publicOrigin &&
@@ -42,14 +43,27 @@ function createServer({
   const security = require('./lib/securite').security({ database, auth, demo, signedIn });
   const reports = require('./lib/rapports').service({ database, demo, signedIn, security, mailTransport });
   const retention = require('./lib/conservation').conservation({ database, security, signedIn, reports });
+  let sender;
+  const licence = require('./lib/licence').service({
+    database,
+    security,
+    signedIn,
+    licencePublicKey,
+    onChange: () => sender?.cancelPending(),
+  });
+  database.licence = licence;
   database.allowAutomatic = () => {
     try {
-      return !demo && reports.enabled && !!automation?.licensed();
+      if (demo || !reports.enabled) return false;
+      // Le pilote hébergé a sa propre attestation signée, distincte du fichier local.
+      if (automation) return !!automation.licensed() && (!licence.installed() || licence.has('envoi_auto'));
+      return licence.has('envoi_auto');
     } catch {
       return false;
     }
   };
   if (!demo && automation) automation.attach({ database, deliver: reports.deliver });
+  if (!demo && !automation) sender = require('./lib/envoi-auto').service({ database, reports, security });
   let archive;
 
   function current(req) {
@@ -73,6 +87,7 @@ function createServer({
     return {
       ...state(database, me, demo),
       retention: me?.role === 'admin' ? retention.plan() : undefined,
+      licence: me?.role === 'admin' ? licence.info() : undefined,
       hosted: !!automation,
       automaticReports: !!me && database.allowAutomatic(),
       smtp: me ? reports.enabled : false,
@@ -206,6 +221,7 @@ function createServer({
     headers(res, !!publicOrigin);
     checkOrigin(req, publicOrigin);
     const pathname = req.url.split('?', 1)[0];
+    if (pathname.startsWith('/api/licence/')) return licence.route(req, res, pathname);
     if (pathname.startsWith('/api/retention/')) return retention.route(req, res, pathname);
     if (pathname.startsWith('/api/security/')) return security.route(req, res, pathname);
     if (pathname.startsWith('/api/reports/')) return reports.route(req, res, pathname);
@@ -274,8 +290,15 @@ function createServer({
   });
   server.once('close', () => {
     retention.stop();
+    licence.stop();
     automation?.stop();
-    database.db.close();
+    const remaining = sender?.stop();
+    if (remaining)
+      remaining.then(
+        () => database.db.close(),
+        () => database.db.close(),
+      );
+    else database.db.close();
   });
   return server;
 }
