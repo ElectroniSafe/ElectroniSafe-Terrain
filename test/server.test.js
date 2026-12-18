@@ -443,19 +443,33 @@ test('session de production, seuls les responsables attribuent des droits, effet
   );
 });
 test('droits financiers indépendants, montants et contrats bornés aux sites de la session', async (t) => {
-  const { tech, get, set } = await delegated(t);
-  const rate = 'jobs/j002/tarif';
+  const { boss, tech, get, set } = await delegated(t);
+  const admin = await boss.state();
+  const contract = admin.contracts.find((c) => c.id === 'k1');
+  await boss.put('contracts/k1', { ...contract, hourlyRate: 79.99 });
+  const { id } = await boss.post('jobs', {
+    clientId: contract.clientId,
+    contractId: contract.id,
+    userId: 'u2',
+    date: admin.jobs.find((j) => j.id === 'j002').date,
+    time: '00:05',
+    duration: 10,
+    type: 'Maintenance',
+    status: 'planned',
+  });
+  const rate = 'jobs/' + id + '/tarif';
   for (const path of [rate, 'contracts', 'payments']) await get(path, 403);
   const base = await tech.state();
   assert.deepEqual(base.contracts, []);
   assert.equal(base.payments, undefined);
+  assert.equal(base.jobs.find((j) => j.id === id).hourlyRate, undefined);
   assert.equal(base.jobs.find((j) => j.id === 'j002').timer.amountCents, undefined);
   const only = await set({ voir_contrats: true });
   await get('contracts/k1');
   await get('contracts/k0', 403);
   assert.equal(only.contracts.find((c) => c.id === 'k1').paid, undefined);
   assert.equal(only.contracts.find((c) => c.id === 'k1').amount, undefined);
-  assert.equal(only.contracts.find((c) => c.id === 'k1').minuteRate, undefined);
+  assert.equal(only.contracts.find((c) => c.id === 'k1').hourlyRate, undefined);
   const payments = await set({ voir_paiements: true });
   await get('payments/k1');
   await get('payments/k0', 403);
@@ -465,12 +479,18 @@ test('droits financiers indépendants, montants et contrats bornés aux sites de
   const prices = await set({ voir_tarifs_montants: true, voir_contrats: true });
   assert.equal(prices.contracts.find((c) => c.id === 'k1').amount, undefined);
   assert.equal(prices.contracts.find((c) => c.id === 'k1').paid, undefined);
-  await get(rate);
+  assert.equal(prices.contracts.find((c) => c.id === 'k1').hourlyRate, 79.99);
+  assert.deepEqual(await (await get(rate)).json(), { hourlyRate: 79.99 });
+  const planned = prices.jobs.find((j) => j.id === id);
+  assert.equal(planned.hourlyRate, 79.99);
+  await tech.put('jobs/' + id, { ...planned, hourlyRate: 0 }, 403);
+  await tech.put('jobs/' + id, { ...planned, minuteRate: 0 }, 403);
   const current = prices.jobs.find((j) => j.id === 'j002');
   assert.equal(current.timer.amountCents, 0);
-  await tech.put('jobs/j002', { ...current, minuteRate: 9 }, 403);
+  await tech.put('jobs/j002', { ...current, hourlyRate: 9 }, 403);
   const cleared = await set({});
   assert.equal(cleared.jobs.find((j) => j.id === 'j002').timer.amountCents, undefined);
+  assert.equal(cleared.jobs.find((j) => j.id === id).hourlyRate, undefined);
   await get(rate, 403);
 });
 test('portées des sites et des rapports, refus des coordonnées, création et modification limitées', async (t) => {

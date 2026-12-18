@@ -65,6 +65,11 @@ const Temps = (() => {
     return { dates };
   }
 
+  // Appliquer le prorata au total avant d’arrondir le montant au centime.
+  function amountCents(hourlyRate, billedMinutes) {
+    return Math.round((Math.round(hourlyRate * 100) * billedMinutes) / 60);
+  }
+
   const clockText = (ms) =>
     [Math.floor(ms / 3600000), Math.floor(ms / 60000) % 60, Math.floor(ms / 1000) % 60]
       .map((n) => String(n).padStart(2, '0'))
@@ -73,22 +78,22 @@ const Temps = (() => {
     if (!admin || !['jobs', 'contracts'].includes(table)) return '';
     const blocked = table === 'jobs' && o.status === 'active';
     const defaultRate =
-      o.minuteRate ??
-      (table === 'jobs' && !o.id && o.contractId ? byId('contracts', o.contractId)?.minuteRate : 0) ??
+      o.hourlyRate ??
+      (table === 'jobs' && !o.id && o.contractId ? byId('contracts', o.contractId)?.hourlyRate : 0) ??
       0;
     const rate = field(
-      'minuteRate',
-      'Tarif HT par minute (€)',
+      'hourlyRate',
+      'Tarif horaire HT (€)',
       defaultRate,
       'number',
-      `min="0" max="100000" step="0.01" required ${blocked ? 'readonly' : ''}`,
+      `min="0" max="6000000" step="0.01" required ${blocked ? 'readonly' : ''}`,
     );
     const caption = blocked
       ? 'Tarif fixé au démarrage.'
       : table === 'contracts'
         ? 'Appliqué aux nouvelles visites. Zéro pour une prestation comprise dans le forfait.'
-        : 'Zéro pour une prestation au forfait. Chaque minute entamée hors pauses est comptée une seule fois.';
-    const content = `<div class="minute-rate">${rate}<small>${caption}</small></div>`;
+        : 'Zéro pour un forfait. Le temps hors pauses est arrondi à la minute supérieure avant calcul du montant.';
+    const content = `<div class="hourly-rate">${rate}<small>${caption}</small></div>`;
     if (table === 'jobs') return content;
     const first = o.firstVisit || (o.start < now() && o.end >= now() ? now() : o.start);
     const active = db.users.filter((u) => u.active);
@@ -116,7 +121,7 @@ const Temps = (() => {
   function mount(form, table, o) {
     const f = form.elements;
     if (!admin) return;
-    if (table === 'jobs' && f.minuteRate) {
+    if (table === 'jobs' && f.hourlyRate) {
       if (o.status === 'active') {
         f.contractId.disabled = true;
         return;
@@ -125,7 +130,7 @@ const Temps = (() => {
       form.addEventListener('change', () => {
         const next = f.contractId.value;
         if (next === last) return;
-        f.minuteRate.value = byId('contracts', next)?.minuteRate ?? 0;
+        f.hourlyRate.value = byId('contracts', next)?.hourlyRate ?? 0;
         last = next;
       });
     }
@@ -196,11 +201,11 @@ const Temps = (() => {
             ? 'Arrêté'
             : 'Non démarré';
       const billed = Math.ceil(ms / 60000);
-      const price = (Math.round((current.minuteRate || 0) * 100) * billed) / 100;
+      const price = amountCents(current.hourlyRate || 0, billed) / 100;
       const detail = can('voir_tarifs_montants')
-        ? current.minuteRate
-          ? `${many(billed, 'minute')} · ${money(price)} HT · ${money(current.minuteRate)}/min`
-          : 'Sans supplément à la minute'
+        ? current.hourlyRate
+          ? `${many(billed, 'minute')} · ${money(price)} HT · ${money(current.hourlyRate)}/h HT`
+          : 'Sans supplément horaire'
         : 'Hors pauses';
       info.textContent = `${summary} · ${detail}`;
       panel.classList.toggle('running', live);
@@ -276,11 +281,12 @@ const Temps = (() => {
       ? ` · ${many(t.billedMinutes, 'minute facturable', 'minutes facturables')}`
       : '';
     const cost =
-      can('voir_tarifs_montants') && j.minuteRate
-        ? `<div class="noprint time-fees">Estimation interne · ${money(j.minuteRate)}/min · ${money(t.amountCents / 100)} HT</div>`
+      can('voir_tarifs_montants') && j.hourlyRate
+        ? `<div class="noprint time-fees">Estimation interne · ${money(j.hourlyRate)}/h HT · ${money(t.amountCents / 100)} HT</div>`
         : '';
     return `<div class="time-report"><b>Durée réelle hors pauses</b> · ${clockText(t.elapsedMs)}${timing}${cost}</div>`;
   }
-  return { calendar, fields, mount, timer, bind, report };
+  return { calendar, amountCents, fields, mount, timer, bind, report };
 })();
-if (typeof module !== 'undefined' && module.exports) module.exports = { calendar: Temps.calendar };
+if (typeof module !== 'undefined' && module.exports)
+  module.exports = { calendar: Temps.calendar, amountCents: Temps.amountCents };

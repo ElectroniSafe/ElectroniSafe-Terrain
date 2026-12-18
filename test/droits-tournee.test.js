@@ -47,7 +47,7 @@ test('le chef ne télécharge que ses visites, sans prix, SIM, détails de rempl
   db.update('equipment', equipment.id, { ...equipment, sim: 'SIM-interne', sim2: 'SIM-interne' });
   db.update('jobs', job.id, {
     ...job,
-    minuteRate: 42,
+    hourlyRate: 42,
     lines: [
       {
         equipmentId: equipment.id,
@@ -67,7 +67,7 @@ test('le chef ne télécharge que ses visites, sans prix, SIM, détails de rempl
   const item = copy.items.find((i) => i.job.id === job.id);
   assert.ok(item.site.address);
   for (const key of ['phone', 'contact', 'email', 'notes']) assert.equal(item.site[key], undefined);
-  for (const key of ['minuteRate', 'timer', 'contractId', 'amount']) assert.equal(item.job[key], undefined);
+  for (const key of ['hourlyRate', 'timer', 'contractId', 'amount']) assert.equal(item.job[key], undefined);
   assert.doesNotMatch(JSON.stringify(copy), /SIM-interne|Motif interne|"sim2?"|amountCents/);
   assert.equal(item.job.lines[0].action, 'Vérifié');
 });
@@ -125,7 +125,7 @@ test('la synchronisation revérifie le droit et conserve les données restées a
   item.job.lines[0].changes = [{ kind: 'pile', ref: 'CR123A', qty: 1 }];
   const payload = tour.upload(data, item, state(db, tech, true));
   assert.equal(payload.timer, undefined);
-  assert.equal(payload.minuteRate, undefined);
+  assert.equal(payload.hourlyRate, undefined);
   const send = () => db.atomic(() => mutate(db, tech, 'jobs', 'PUT', job.id, payload));
   change({ tournee_hors_ligne: false });
   assert.throws(send, { status: 403 });

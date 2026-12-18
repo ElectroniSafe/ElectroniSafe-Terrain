@@ -35,7 +35,7 @@ Les valeurs ci-dessous décrivent les profils livrés avant personnalisation. Po
 
 | Groupe | Droit | Technicien | Chef d’équipe | Apprenti | Effet |
 | --- | --- | --- | --- | --- | --- |
-| Argent | `voir_tarifs_montants` | Non | Non | Non | Affiche le tarif à la minute, l’estimation du chronomètre et les montants internes. Le PDF client ne contient aucun tarif interne. |
+| Argent | `voir_tarifs_montants` | Non | Non | Non | Affiche le tarif horaire HT, l’estimation du chronomètre et les montants internes. Le PDF client ne contient aucun tarif interne. |
 | Argent | `voir_contrats` | Non | Non | Non | Ouvre la liste et le détail des contrats des sites accessibles. Un numéro de contrat associé à une intervention peut rester dans son historique. |
 | Argent | `voir_paiements` | Non | Non | Non | Indique sur la fiche du site le montant à encaisser et le statut du règlement, indépendamment de l’accès aux contrats. |
 | Clients et sites | `voir_sites` | `ouverts` | `tous` | `ouverts` | La portée `ouverts` limite les fiches aux sites où le technicien a au moins une intervention prévue ou en cours. |

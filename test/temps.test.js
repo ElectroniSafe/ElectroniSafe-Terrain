@@ -23,7 +23,7 @@ function fixture(t) {
     visits: 2,
     paid: true,
     amount: 45,
-    minuteRate: 1.75,
+    hourlyRate: 105,
     automatic: true,
     firstVisit: '2099-01-10',
     visitTime: '09:00',
@@ -38,7 +38,7 @@ function fixture(t) {
     time: '00:05',
     duration: 10,
     type: 'Maintenance',
-    minuteRate: 1.75,
+    hourlyRate: 105,
   };
   return { s, write, jobForTech, technician, contract, visit };
 }
@@ -75,7 +75,7 @@ test('le contrat remplit le planning sans doublon et préserve les reports manue
   assert.ok(
     all().every(
       (j) =>
-        j.minuteRate === 1.75 && j.userId === contract.visitUserId && j.duration === 45 && j.time === '09:00',
+        j.hourlyRate === 105 && j.userId === contract.visitUserId && j.duration === 45 && j.time === '09:00',
     ),
   );
   write('jobs', { ...all()[0], date: '2099-01-15', notes: 'Report accepté.' });
@@ -102,7 +102,7 @@ test('un conflit sur la deuxième visite annule toute la transaction', (t) => {
     false,
   );
   assert.throws(() => write('contracts', { ...contract, visits: 0 }), /au moins une visite/);
-  assert.throws(() => write('contracts', { ...contract, minuteRate: 0.555 }), /centime/);
+  assert.throws(() => write('contracts', { ...contract, hourlyRate: 0.555 }), /centime/);
 });
 
 test('temps facturable réel, pauses hors décompte, arrondi total et confidentialité', (t) => {
@@ -114,12 +114,12 @@ test('temps facturable réel, pauses hors décompte, arrondi total et confidenti
   const tech = (patch) => write('jobs', { ...jobForTech(id), ...patch }, technician);
   assert.throws(() => tech({ status: 'done', summary: 'Test' }), /Démarrez le chronomètre/);
   tech({ status: 'active' });
-  assert.throws(() => tech({ minuteRate: 1 }), /tarif/);
+  assert.throws(() => tech({ hourlyRate: 1 }), /tarif/);
   assert.throws(
     () => write('jobs', { ...jobForTech(second), status: 'active' }, technician),
     /autre chronomètre/,
   );
-  assert.throws(() => write('jobs', { ...s.get('jobs', id), minuteRate: 2 }), /figés/);
+  assert.throws(() => write('jobs', { ...s.get('jobs', id), hourlyRate: 2 }), /figés/);
   clock += 33000;
   tech({ timerAction: 'pause', timer: { elapsedMs: 9999999999 } });
   clock += 300000;
@@ -135,15 +135,15 @@ test('temps facturable réel, pauses hors décompte, arrondi total et confidenti
   assert.equal(result.timer.billedMinutes, 2);
   assert.equal(result.timer.amountCents, 350);
   assert.equal(result.timer.state, 'stopped');
-  assert.equal(jobForTech(id).minuteRate, undefined);
+  assert.equal(jobForTech(id).hourlyRate, undefined);
   assert.equal(jobForTech(id).timer.amountCents, undefined);
 });
 
-test('la clôture arrête le décompte, une minute exacte coûte une minute', (t) => {
+test('la clôture arrête le décompte, une minute à 63 € de l’heure coûte 1,05 €', (t) => {
   const { s, write, visit } = fixture(t);
   let clock = Date.now();
   t.mock.method(Date, 'now', () => clock);
-  const { id } = write('jobs', { ...visit, status: 'active', minuteRate: 1.05 });
+  const { id } = write('jobs', { ...visit, status: 'active', hourlyRate: 63 });
   clock += 60000;
   write('jobs', { ...s.get('jobs', id), status: 'done', summary: 'Terminé.' });
   const timer = s.get('jobs', id).timer;
@@ -151,4 +151,118 @@ test('la clôture arrête le décompte, une minute exacte coûte une minute', (t
   assert.equal(timer.billedMinutes, 1);
   assert.equal(timer.amountCents, 105);
   assert.equal(timer.runningSince, null);
+});
+
+test('tarif horaire du contrat, estimation du chrono et confidentialité du rapport à l’écran', () => {
+  const source = require('node:fs').readFileSync(require.resolve('../public/temps'), 'utf8');
+  const detail = {};
+  const panel = {
+    classList: { toggle() {} },
+    querySelector: (key) => (key === '.time-detail' ? detail : { addEventListener() {} }),
+  };
+  const context = {
+    admin: true,
+    document: { querySelector: () => panel },
+    setInterval() {},
+    byId: () => ({ hourlyRate: 79.99 }),
+    field: (...args) => args.join(' '),
+    many: String,
+    money: (n) => n.toFixed(2) + ' €',
+    can: () => true,
+  };
+  const ui = require('node:vm').runInNewContext(source + '\nTemps;', context);
+  const form = ui.fields('jobs', { contractId: 'contrat' });
+  assert.match(form, /hourlyRate Tarif horaire HT .*79\.99 number/);
+  assert.match(form, /step="0.01"/);
+  const job = {
+    status: 'active',
+    hourlyRate: 79.99,
+    timer: { state: 'paused', elapsedMs: 1800000, billedMinutes: 30, amountCents: 4000 },
+  };
+  ui.bind(job);
+  assert.match(detail.textContent, /40\.00 € HT · 79\.99 €\/h HT/);
+  assert.match(ui.report(job), /79\.99 €\/h HT · 40\.00 € HT/);
+  context.admin = false;
+  context.can = () => false;
+  ui.bind(job);
+  assert.equal(ui.fields('jobs', job), '');
+  assert.doesNotMatch(detail.textContent + ui.report(job), /€/);
+});
+
+test('tarif horaire au prorata, un seul arrondi monétaire sur toute la visite', (t) => {
+  const { s, write, visit } = fixture(t);
+  let clock = Date.now();
+  t.mock.method(Date, 'now', () => clock);
+  for (const [hourlyRate, minutes, expected] of [
+    [90, 15, 2250],
+    [80, 3, 400],
+    [79.99, 30, 4000],
+    [79.99, 60, 7999],
+    [79.99, 75, 9999],
+    [0.01, 30, 1],
+    [0, 60, 0],
+  ]) {
+    const { id } = write('jobs', { ...visit, status: 'active', hourlyRate });
+    clock += minutes * 60000;
+    write('jobs', { ...s.get('jobs', id), status: 'done', summary: 'Test horaire' });
+    const timer = s.get('jobs', id).timer;
+    assert.equal(timer.amountCents, expected, `${hourlyRate} €/h sur ${minutes} minutes`);
+    assert.equal(timer.billedMinutes, hourlyRate ? minutes : 0);
+  }
+});
+
+test('la migration convertit chaque tarif une seule fois sans recalculer les rapports', (t) => {
+  const { s, visit, contract } = fixture(t);
+  const old = { ...visit };
+  delete old.hourlyRate;
+  const timer = {
+    elapsedMs: 180000,
+    runningSince: null,
+    state: 'stopped',
+    billedMinutes: 3,
+    amountCents: 87,
+  };
+  const cid = s.insert('contracts', { ...contract, hourlyRate: undefined, minuteRate: 1.75 });
+  const closed = s.insert('jobs', { ...old, minuteRate: 0.29, timer, status: 'done' });
+  const planned = s.insert('jobs', { ...old, minuteRate: 0, contractId: cid });
+  const active = s.insert('jobs', {
+    ...old,
+    minuteRate: 1.05,
+    status: 'active',
+    timer: { ...timer, state: 'paused', amountCents: 315 },
+  });
+  const newer = s.insert('jobs', { ...visit, hourlyRate: 79.99, minuteRate: 1 });
+  for (let i = 0; i < 2; i++) {
+    s.atomic(() => require('../lib/temps').migrate(s.db));
+    const updated = s.get('contracts', cid);
+    assert.equal(updated.hourlyRate, 105);
+    assert.equal(updated.amount, contract.amount);
+    assert.equal(updated.minuteRate, undefined);
+    for (const [id, rate] of [
+      [closed, 17.4],
+      [planned, 0],
+      [active, 63],
+      [newer, 79.99],
+    ]) {
+      const job = s.get('jobs', id);
+      assert.equal(job.hourlyRate, rate);
+      assert.equal(job.minuteRate, undefined);
+      assert.equal(job.version, 1);
+    }
+    assert.deepEqual(s.get('jobs', closed).timer, timer);
+    assert.equal(s.get('jobs', active).timer.amountCents, 315);
+  }
+});
+
+test('un ancien formulaire ne peut pas écraser le tarif horaire', (t) => {
+  const { s, write, contract, visit } = fixture(t);
+  for (const [table, body] of [
+    ['contracts', contract],
+    ['jobs', visit],
+  ]) {
+    const { id } = write(table, body);
+    const previous = s.get(table, id);
+    assert.throws(() => write(table, { ...previous, hourlyRate: undefined, minuteRate: 0 }), { status: 409 });
+    assert.deepEqual(s.get(table, id), previous);
+  }
 });

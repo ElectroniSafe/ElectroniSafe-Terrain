@@ -218,7 +218,7 @@ test('projection des mentions SIM et exclusion systématique des tarifs du PDF c
   const { database, grant, close, route } = fixture(t);
   const closed = close();
   closed.lines[0].action += '\nSIM 1 enregistrée (fin 8123).';
-  closed.minuteRate = 98765;
+  closed.hourlyRate = 5925900;
   closed.timer = { elapsedMs: 120000, billedMinutes: 2, amountCents: 19753000 };
   database.update('jobs', 'j', closed);
   const calls = t.mock.method(require('pdfkit').prototype, 'text').mock;
@@ -226,13 +226,13 @@ test('projection des mentions SIM et exclusion systématique des tarifs du PDF c
   grant({ voir_tarifs_montants: true });
   await route('pdf');
   assert.match(output(), /8123/);
-  assert.doesNotMatch(output(), /98765|197530|€|@/);
+  assert.doesNotMatch(output(), /5925900|197530|€|@/);
   calls.resetCalls();
   grant({ voir_tarifs_montants: true, modifier_cartes_sim: false });
   await route('pdf');
   await route('send', { confirm: true, recipient });
   assert.match(output(), /2 min facturables/);
-  assert.doesNotMatch(output(), /8123|98765|197530|€|@/);
+  assert.doesNotMatch(output(), /8123|5925900|197530|€|@/);
 });
 
 test('planning, historique et photos des collègues respectent le périmètre des sites', async (t) => {

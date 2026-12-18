@@ -11,7 +11,7 @@ const Droits = (() => {
         [
           'voir_tarifs_montants',
           'Voir les tarifs et les montants',
-          'Affiche le tarif à la minute, l’estimation du chronomètre et les montants des rapports.',
+          'Affiche le tarif horaire, l’estimation du chronomètre et les montants des rapports.',
         ],
         [
           'voir_contrats',

@@ -115,7 +115,7 @@ function fields(table, o, site) {
         return `<div class="span"><h3>${esc(o.number)}</h3><p>${siteName(o)} · ${format(o.start)} → ${format(o.end)}</p>
       <p>${many(o.visits, 'visite')} par an</p>
       ${o.amount !== undefined ? `<p>Montant · ${money(o.amount)}</p>` : ''}
-      ${o.minuteRate ? `<p>Tarif · ${money(o.minuteRate)}/min</p>` : ''}
+      ${o.hourlyRate ? `<p>Tarif horaire · ${money(o.hourlyRate)}/h HT</p>` : ''}
       ${o.paid !== undefined ? `<p>${o.paid ? 'Payé' : 'À encaisser'}</p>` : ''}
       <p class="preserve">${esc(o.notes)}</p></div>`;
       return (

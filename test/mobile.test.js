@@ -16,7 +16,7 @@ function sample() {
     userId: 't1',
     type: 'Installation',
     lines: [],
-    minuteRate: 5,
+    hourlyRate: 5,
     version: 2,
     summary: '',
     next: '',
@@ -42,7 +42,7 @@ test('tournée du jour limitée aux visites ouvertes du technicien', () => {
   const copy = tour.prepare(state, '2026-01-03');
   assert.equal(copy.items.length, 1);
   assert.equal(copy.items[0].job.id, 'j1');
-  assert.equal(copy.items[0].job.minuteRate, undefined);
+  assert.equal(copy.items[0].job.hourlyRate, undefined);
   assert.equal(copy.items[0].site.email, undefined);
   assert.deepEqual(
     copy.items[0].equipment.map((e) => e.id),

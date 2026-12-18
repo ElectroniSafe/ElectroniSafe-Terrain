@@ -9,7 +9,7 @@ Cocher chaque colonne **après réussite sur le téléphone correspondant**. Lai
 ## Préparer l’essai
 
 - Utiliser une instance de test **HTTPS**, avec certificat reconnu par les deux téléphones, hors mode démo. Le mode démo ne permet pas de vérifier la double authentification ni la remise du courriel.
-- Prévoir un compte technicien de test avec [double authentification](SECURITE.md) et un responsable sur un second appareil. Pour chaque téléphone, attribuer deux visites fictives du jour, **A** et **B**, sur deux sites différents. Prévoir deux équipements par site et un tarif à la minute pour A.
+- Prévoir un compte technicien de test avec [double authentification](SECURITE.md) et un responsable sur un second appareil. Pour chaque téléphone, attribuer deux visites fictives du jour, **A** et **B**, sur deux sites différents. Prévoir deux équipements par site et un tarif horaire de 90 € HT pour A.
 - Préparer deux étiquettes fictives distinctes, un QR et un code-barres Code 128. Configurer un [relais de messagerie de test](RAPPORTS.md) qui capture les messages sur place et interdit tout acheminement externe. Désactiver l’envoi automatique pour A.
 
 ## Installer et travailler sur place
@@ -24,7 +24,7 @@ Cocher chaque colonne **après réussite sur le téléphone correspondant**. Lai
 | 6 | Toujours hors connexion, relancer et déverrouiller. Les notes et photos restent sur les bonnes lignes. Laisser l’écran de tournée inactif cinq minutes et vérifier le verrouillage. | ☐ | ☐ |
 | 7 | Pendant la coupure, faire modifier la consigne de B par le responsable. Rétablir le réseau sur le téléphone. Avec le même compte, choisir **Synchroniser le brouillon** pour A. Vérifier en ligne les deux photos, les quantités et l’absence de doublon. | ☐ | ☐ |
 | 8 | Synchroniser B. Le conflit de version empêche l’écrasement. La consigne du responsable reste en ligne et la note du technicien reste dans le coffre local. Conserver ce brouillon pour le test de déconnexion. | ☐ | ☐ |
-| 9 | En ligne, démarrer A. Alterner **Pause** et **Reprendre**, puis **Arrêter**. Vérifier l’exclusion des pauses et l’arrondi unique à la minute entamée sur le [temps travaillé](TEMPS.md). | ☐ | ☐ |
+| 9 | En ligne, démarrer A. Alterner **Pause** et **Reprendre**, puis **Arrêter**. Vérifier l’exclusion des pauses et l’arrondi unique à la minute entamée sur le [temps travaillé](TEMPS.md). Avec le compte responsable, vérifier l’estimation au prorata de 90 € HT/h (par exemple 3 € HT pour deux minutes facturables). Sans le droit de voir les tarifs, le technicien ne voit ni tarif ni montant. | ☐ | ☐ |
 | 10 | Dans A, ajouter un matériel du catalogue. Toucher **Scanner un QR** et autoriser la caméra. Vérifier le numéro, les zéros initiaux, l’arrêt de la caméra et la possibilité de corriger. Saisir le lieu et enregistrer. | ☐ | ☐ |
 | 11 | Ajouter un second élément avec **Photo** ou **Galerie** et le Code 128. Refuser une première lecture, puis valider la bonne. Vérifier le numéro et le lieu. Aucune photo d’étiquette ne rejoint le rapport. | ☐ | ☐ |
 | 12 | Compléter la conclusion de A. Toucher **Signer**, relire le détail, saisir un nom fictif, tracer au doigt, effacer puis retracer. Confirmer et **Signer et clôturer**. Le rapport est en lecture seule. | ☐ | ☐ |

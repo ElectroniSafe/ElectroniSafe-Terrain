@@ -135,6 +135,7 @@ test('réouverture d’une base sans profil, puis persistance des dérogations s
     );
     assert.equal(view.clients[0].phone, 'contact');
     assert.equal(view.jobs[0].minuteRate, undefined);
+    assert.equal(view.jobs[0].hourlyRate, undefined);
     const audit = security({ database: migrated, env: {} });
     migrated.atomic(() =>
       d.assign(migrated, audit, boss, user.id, {
@@ -153,7 +154,8 @@ test('réouverture d’une base sans profil, puis persistance des dérogations s
     const view = state(again, user, false);
     assert.equal(view.me.rights.voir_tarifs_montants, true);
     assert.equal(view.clients[0].phone, undefined);
-    assert.equal(view.jobs[0].minuteRate, 2);
+    assert.equal(view.jobs[0].minuteRate, undefined);
+    assert.equal(view.jobs[0].hourlyRate, 120);
   } finally {
     again.db.close();
   }
