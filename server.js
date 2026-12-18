@@ -9,6 +9,7 @@ const { headers, checkOrigin, serveAsset, json, readJson } = require('./lib/http
 const { readPhoto } = require('./lib/photos');
 const { sourceArchive, license } = require('./lib/source');
 const { state, mutate, reportFields } = require('./lib/business');
+const rights = require('./lib/droits');
 const valid = require('./lib/validation');
 const { ensure } = valid;
 
@@ -84,11 +85,13 @@ function createServer({
     }
     return {
       ...state(database, me, demo),
+      permissions: me?.role === 'admin' ? rights.config(database) : undefined,
       retention: me?.role === 'admin' ? retention.plan() : undefined,
       licence: me?.role === 'admin' ? licence.info() : undefined,
       hosted: !!automation,
-      automaticReports: !!me && database.allowAutomatic(),
-      smtp: me ? reports.enabled : false,
+      automaticReports:
+        !!me && rights.has(database, me, 'envoyer_rapport_client') && database.allowAutomatic(),
+      smtp: me && rights.has(database, me, 'envoyer_rapport_client') ? reports.enabled : false,
       encrypted: !!require('./lib/coffre').storage(database.db).photoKey,
       sourceUrl: '/source.tar.gz',
     };
@@ -207,7 +210,7 @@ function createServer({
       if (table === 'jobs') {
         if (body.timerAction) security.log(actor, 'timer', 'jobs', result.id);
         if (body.status === 'done') security.log(actor, 'close', 'jobs', result.id);
-        if (body.signature) security.log(actor, 'signature', 'jobs', result.id);
+        if (body.status === 'done' && body.signature) security.log(actor, 'signature', 'jobs', result.id);
       }
       for (const created of result.scheduled || []) security.log(actor, 'plan', 'jobs', created);
       return result;
@@ -219,6 +222,8 @@ function createServer({
     headers(res, !!publicOrigin);
     checkOrigin(req, publicOrigin);
     const pathname = req.url.split('?', 1)[0];
+    if (pathname.startsWith('/api/droits/'))
+      return rights.route(database, security, signedIn, req, res, pathname);
     if (pathname.startsWith('/api/licence/')) return licence.route(req, res, pathname);
     if (pathname.startsWith('/api/retention/')) return retention.route(req, res, pathname);
     if (pathname.startsWith('/api/security/')) return security.route(req, res, pathname);
@@ -238,6 +243,27 @@ function createServer({
       return serveAsset(res, pathname);
     }
     if (req.method === 'GET' && pathname === '/api/state') return json(res, getState(req, res));
+    if (req.method === 'GET' && /^\/api\/(clients|contracts|jobs|payments|planning)(\/|$)/.test(pathname)) {
+      const item = require('./lib/perimetre').read(database, signedIn(req), pathname);
+      ensure(item !== undefined, 404, 'Ressource introuvable.');
+      return json(res, item);
+    }
+    if (req.method === 'GET' && pathname === '/api/tournee') {
+      const actor = signedIn(req);
+      const params = new URLSearchParams(req.url.split('?')[1]);
+      return json(res, require('./lib/tournee').prepare(database, actor, params.get('day')));
+    }
+    if (req.method === 'GET' && pathname === '/api/consommations.csv') {
+      const actor = signedIn(req);
+      rights.requireRight(database, actor, 'exporter_consommations');
+      const usage = require('./public/consommation');
+      const filters = Object.fromEntries(new URLSearchParams(req.url.split('?')[1]));
+      const rows = usage.filtered(usage.history(state(database, actor, false).jobs), filters);
+      security.log(actor, 'csv', 'jobs', 'consommations');
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="consommations.csv"');
+      return res.end(usage.csv(rows));
+    }
     const sim = /^\/api\/equipment\/([\w-]{1,80})\/sim$/.exec(pathname);
     if (req.method === 'POST' && sim) {
       const before = signedIn(req);
@@ -253,7 +279,14 @@ function createServer({
     }
     const thumbnail = /^\/api\/catalog\/([\w-]{1,80})\/photo$/.exec(pathname);
     if (req.method === 'GET' && thumbnail) {
-      signedIn(req);
+      const actor = signedIn(req);
+      ensure(
+        ['modifier_catalogue', 'ajouter_materiel_en_visite', 'remplacer_materiel'].some((key) =>
+          rights.has(database, actor, key),
+        ),
+        403,
+        'Accès refusé.',
+      );
       const jpeg = require('./lib/materiel').readImage(database.db, thumbnail[1]);
       res.setHeader('Content-Type', 'image/jpeg');
       return res.end(jpeg);
@@ -261,7 +294,7 @@ function createServer({
     const photo = /^\/api\/photos\/([\w-]+)$/.exec(pathname);
     if (req.method === 'GET' && photo) {
       const reader = signedIn(req);
-      const jpeg = readPhoto(database.db, reader, photo[1]);
+      const jpeg = readPhoto(database, reader, photo[1]);
       security.log(reader, 'photo', 'photos', photo[1]);
       res.setHeader('Content-Type', 'image/jpeg');
       return res.end(jpeg);

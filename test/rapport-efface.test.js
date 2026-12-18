@@ -113,6 +113,8 @@ test('le rapport imprimable remplace chaque photo effacée et ne propose plus de
     document: { createComment: () => marker, body: { append: (value) => assert.equal(value, sheet) } },
     db: {},
     admin: true,
+    can: () => true,
+    byId: () => site,
     format: String,
     esc: String,
     dur: String,
@@ -183,7 +185,7 @@ test('site archivé, destinataire effacé ou périmé, aucun envoi mais le rappo
   assert.equal((await route('pdf')).toString('ascii', 0, 4), '%PDF');
   signedIn.role = 'tech';
   for (const action of ['pdf', 'info', 'send']) {
-    await assert.rejects(route(action), { status: 404 });
+    await assert.rejects(route(action), { status: 403 });
   }
 });
 

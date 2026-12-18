@@ -99,3 +99,62 @@ test('aucune administration délégable, aucun accès par champ inconnu, rôle o
   assert.equal(config().version, 0);
   assert.equal(s.db.prepare('SELECT count(*) n FROM audit_log').get().n, 0);
 });
+
+test('réouverture d’une base sans profil, puis persistance des dérogations sans modification des comptes', (t) => {
+  const { mkdtempSync, rmSync } = require('node:fs');
+  const { join } = require('node:path');
+  const folder = mkdtempSync(join(require('node:os').tmpdir(), 'terrain-droits-'));
+  const file = join(folder, 'essai.sqlite');
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const { state } = require('../lib/business');
+  const account = { id: 'tech', role: 'tech', name: 'Intervenant', active: true };
+  const boss = { id: 'boss', role: 'admin', name: 'Responsable', active: true };
+  const old = store(file);
+  try {
+    old.insert('users', boss, boss.id);
+    old.insert('users', account, account.id);
+    old.insert('customers', { name: 'Entreprise' }, 'a');
+    for (const id of ['local', 'distant'])
+      old.insert('clients', { customerId: 'a', name: id, phone: 'contact' }, id);
+    old.insert(
+      'jobs',
+      { userId: 'tech', clientId: 'local', date: '2027-01-01', status: 'planned', minuteRate: 2, lines: [] },
+      'visit',
+    );
+  } finally {
+    old.db.close();
+  }
+  const migrated = store(file);
+  try {
+    const user = migrated.get('users', 'tech');
+    const view = state(migrated, user, false);
+    assert.deepEqual(view.me.rights, d.defaults);
+    assert.deepEqual(
+      view.clients.map((c) => c.id),
+      ['local'],
+    );
+    assert.equal(view.clients[0].phone, 'contact');
+    assert.equal(view.jobs[0].minuteRate, undefined);
+    const audit = security({ database: migrated, env: {} });
+    migrated.atomic(() =>
+      d.assign(migrated, audit, boss, user.id, {
+        profile: 'apprenti',
+        overrides: { voir_tarifs_montants: true },
+        version: 0,
+      }),
+    );
+  } finally {
+    migrated.db.close();
+  }
+  const again = store(file);
+  try {
+    const user = again.get('users', 'tech');
+    assert.equal(user.version, 1);
+    const view = state(again, user, false);
+    assert.equal(view.me.rights.voir_tarifs_montants, true);
+    assert.equal(view.clients[0].phone, undefined);
+    assert.equal(view.jobs[0].minuteRate, 2);
+  } finally {
+    again.db.close();
+  }
+});

@@ -270,7 +270,7 @@ test('import par le responsable et autorisation d’envoi conditionnée au relai
   await api('licence/import', issuer.file({ expires }));
   const active = await api('state');
   assert.equal(active.automaticReports, true);
-  assert(!JSON.stringify(active).includes('signature'));
+  assert(!JSON.stringify(active).includes('"signature":'));
   await api('licence/remove', {});
   assert.equal((await api('state')).automaticReports, false);
   const worker = { name: 'Équipe', password: randomUUID(), email: 'equipe@example.org' };

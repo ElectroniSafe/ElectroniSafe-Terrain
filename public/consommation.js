@@ -102,6 +102,17 @@ const Consommation = (() => {
    <div id="power-body"></div></div>`
     );
   }
+  function filtered(rows, { site, device, ref, from, to, flagged }) {
+    return rows.filter(
+      (row) =>
+        (!site || row.clientId === site) &&
+        (!device || row.item.id === device) &&
+        (!ref || key(row) === ref) &&
+        (!from || row.date >= from) &&
+        (!to || row.date <= to) &&
+        (flagged !== '1' || row.flags.length),
+    );
+  }
   function csv(rows) {
     const safe = (s) => {
       const text = String(s ?? '').replace(/[\n\r\t]+/g, ' ');
@@ -235,14 +246,14 @@ const Consommation = (() => {
         body.innerHTML = empty('La date de fin doit suivre la date de début.');
         return;
       }
-      const rows = all.filter(
-        (row) =>
-          (!site.value || row.clientId === site.value) &&
-          (!device.value || row.item.id === device.value) &&
-          (!ref.value || key(row) === ref.value) &&
-          (!from.value || row.date >= from.value) &&
-          (!to.value || row.date <= to.value),
-      );
+      const criteria = {
+        site: site.value,
+        device: device.value,
+        ref: ref.value,
+        from: from.value,
+        to: to.value,
+      };
+      const rows = filtered(all, criteria);
       body.innerHTML = draw(rows, flagged);
       const visible = flagged ? rows.filter((row) => row.flags.length) : rows;
       $('#flag-kpi').onclick = $('#usage-alerts').onchange = () => {
@@ -264,9 +275,18 @@ const Consommation = (() => {
           if (shown >= visible.length) more.remove();
         };
       exportBtn.disabled = !visible.length;
-      exportBtn.onclick = () => {
+      exportBtn.onclick = async () => {
+        const params = new URLSearchParams({ ...criteria, flagged: flagged ? '1' : '0' });
+        let response;
+        try {
+          response = await fetch('/api/consommations.csv?' + params, { cache: 'no-store' });
+          if (!response.ok) throw Error((await response.json()).error);
+        } catch (e) {
+          failure(e);
+          return;
+        }
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([csv(visible)], { type: 'text/csv;charset=utf-8' }));
+        a.href = URL.createObjectURL(await response.blob());
         a.download = 'Consommation-' + now() + '.csv';
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 30000);
@@ -280,6 +300,6 @@ const Consommation = (() => {
     $('#clear-usage').onclick = () => navigate('consumption');
     update();
   }
-  return { alerts, history, anniversary, csv, page: pane, bind };
+  return { alerts, history, anniversary, csv, filtered, page: pane, bind };
 })();
 if (typeof module !== 'undefined') module.exports = Consommation;

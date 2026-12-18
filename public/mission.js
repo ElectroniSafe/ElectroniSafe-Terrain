@@ -3,14 +3,28 @@ let draft,
   processing = 0;
 function mission(id) {
   const j = byId('jobs', id);
+  if (!j) {
+    hide();
+    return toast('Cette intervention ne fait plus partie de votre planning.');
+  }
   if (j.status === 'done') return report(j);
+  if (j.teamOnly) {
+    const schedule = can('creer_modifier_rendez_vous') && j.status === 'planned' && j.clientId;
+    return show(
+      'Planning de l’équipe',
+      `<div class="jobtop">${status(j)}<b>${format(j.date)} · ${esc(j.time)}</b><span>${dur(j.duration)}</span></div>
+    <div class="site"><h2>${siteName(j)}</h2><p>${join(j.type, worker(j)?.name)}</p></div>
+    <p>Les travaux et les photos de cette visite sont réservés à l’intervenant affecté.</p>
+    ${schedule ? btn('reschedule:' + id, 'Modifier le rendez-vous', 'pencil') : ''}`,
+    );
+  }
   const c = customer(j);
   draft = structuredClone(j);
   show(
     j.type,
     `<div class="jobtop">${status(j)}<b>${format(j.date)} · ${j.time}</b><span>${dur(j.duration)}</span></div>
  <div class="site"><h2>${esc(c.name)}</h2><p>${esc(fullAddress(c))}</p><p>${esc(c.contact)}</p>${directions(c)}</div>
- <div class="jobtop">${avatar(worker(j))}<b>${esc(worker(j).name)}</b><span>${j.contractId ? 'Sous contrat' : 'À la demande'}</span>${admin ? ib('reschedule:' + id, 'pencil', 'Modifier le rendez-vous') : ''}</div>
+ <div class="jobtop">${avatar(worker(j))}<b>${esc(worker(j).name)}</b><span>${j.contractId ? 'Sous contrat' : 'À la demande'}</span>${admin || (can('creer_modifier_rendez_vous') && j.status === 'planned') ? ib('reschedule:' + id, 'pencil', 'Modifier le rendez-vous') : ''}</div>
  ${j.notes || c.notes ? `<div class="note preserve">${esc([c.notes, j.notes].filter(Boolean).join('\n'))}</div>` : ''}
  ${
    j.status === 'planned'
@@ -19,7 +33,7 @@ function mission(id) {
            .map((e) => entry('equipment', e))
            .join('') || empty('Aucun équipement sur le site')
        }`
-     : `${Temps.timer(j)}<form id="work"><div class="panelHead"><h3>Travaux par équipement</h3>${btn('install', 'Ajouter', 'plus', 'link')}</div>
+     : `${Temps.timer(j)}<form id="work"><div class="panelHead"><h3>Travaux par équipement</h3>${can('ajouter_materiel_en_visite') ? btn('install', 'Ajouter', 'plus', 'link') : ''}</div>
  <p>Ne photographiez que le matériel, sans visage, écran ni code d’accès. Les photos seront jointes au rapport.</p>
  <div id="lines">${Remplacements.heading(forSite('equipment', j.clientId), j.lines)}${
    forSite('equipment', j.clientId)
@@ -29,8 +43,8 @@ function mission(id) {
  ${field('summary', 'Conclusion du rapport', j.summary, 'area', 'maxlength="10000" placeholder="Tests effectués, résultat et recommandations…"')}
  ${field('next', 'Prochaine maintenance souhaitée', j.next, 'date', `min="${shift(j.date, 1)}"`)}
  <p>La date suggérée crée un rappel. Le responsable confirme le rendez-vous au planning.</p>
- ${db.automaticReports && c.autoReport ? check('autoSend', 'Envoyer le rapport à ' + c.email + ' après clôture', true) : ''}${errorBox}
- <div class="actions sticky">${btn('save', 'Enregistrer', 'save')}${btn('review', 'Signer', 'pencil', 'btn')}${submit('Clôturer', 'circle-check')}</div></form>`
+ ${can('envoyer_rapport_client') && db.automaticReports && c.autoReport ? check('autoSend', 'Envoyer le rapport ' + (c.email ? 'à ' + c.email : 'au destinataire enregistré') + ' après clôture', true) : ''}${errorBox}
+ <div class="actions sticky">${btn('save', 'Enregistrer', 'save')}${btn('review', 'Signer', 'pencil', 'btn')}${can('cloturer_sans_signature') ? submit('Clôturer', 'circle-check') : ''}</div></form>`
  }`,
     null,
     'wide',
@@ -131,13 +145,19 @@ async function saveWork(done = false, adding = false, sign = false) {
       ...records.get(l.equipmentId),
     }))
     .filter((l) => l.action || l.replacement || l.changes.length || l.photos.length);
-  if (done && form.elements.autoSend?.checked) record.autoRecipient = customer(record).email;
+  if (done && form.elements.autoSend?.checked)
+    record.autoRecipient = can('voir_coordonnees_client') ? customer(record).email : true;
+  if (done && !can('cloturer_sans_signature')) sign = true;
   if (done && sign) return Rapports.review(record);
   if (
     done &&
     !confirm(
       'Clôturer sans signature ? Le rapport sera en lecture seule.' +
-        (record.autoRecipient ? ' Il sera envoyé à ' + record.autoRecipient + '.' : ''),
+        (record.autoRecipient === true
+          ? ' Il sera envoyé au destinataire enregistré.'
+          : record.autoRecipient
+            ? ' Il sera envoyé à ' + record.autoRecipient + '.'
+            : ''),
     )
   )
     return;
@@ -182,7 +202,7 @@ function report(j) {
  ${j.next ? `<p><b>Prochaine visite recommandée le ${format(j.next)}</b></p>` : ''}
  <div id="ink"></div><div class="reportFoot">ElectroniSafe Terrain · ${db.demo ? 'Démonstration · ' : ''}Document destiné au client</div></div>
  <div id="dispatch" class="noprint"></div>
- <div class="actions">${j.next && admin && !j.archivedOn && !hasFollowup(j) ? btn('follow:' + j.id, 'Planifier la suite', 'calendar-plus') : ''}${btn('print', 'Imprimer', 'printer')}<a class="btn primary" download href="/api/reports/${j.id}/pdf">Télécharger le PDF</a></div>`,
+ <div class="actions">${j.next && can('creer_modifier_rendez_vous') && byId('clients', j.clientId) && !j.archivedOn && !hasFollowup(j) ? btn('follow:' + j.id, 'Planifier la suite', 'calendar-plus') : ''}${can('telecharger_pdf') ? `${btn('print', 'Imprimer', 'printer')}<a class="btn primary" download href="/api/reports/${j.id}/pdf">Télécharger le PDF</a>` : ''}</div>`,
     null,
     'wide',
   );
@@ -232,6 +252,7 @@ async function missionAction(a, k, id) {
       break;
     }
     case 'print':
+      if (!can('telecharger_pdf')) return;
       await Promise.all(
         $$('.proof img').map((img) =>
           img.decode().catch(() => {

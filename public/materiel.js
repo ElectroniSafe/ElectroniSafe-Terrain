@@ -32,8 +32,8 @@ const Materiel = (() => {
   }
   function remplacer(e, line) {
     if (line.replacement)
-      return `<div class="swap-notice"><b>Remplacement à la clôture</b>${rapport(line)}${btn('cancel-device:' + e.id, 'Annuler le remplacement', 'x', 'link')}</div>`;
-    return `<div class="swap-actions">${btn('replace-device:' + e.id, 'Remplacer', 'repeat-2', 'btn slim')}${btn('edit-sim:' + e.id, e.sim || e.sim2 ? 'Modifier la SIM' : 'Carte SIM', 'pencil', 'btn slim')}</div>`;
+      return `<div class="swap-notice"><b>Remplacement à la clôture</b>${rapport(line)}${can('remplacer_materiel') ? btn('cancel-device:' + e.id, 'Annuler le remplacement', 'x', 'link') : ''}</div>`;
+    return `<div class="swap-actions">${can('remplacer_materiel') ? btn('replace-device:' + e.id, 'Remplacer', 'repeat-2', 'btn slim') : ''}${can('modifier_cartes_sim') ? btn('edit-sim:' + e.id, e.sim || e.sim2 ? 'Modifier la SIM' : 'Carte SIM', 'pencil', 'btn slim') : ''}</div>`;
   }
   function preparer(id, cancel) {
     const jobId = draft.id;

@@ -27,6 +27,7 @@ const TerrainTour = (() => {
     return { salt, iv, encrypted, rev: crypto.randomUUID() };
   }
   async function open(record, secret) {
+    if (record.blocked && record.scope) throw Error('Tournée verrouillée. Reconnectez-vous en ligne.');
     const key = await derive(secret, record.salt);
     const plain = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: record.iv, additionalData: aad },
@@ -35,11 +36,22 @@ const TerrainTour = (() => {
     );
     return { data: JSON.parse(new TextDecoder().decode(plain)), key };
   }
+  function authorized(state) {
+    const me = state?.me;
+    return (
+      me?.role === 'tech' &&
+      me.active !== false &&
+      (me.rights === undefined || me.rights?.tournee_hors_ligne === true)
+    );
+  }
   function candidates(state) {
-    if (state?.me?.role !== 'tech') return [];
-    return state.jobs.filter((j) => j.userId === state.me.id && ['active', 'planned'].includes(j.status));
+    if (!authorized(state)) return [];
+    return state.jobs.filter(
+      (j) => j.userId === state.me.id && !j.archivedOn && ['active', 'planned'].includes(j.status),
+    );
   }
   function prepare(state, day) {
+    const contacts = state?.me?.rights?.voir_coordonnees_client === true;
     const jobs = candidates(state)
       .filter((j) => j.date === day)
       .sort((a, b) => a.time.localeCompare(b.time));
@@ -53,7 +65,7 @@ const TerrainTour = (() => {
         const site = state.clients.find((s) => s.id === job.clientId);
         if (!site) throw Error('Site indisponible. Actualisez le planning.');
         const equipment = state.equipment
-          .filter((e) => e.clientId === job.clientId)
+          .filter((e) => e.clientId === job.clientId && !e.retiredOn && !e.archivedOn)
           .map((e) =>
             select(e, [
               'id',
@@ -83,10 +95,11 @@ const TerrainTour = (() => {
               'next',
               'notes',
             ]),
-            // Le serveur préserve le remplacement prévu. Ne pas emporter ses SIM.
+            // Le serveur conserve le détail du remplacement. Le téléphone
+            // garde seulement un repère pour exclure l'appareil des lots.
             lines: job.lines.map((line) => {
               const copy = select(line, ['equipmentId', 'action', 'photos', 'battery', 'changes']);
-              if (line.replacement) copy.replacement = select(line.replacement, ['description']);
+              if (line.replacement) copy.replacement = { description: 'Remplacement prévu' };
               return copy;
             }),
           },
@@ -97,9 +110,7 @@ const TerrainTour = (() => {
             'address',
             'zip',
             'city',
-            'phone',
-            'contact',
-            'notes',
+            ...(contacts ? ['phone', 'contact', 'notes'] : []),
           ]),
           equipment,
           dirty: false,
@@ -108,8 +119,39 @@ const TerrainTour = (() => {
     };
   }
   function checkOwner(data, state) {
-    if (state?.me?.role !== 'tech' || state.me.id !== data.owner || state.demo !== data.demo)
+    if (!authorized(state) || state.me.id !== data.owner || state.demo !== data.demo)
       throw Error('Reconnectez-vous au compte technicien qui a préparé cette tournée.');
+    if (hasContacts(data) && !state.me.rights?.voir_coordonnees_client)
+      throw Error('Accès aux coordonnées retiré. La tournée reste verrouillée.');
+  }
+  function hasContacts(data) {
+    return data.items.some(({ site }) => !!(site.phone || site.contact || site.notes));
+  }
+  // Le téléphone peut réexaminer l'accès au prochain contact avec le serveur,
+  // même quand le coffre est fermé, sans stocker les identifiants en clair.
+  async function fingerprint(salt, ...values) {
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      bytes.encode(JSON.stringify([[...salt], ...values])),
+    );
+    return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('');
+  }
+  async function scope(data, salt) {
+    return {
+      owner: await fingerprint(salt, data.owner, data.demo),
+      contacts: hasContacts(data),
+      jobs: await Promise.all(data.items.map(({ job, site }) => fingerprint(salt, job.id, site.id))),
+    };
+  }
+  async function permitted(record, state) {
+    const { scope: saved, salt } = record;
+    if (!saved || !authorized(state) || (saved.contacts && !state.me.rights?.voir_coordonnees_client))
+      return false;
+    if (saved.owner !== (await fingerprint(salt, state.me.id, state.demo))) return false;
+    const active = new Set(
+      await Promise.all(candidates(state).map((job) => fingerprint(salt, job.id, job.clientId))),
+    );
+    return saved.jobs.every((id) => active.has(id));
   }
   function upload(data, item, state) {
     checkOwner(data, state);
@@ -138,11 +180,22 @@ const TerrainTour = (() => {
         'Le dossier a changé depuis le téléchargement. Le brouillon reste ici. Comparez les fiches et reportez les modifications manuellement.',
       );
     const payload = {
-      ...current,
+      ...select(current, [
+        'version',
+        'clientId',
+        'userId',
+        'contractId',
+        'date',
+        'time',
+        'duration',
+        'type',
+        'status',
+        'notes',
+      ]),
       offlineActor: data.owner,
       summary: item.job.summary,
       next: item.job.next,
-      lines: item.job.lines,
+      lines: item.job.lines.map((l) => select(l, ['equipmentId', 'action', 'photos', 'battery', 'changes'])),
     };
     if (bytes.encode(JSON.stringify(payload)).length > 15 * 1024 * 1024)
       throw Error('Retirez quelques photos pour passer sous la limite de 15 Mio.');
@@ -188,7 +241,21 @@ const TerrainTour = (() => {
     }
     return null;
   }
-  return { random, prepare, derive, seal, open, candidates, checkOwner, upload, cleanSerial, readLabel };
+  return {
+    random,
+    prepare,
+    derive,
+    seal,
+    open,
+    candidates,
+    checkOwner,
+    upload,
+    cleanSerial,
+    readLabel,
+    authorized,
+    scope,
+    permitted,
+  };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = TerrainTour;
 
@@ -206,8 +273,9 @@ if (typeof window !== 'undefined')
     const opener = (title) =>
       `<button type="button" data-mobile-open class="btn slim">${mobileIcon}${title}</button>`;
     const menu = () => `<div class="mobile-entry">${opener('Application mobile')}</div>`;
-    const tourButton = () => `<div class="mobile-plan">${opener('Tournée hors ligne')}</div>`;
-    const techSession = () => db?.me?.role === 'tech';
+    const techSession = () => TerrainTour.authorized(db);
+    const tourButton = () =>
+      techSession() ? `<div class="mobile-plan">${opener('Tournée hors ligne')}</div>` : '';
     let installation,
       worker,
       data,
@@ -291,6 +359,59 @@ if (typeof window !== 'undefined')
       touched = false;
       dialog.replaceChildren();
     }
+    const revoked = 'Tournée verrouillée. Reconnectez-vous avec le compte autorisé qui l’a préparée.';
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('terrain-tournee') : null;
+    async function suspend() {
+      if (!data) return;
+      dialog.close();
+      try {
+        if (touched && !busy && !photosInProgress && cryptoKey) await save(false);
+      } catch {
+        // Le dernier enregistrement chiffré reste disponible au retour des droits.
+      } finally {
+        clear();
+      }
+    }
+    if (channel)
+      channel.onmessage = ({ data: type }) => {
+        if (type === 'lock') void suspend();
+      };
+    // Traiter les contrôles dans l'ordre des réponses reçues.
+    let checking = Promise.resolve();
+    function refresh(state) {
+      if (!serviceAvailable || !window.indexedDB) return;
+      if (!state?.me && !data && !db?.me) return;
+      checking = checking
+        .then(async () => {
+          let saved = await storage();
+          if (!saved) return;
+          const allowed = await TerrainTour.permitted(saved, state);
+          if (!allowed && data) await suspend();
+          if (!!saved.blocked === !allowed) return;
+          // Une sauvegarde de brouillon ou une autre fenêtre a pu changer la révision.
+          saved = await storage();
+          if (!saved || allowed !== (await TerrainTour.permitted(saved, state))) return;
+          const next = { ...saved, blocked: !allowed, rev: crypto.randomUUID() };
+          await storage(next, saved.rev);
+          if (!allowed) channel?.postMessage('lock');
+          if (record?.rev === saved.rev) record = next;
+        })
+        .catch(async () => {
+          // Une indisponibilité du stockage local ne bloque pas le travail en ligne.
+          await suspend();
+        });
+      return checking;
+    }
+    async function recheck() {
+      if (!navigator.onLine || !dialog.open) return;
+      try {
+        const state = await request('state');
+        await refresh(state);
+        return state;
+      } catch {
+        // En zone non couverte, seule la dernière autorisation connue fait foi.
+      }
+    }
     async function endSession() {
       dialog.close();
       // Un autre onglet peut mettre fin à la session pendant une saisie hors ligne.
@@ -361,7 +482,11 @@ if (typeof window !== 'undefined')
         record = await storage();
         if (!box.isConnected) return;
         const pass = `<label class="field"><span>Phrase secrète du téléphone</span><input id="pass" type="password" maxlength="256" minlength="14" autocomplete="new-password" placeholder="14 caractères minimum" /></label>`;
-        if (record) {
+        if (db?.me && !techSession()) {
+          box.innerHTML = '<p>La tournée hors ligne est réservée aux techniciens autorisés.</p>';
+        } else if (record?.blocked && record.scope) {
+          box.textContent = revoked;
+        } else if (record) {
           box.innerHTML = `<h3>Tournée enregistrée</h3><p>Utilisez la phrase choisie lors de la préparation. Gardez cet appareil sous votre contrôle.</p>${pass}
        <div class="directions">${button('unlock', 'Déverrouiller', 'btn primary')}</div>`;
         } else if (techSession()) {
@@ -414,12 +539,14 @@ if (typeof window !== 'undefined')
       if (pass !== el('#again').value) throw Error('Les deux phrases ne correspondent pas.');
       const tourDay = el('#tour-date').value;
       await ready();
-      const state = await request('state');
-      if (!techSession() || state.me?.id !== db.me.id) throw Error('Reconnectez-vous au compte technicien.');
-      const tour = TerrainTour.prepare(state, tourDay);
+      if (!techSession()) throw Error(revoked);
+      const tour = await request('tournee?day=' + encodeURIComponent(tourDay));
+      TerrainTour.checkOwner(tour, db);
       const salt = TerrainTour.random(16);
       const key = await TerrainTour.derive(pass, salt);
       const sealed = await TerrainTour.seal(tour, key, salt);
+      sealed.scope = await TerrainTour.scope(tour, salt);
+      if (!dialog.open || !(await TerrainTour.permitted(sealed, db))) throw Error(revoked);
       await storage(sealed, undefined);
       cryptoKey = key;
       record = sealed;
@@ -428,15 +555,39 @@ if (typeof window !== 'undefined')
     }
     async function unlock() {
       const input = el('#pass');
+      const passphrase = input.value;
+      input.value = '';
+      const fresh = await recheck();
+      const saved = await storage();
+      if (!saved || !dialog.open || !input.isConnected || saved.rev !== record?.rev) throw Error(revoked);
+      const known = fresh || (db?.me && db);
+      if ((fresh && !fresh.me) || (saved.blocked && saved.scope) || (known && !TerrainTour.authorized(known)))
+        throw Error(revoked);
       let opened;
       try {
-        opened = await TerrainTour.open(record, input.value);
+        opened = await TerrainTour.open(saved, passphrase);
       } catch {
         throw Error('Phrase incorrecte ou copie locale illisible.');
-      } finally {
-        input.value = '';
       }
-      if (db?.me) TerrainTour.checkOwner(opened.data, db);
+      if (!saved.scope) {
+        // Une copie antérieure à la gestion des droits ne contient pas les
+        // empreintes de contrôle. Seul son propriétaire peut la mettre à niveau.
+        if (!fresh?.me) throw Error('Reconnectez-vous en ligne pour autoriser cette ancienne tournée.');
+        TerrainTour.checkOwner(opened.data, fresh);
+        saved.scope = await TerrainTour.scope(opened.data, saved.salt);
+        if (!(await TerrainTour.permitted(saved, fresh))) throw Error(revoked);
+        saved.blocked = false;
+        await storage(saved, saved.rev);
+      }
+      if (known) {
+        TerrainTour.checkOwner(opened.data, known);
+        if (!(await TerrainTour.permitted(saved, known))) throw Error(revoked);
+      }
+      await checking;
+      const latest = await storage();
+      if (!input.isConnected || !dialog.open || latest?.rev !== saved.rev || latest.blocked)
+        throw Error(revoked);
+      record = latest;
       data = opened.data;
       cryptoKey = opened.key;
       list();
@@ -572,6 +723,7 @@ if (typeof window !== 'undefined')
     }
     async function replace(data) {
       const encrypted = await TerrainTour.seal(data, cryptoKey, record.salt);
+      encrypted.scope = await TerrainTour.scope(data, record.salt);
       await storage(encrypted, record.rev);
       record = encrypted;
     }
@@ -600,6 +752,7 @@ if (typeof window !== 'undefined')
       if (render) list('Brouillon chiffré sur cet appareil. Synchronisez-le au retour du réseau.');
     }
     async function sync(i) {
+      if (db?.me && !techSession()) throw Error(revoked);
       const item = data.items[i];
       if (
         !confirm(
@@ -608,6 +761,8 @@ if (typeof window !== 'undefined')
       )
         return;
       const current = await request('state');
+      await refresh(current);
+      if (!data || !TerrainTour.authorized(current)) throw Error(revoked);
       const body = TerrainTour.upload(data, item, current);
       if ((await storage())?.rev !== record.rev)
         throw Error('Copie modifiée dans un autre onglet. Rouvrez la tournée.');
@@ -714,7 +869,9 @@ if (typeof window !== 'undefined')
     dialog.addEventListener('keydown', (event) => event.stopPropagation());
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && cryptoKey && Date.now() >= lockAt) lock();
+      if (!document.hidden && data) void recheck();
     });
+    window.addEventListener('online', recheck);
     window.addEventListener('beforeunload', (event) => {
       if (touched || busy) {
         event.preventDefault();
@@ -934,6 +1091,7 @@ if (typeof window !== 'undefined')
       });
     }
     function simCards(form) {
+      if (typeof can === 'function' && !can('modifier_cartes_sim')) return;
       for (const [name, n] of [
         ['sim', 1],
         ['sim2', 2],
@@ -986,5 +1144,5 @@ if (typeof window !== 'undefined')
         };
       }
     }
-    return { menu, tourButton, unavailable, serial, simCards, endSession };
+    return { menu, tourButton, unavailable, serial, simCards, endSession, refresh };
   })();

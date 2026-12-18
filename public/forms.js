@@ -58,7 +58,9 @@ function contractOpts(id, date, value) {
     option('', 'Hors contrat · à la demande', value) +
     forSite('contracts', id)
       .filter((k) => inForce(k, date))
-      .map((k) => option(k.id, k.number + (k.paid ? ' · payé' : ' · non réglé'), value))
+      .map((k) =>
+        option(k.id, k.number + (k.paid === undefined ? '' : k.paid ? ' · payé' : ' · non réglé'), value),
+      )
       .join('')
   );
 }
@@ -87,9 +89,11 @@ function fields(table, o, site) {
       return (
         Sites.parent(o) +
         field('name', 'Nom du site', o.name, 'text', 'required autofocus', true) +
-        field('contact', 'Personne à contacter', o.contact) +
-        field('phone', 'Téléphone', o.phone, 'tel') +
-        field('email', 'Adresse e-mail', o.email, 'email', '', true) +
+        (can('voir_coordonnees_client')
+          ? field('contact', 'Personne à contacter', o.contact) +
+            field('phone', 'Téléphone', o.phone, 'tel') +
+            field('email', 'Adresse e-mail', o.email, 'email', '', true)
+          : '') +
         field('address', 'Numéro et rue', o.address, 'text', 'required', true) +
         field('zip', 'Code postal', o.zip) +
         field('city', 'Ville', o.city, 'text', 'required') +
@@ -107,6 +111,13 @@ function fields(table, o, site) {
     case 'equipment':
       return sites + Catalogue.equipment(o);
     case 'contracts':
+      if (!admin)
+        return `<div class="span"><h3>${esc(o.number)}</h3><p>${siteName(o)} · ${format(o.start)} → ${format(o.end)}</p>
+      <p>${many(o.visits, 'visite')} par an</p>
+      ${o.amount !== undefined ? `<p>Montant · ${money(o.amount)}</p>` : ''}
+      ${o.minuteRate ? `<p>Tarif · ${money(o.minuteRate)}/min</p>` : ''}
+      ${o.paid !== undefined ? `<p>${o.paid ? 'Payé' : 'À encaisser'}</p>` : ''}
+      <p class="preserve">${esc(o.notes)}</p></div>`;
       return (
         sites +
         field('number', 'Référence du contrat', o.number, 'text', 'required') +
@@ -138,8 +149,10 @@ function fields(table, o, site) {
         field('date', 'Jour', o.date, 'date', 'required') +
         field('time', 'Heure', o.time, 'time', 'required') +
         field('duration', 'Durée en minutes', o.duration, 'number', 'required min="1" max="1440"') +
-        `<label class="field"><span>Prise en charge</span><select name="contractId">${contractOpts(o.clientId, o.date, o.contractId)}</select></label>` +
-        notes(o, 'Consignes pour le technicien')
+        (can('voir_contrats') && !o.teamOnly
+          ? `<label class="field"><span>Prise en charge</span><select name="contractId">${contractOpts(o.clientId, o.date, o.contractId)}</select></label>`
+          : '') +
+        (o.teamOnly ? '' : notes(o, 'Consignes pour le technicien'))
       );
   }
 }
@@ -152,7 +165,16 @@ const editLabels = {
   jobs: 'Modifier le rendez-vous',
 };
 function edit(table, id = '', site = '', extra = {}, back = null) {
-  if (!admin && table !== 'equipment') return;
+  const customers = ['clients', 'customers'].includes(table) && can('creer_modifier_sites_clients');
+  const booking = table === 'jobs' && can('creer_modifier_rendez_vous');
+  if (
+    !admin &&
+    !booking &&
+    !customers &&
+    table !== 'equipment' &&
+    !(table === 'contracts' && id && can('voir_contrats'))
+  )
+    return;
   if (!db.clients.length && ['equipment', 'contracts', 'jobs'].includes(table))
     return show(
       'Ajouter un site',
@@ -175,14 +197,22 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
         date: page === 'planning' ? day : now(),
         time: '09:00',
         duration: 60,
-        userId: tech || db.users.find((u) => u.active && u.role === 'tech')?.id || db.me.id,
+        userId:
+          tech || (admin ? db.users.find((u) => u.active && u.role === 'tech')?.id : db.me.id) || db.me.id,
         status: 'planned',
         summary: '',
         lines: [],
         next: '',
         ...extra,
       };
-  const canEdit = admin || (table === 'equipment' && !id && !!site);
+  const canEdit =
+    admin ||
+    customers ||
+    booking ||
+    (table === 'equipment' &&
+      !id &&
+      !!site &&
+      can(o.replaceJobId ? 'remplacer_materiel' : 'ajouter_materiel_en_visite'));
   const allowDelete = id && admin && o.role !== 'admin' && o.status !== 'active';
   const parent = back || (site ? () => clientDetails(site) : null);
   const linked = table === 'contracts' && id ? db.jobs.filter((j) => j.contractId === id) : [];
@@ -233,7 +263,8 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
   if (table === 'jobs') {
     const f = form.elements;
     f.date.onchange = f.clientId.onchange = () => {
-      f.contractId.innerHTML = contractOpts(f.clientId.value, f.date.value, f.contractId.value);
+      if (f.contractId)
+        f.contractId.innerHTML = contractOpts(f.clientId.value, f.date.value, f.contractId.value);
     };
   }
   onSubmit(form, async (data, f) => {
@@ -263,9 +294,12 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
       return;
     }
     if (back) back();
-    else if (table === 'clients') clientDetails(ref);
-    else if (table === 'customers') Sites.view(ref);
-    else if (table === 'jobs') {
+    else if (table === 'clients' || table === 'customers') {
+      if (!byId(table, ref))
+        return toast('Fiche créée. Le responsable pourra vous attribuer une intervention sur ce site.');
+      if (table === 'clients') clientDetails(ref);
+      else Sites.view(ref);
+    } else if (table === 'jobs') {
       day = obj.date;
       if (tech) tech = obj.userId;
       paint();
@@ -281,6 +315,20 @@ function directions(c) {
  <a class="btn" target="_blank" rel="noopener noreferrer" href="https://waze.com/ul?q=${addr}&navigate=yes" title="Ouvrir dans Waze">Waze</a>
  ${c.phone ? `<a class="btn" href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${icon('phone', 16)}${esc(c.phone)}</a>` : ''}</div>`;
 }
+function payments(id) {
+  if (admin || !can('voir_paiements')) return '';
+  const bills = forSite('payments', id);
+  if (!bills.length) return '';
+  return (
+    '<h3>Règlements</h3>' +
+    bills
+      .map(
+        (b) =>
+          `<div class="row"><span class="info"><b>${esc(byId('contracts', b.id)?.number || 'Montant')}</b><small>${b.paidOn ? format(b.paidOn) : ''}</small></span><b>${money(b.amount)}</b>${badge(b.paid ? 'Payé' : 'À encaisser', b.paid ? 'green' : 'amber')}</div>`,
+      )
+      .join('')
+  );
+}
 function clientDetails(id) {
   const c = byId('clients', id);
   const block = (table, title) => {
@@ -292,8 +340,8 @@ function clientDetails(id) {
     c.name,
     `${Sites.badge(c)}<div class="site"><b>${esc(fullAddress(c))}</b><p>${join(c.contact, c.email)}</p>${c.autoReport && db.automaticReports ? '<p>Envoi du rapport à la clôture activé</p>' : ''}${directions(c)}
  ${c.notes ? `<p class="preserve">${esc(c.notes)}</p>` : ''}</div>
- ${admin ? `<div class="directions">${btn('edit:clients:' + id, 'Modifier', 'pencil')}${btn('edit:jobs::' + id, 'Planifier une visite', 'calendar-plus', 'btn primary')}</div>` : ''}
- ${block('equipment', 'Équipements')}${admin ? block('contracts', 'Contrats') : ''}${block('jobs', 'Interventions et rapports')}`,
+ <div class="directions">${can('creer_modifier_sites_clients') ? btn('edit:clients:' + id, 'Modifier', 'pencil') : ''}${can('creer_modifier_rendez_vous') ? btn('edit:jobs::' + id, 'Planifier une visite', 'calendar-plus', 'btn primary') : ''}</div>
+ ${block('equipment', 'Équipements')}${can('voir_contrats') ? block('contracts', 'Contrats') : ''}${payments(id)}${block('jobs', 'Interventions et rapports')}`,
     null,
     'wide',
   );

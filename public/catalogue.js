@@ -44,7 +44,7 @@ const Catalogue = (() => {
       </button>
       <div class="cat-power">${icon('battery', 17)}<span>${esc(powerText(o.power) || 'Aucune pile ou batterie indiquée')}</span></div>
       <div class="cat-tools"><small>${many(counts.get(o.id) || 0, 'exemplaire installé', 'exemplaires installés')}</small>
-      ${button('edit', 'Modifier', 'pencil')}${button('install', 'Installer', 'plus')}</div>
+      ${button('edit', 'Modifier', 'pencil')}${admin ? button('install', 'Installer', 'plus') : ''}</div>
     </article>`,
       )
       .join('')}</div>`;
@@ -74,14 +74,14 @@ const Catalogue = (() => {
     bar.querySelector('[data-cat-search]').oninput = update;
     bar.querySelector('[data-cat-family]').onchange = update;
     main.onclick = (event) => {
-      if (!admin || !main.querySelector('#catalogue')) return;
+      if (!can('modifier_catalogue') || !main.querySelector('#catalogue')) return;
       const key = event.target.closest('[data-cat]')?.dataset.cat;
       if (!key) return;
       if (key === 'create') return editor();
       const model = byId('catalog', event.target.closest('[data-model]')?.dataset.model);
       if (!model) return;
       if (key === 'edit') editor(model);
-      if (key === 'install')
+      if (admin && key === 'install')
         edit('equipment', '', '', next({ ...model, catalogId: model.id, installed: now() }));
     };
   }
@@ -294,9 +294,9 @@ const Catalogue = (() => {
       ${field('installed', 'Installation', o.installed, 'date', o.replaceJobId ? 'readonly title="Date de la visite"' : '')}
       ${field('battery', 'Dernier changement de piles', o.battery, 'date', `max="${now()}"`)}
       ${field('accumulator', 'Dernier changement de batteries', o.accumulator, 'date', `max="${now()}"`)}
-      ${field('sim', 'N° de carte SIM (ICCID)', o.sim, 'text', simAttrs)}
-      ${field('sim2', 'Seconde SIM (facultatif)', o.sim2, 'text', simAttrs)}
-      ${admin && o.id ? btn('usage:' + o.id, 'Historique des remplacements', 'battery', 'link') : ''}`;
+      ${can('modifier_cartes_sim') ? field('sim', 'N° de carte SIM (ICCID)', o.sim, 'text', simAttrs) : ''}
+      ${can('modifier_cartes_sim') ? field('sim2', 'Seconde SIM (facultatif)', o.sim2, 'text', simAttrs) : ''}
+      ${can('exporter_consommations') && o.id ? btn('usage:' + o.id, 'Historique des remplacements', 'battery', 'link') : ''}`;
   }
   function more() {
     return button('another', 'Créer et continuer', 'plus', 'btn');
@@ -308,6 +308,7 @@ const Catalogue = (() => {
   function mount(form, o) {
     const f = form.elements;
     const history = form.querySelector('[data-action^="usage:"]');
+    if (history && !admin) form.querySelector('.actions').before(history);
     if (history)
       history.onclick = (event) => {
         if (editing && !confirm('Ouvrir l’historique sans enregistrer vos modifications ?'))

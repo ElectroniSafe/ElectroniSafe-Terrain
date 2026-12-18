@@ -197,7 +197,7 @@ const Temps = (() => {
             : 'Non démarré';
       const billed = Math.ceil(ms / 60000);
       const price = (Math.round((current.minuteRate || 0) * 100) * billed) / 100;
-      const detail = admin
+      const detail = can('voir_tarifs_montants')
         ? current.minuteRate
           ? `${many(billed, 'minute')} · ${money(price)} HT · ${money(current.minuteRate)}/min`
           : 'Sans supplément à la minute'
@@ -276,7 +276,7 @@ const Temps = (() => {
       ? ` · ${many(t.billedMinutes, 'minute facturable', 'minutes facturables')}`
       : '';
     const cost =
-      admin && j.minuteRate
+      can('voir_tarifs_montants') && j.minuteRate
         ? `<div class="noprint time-fees">Estimation interne · ${money(j.minuteRate)}/min · ${money(t.amountCents / 100)} HT</div>`
         : '';
     return `<div class="time-report"><b>Durée réelle hors pauses</b> · ${clockText(t.elapsedMs)}${timing}${cost}</div>`;

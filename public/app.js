@@ -38,7 +38,10 @@ const money = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'E
 const many = (n, s, p = s + 's') => `${n} ${n > 1 ? p : s}`;
 const fullAddress = (c) => [c.address, [c.zip, c.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 const byId = (entity, id) => db[entity].find((x) => x.id === id);
-const customer = (o) => byId('clients', o.clientId) || o.snapshot?.client;
+const customer = (o) =>
+  byId('clients', o.clientId) ||
+  o.snapshot?.client ||
+  (o.teamOnly ? { name: 'Site hors de votre périmètre', city: '' } : undefined);
 const worker = (j) => byId('users', j.userId) || j.snapshot?.user;
 const siteName = (o) => esc(customer(o)?.name);
 const assigned = (id) => db.jobs.filter((j) => j.userId === id);
@@ -85,6 +88,20 @@ let db,
   modalBack,
   toastId,
   editing = false;
+function can(name) {
+  const value = db?.me?.rights?.[name];
+  return admin || value === true || value === 'tous';
+}
+function allowedPage(key) {
+  if (admin) return true;
+  if (['home', 'users'].includes(key)) return false;
+  const grant = {
+    contracts: 'voir_contrats',
+    catalog: 'modifier_catalogue',
+    consumption: 'exporter_consommations',
+  }[key];
+  return !grant || can(grant);
+}
 const pages = {
   home: ['layout-dashboard', 'Tableau de bord'],
   planning: ['calendar-days', 'Planning'],
@@ -111,7 +128,10 @@ async function request(path, data, method = 'POST') {
       : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) },
   );
   const res = await r.json();
-  if (!r.ok) throw Error(res.error || 'Échec de la demande.');
+  if (!r.ok) {
+    if (r.status === 403 && path !== 'state' && db?.me?.role === 'tech') void refresh();
+    throw Error(res.error || 'Échec de la demande.');
+  }
   return res;
 }
 // Aucun identifiant ni donnée de la tournée n'est diffusé entre les fenêtres.
@@ -148,6 +168,7 @@ window.addEventListener('pageshow', (event) => {
 async function load() {
   const fresh = await request('state');
   if (ending) throw Error('Session terminée.');
+  await window.TerrainMobile?.refresh?.(fresh);
   if (db?.me && !db.demo && db.me.id !== fresh.me?.id) {
     await endSession();
     throw Error('Session modifiée.');
@@ -293,11 +314,10 @@ function warnings(all = false) {
 }
 function render() {
   if (!db.me) return login();
-  if (!page || (!admin && ['home', 'contracts', 'users', 'catalog', 'consumption'].includes(page)))
-    page = admin ? 'home' : 'planning';
+  if (!page || !allowedPage(page)) page = admin ? 'home' : 'planning';
   const nav = (keys) =>
     keys
-      .filter((k) => admin || !['home', 'contracts', 'users', 'catalog', 'consumption'].includes(k))
+      .filter((k) => allowedPage(k))
       .map((k) => btn('page:' + k, pages[k][1], pages[k][0], 'navlink' + (page === k ? ' chosen' : '')))
       .join('');
   const who = db.me;
@@ -337,7 +357,8 @@ function render() {
 function titlebar(title, sub, actions = '') {
   return `<div class="titlebar"><div><h1>${esc(title)}</h1><p>${sub}</p></div>${actions}</div>`;
 }
-const newJob = () => (admin ? btn('edit:jobs', 'Nouvelle intervention', 'plus', 'btn primary') : '');
+const newJob = () =>
+  can('creer_modifier_rendez_vous') ? btn('edit:jobs', 'Nouvelle intervention', 'plus', 'btn primary') : '';
 function paint() {
   $('main').innerHTML =
     page === 'home'
@@ -443,7 +464,7 @@ function jobRow(j, withDate = false) {
   return act(
     'job:' + j.id,
     `<span class="time">${withDate ? `<small>${smallDate(j.date)}</small>` : ''}${j.time}${!withDate ? `<small>${dur(j.duration)}</small>` : ''}</span>
- <span class="info"><b>${siteName(j)}</b><small>${esc(j.type)} <em>·</em> ${esc(customer(j).city)}</small>${admin ? `<small class="mobile-worker">${esc(u?.name)}</small>` : ''}</span>
+ <span class="info"><b>${siteName(j)}</b><small>${esc(j.type)} <em>·</em> ${esc(customer(j).city)}</small>${can('voir_planning_equipe') ? `<small class="mobile-worker">${esc(u?.name)}</small>` : ''}</span>
  <span class="person">${avatar(u)}<span>${esc(u?.name.split(' ')[0])} ${esc(u?.name.split(' ')[1]?.[0] || '')}${u?.name.includes(' ') ? '.' : ''}</span></span>
  ${status(j)}${icon('chevron-right', 16)}`,
     'job row',
@@ -497,7 +518,7 @@ window.addEventListener('resize', positionPins);
 const option = (v, text, selected = '') =>
   `<option value="${esc(v)}"${v === selected ? ' selected' : ''}>${esc(text)}</option>`;
 const personnel = () =>
-  admin
+  can('voir_planning_equipe')
     ? `<select id="userFilter" aria-label="Technicien">${option('', 'Toute l’équipe')}${db.users.map((u) => option(u.id, u.name, tech)).join('')}</select>`
     : '';
 function planning() {
@@ -511,8 +532,8 @@ function planning() {
         .sort((a, b) => a.next.localeCompare(b.next))
     : [];
   const nav = `<div class="toolbar">${ib('move:-7', 'chevron-left', 'Semaine précédente')}<b>${smallDate(monday)} – ${format(days[6])}</b>${ib('move:7', 'chevron-right', 'Semaine suivante')}${btn('today', 'Aujourd’hui', '', 'btn slim')}<input id="jump" type="date" value="${day}" aria-label="Choisir la date">${personnel()}</div>`;
-  return `${titlebar(admin ? 'Planning' : 'Mon planning', admin ? 'Organisez les visites de votre équipe.' : esc(db.me.name), newJob())}
- ${admin ? '' : TerrainMobile.tourButton()}
+  return `${titlebar(can('voir_planning_equipe') ? 'Planning' : 'Mon planning', can('voir_planning_equipe') ? 'Planning de votre équipe.' : esc(db.me.name), newJob())}
+ ${admin || !can('tournee_hors_ligne') ? '' : TerrainMobile.tourButton()}
  <section class="panel planner">${nav}<div class="days">${days
    .map((d) => {
      const count = jobs.filter((j) => j.date === d).length;
@@ -595,7 +616,7 @@ function directory() {
       ['valid', 'En vigueur'],
       ['expiring', 'Échéance sous 30 jours'],
       ['expired', 'Échus'],
-      ['unpaid', 'À encaisser'],
+      ...(can('voir_paiements') ? [['unpaid', 'À encaisser']] : []),
     ],
     reports: [
       ['', 'Tous les rapports'],
@@ -610,13 +631,13 @@ function directory() {
     contracts: 'Couverture, règlements et échéances.',
     reports: 'Retrouvez et imprimez les rapports de clôture.',
   };
-  return `${titlebar(pages[page][1], descriptions[page], admin && addLabels[page] ? btn('edit:' + page, addLabels[page], 'plus', 'btn primary') : '')}
+  return `${titlebar(pages[page][1], descriptions[page], (admin || (page === 'clients' && can('creer_modifier_sites_clients')) || (page === 'jobs' && can('creer_modifier_rendez_vous'))) && addLabels[page] ? btn('edit:' + page, addLabels[page], 'plus', 'btn primary') : '')}
  <section class="panel"><div class="toolbar"><label class="find">${icon('search')}<input id="query" type="search" placeholder="Rechercher…" aria-label="Rechercher dans cette liste" value="${esc(query)}"></label>
  ${choices[page] ? `<select id="filter" aria-label="Filtre">${choices[page].map(([v, t]) => option(v, t, filter)).join('')}</select>` : ''}${['jobs', 'reports'].includes(page) ? personnel() : ''}</div><div id="results">${results()}</div></section>`;
 }
 function results() {
   const table = page === 'reports' ? 'jobs' : page;
-  if (page === 'clients' && admin) return Sites.list();
+  if (page === 'clients' && can('creer_modifier_sites_clients')) return Sites.list();
   const source = page === 'equipment' && admin && filter === 'retired' ? db.retired : db[table];
   const items = source.filter((o) => {
     if (query && !matches(o, query)) return false;
@@ -715,11 +736,18 @@ function entry(table, o) {
     case 'contracts':
       i = 'file-check-2';
       b = siteName(o);
-      sub = join(o.number, `${format(o.start)} → ${format(o.end)}`, money(o.amount));
-      end = badge(
-        o.end < now() ? 'Échu' : o.paid ? 'Payé' : 'À encaisser',
-        o.end < now() ? 'red' : o.paid ? 'green' : 'amber',
+      sub = join(
+        o.number,
+        `${format(o.start)} → ${format(o.end)}`,
+        o.amount !== undefined ? money(o.amount) : '',
       );
+      end =
+        o.paid === undefined
+          ? badge(o.end < now() ? 'Échu' : 'Contrat', 'blue')
+          : badge(
+              o.end < now() ? 'Échu' : o.paid ? 'Payé' : 'À encaisser',
+              o.end < now() ? 'red' : o.paid ? 'green' : 'amber',
+            );
       break;
   }
   return act(
@@ -738,7 +766,7 @@ function search() {
 function searchResults(q) {
   $('#quick').innerHTML =
     ['clients', 'equipment', 'contracts', 'jobs', 'users']
-      .filter((k) => admin || !['contracts', 'users'].includes(k))
+      .filter((k) => allowedPage(k))
       .map((k) => {
         const list = db[k].filter((o) => matches(o, q)).slice(0, 4);
         return list.length ? `<h3>${pages[k][1]}</h3>${list.map((o) => entry(k, o)).join('')}` : '';
@@ -792,11 +820,12 @@ async function action(key) {
   if (a === 'licence' && admin) return Licence.action(k);
   if (a === 'retention' && admin) return Conservation.action(k, id);
   if (a === 'edit-sim') return Materiel.sim(k);
-  if (a === 'usage' && admin) return navigate('consumption', k);
+  if (a === 'usage' && can('exporter_consommations')) return navigate('consumption', k);
   if (a === 'replace-device' || a === 'cancel-device') return Materiel.preparer(k, a === 'cancel-device');
   if (a === 'security') return terrainSecurity.open(k);
-  if (a === 'account' && admin) return Sites.view(k);
-  if (a === 'new-site' && admin) return edit('clients', '', '', { customerId: k });
+  if (a === 'account' && can('creer_modifier_sites_clients')) return Sites.view(k);
+  if (a === 'new-site' && can('creer_modifier_sites_clients'))
+    return edit('clients', '', '', { customerId: k });
   if (a === 'send-report') return Rapports.send(k);
   if (a === 'review') return saveWork(true, false, true);
   switch (a) {
@@ -813,7 +842,7 @@ async function action(key) {
       show(
         'Menu',
         Object.entries(pages)
-          .filter(([p]) => admin || !['home', 'contracts', 'users', 'catalog', 'consumption'].includes(p))
+          .filter(([p]) => allowedPage(p))
           .map(([p, [i, t]]) => btn('page:' + p, t, i, 'navlink'))
           .join('') +
           btn('settings', 'Paramètres', 'settings-2', 'navlink') +
@@ -964,7 +993,19 @@ async function refresh() {
     const previous = db.me;
     const fresh = await request('state');
     if (ending || db?.me !== previous) return;
+    await window.TerrainMobile?.refresh?.(fresh);
+    if (ending || db?.me !== previous) return;
     if (!db.demo && fresh.me?.id !== previous.id) return await endSession();
+    if (!admin && JSON.stringify(previous.rights) !== JSON.stringify(fresh.me?.rights)) {
+      $('dialog.signature[open]')?.close();
+      hide();
+      db = fresh;
+      db.jobs.sort(byDate);
+      tech = filter = query = '';
+      render();
+      toast('Vos droits ont changé. Les accès ont été actualisés.');
+      return;
+    }
     if (!modal.open && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
       fresh.jobs.sort(byDate);
       const changed = JSON.stringify(fresh) !== JSON.stringify(db);

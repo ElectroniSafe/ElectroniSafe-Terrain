@@ -35,7 +35,7 @@ Un brouillon peut être enregistré ou préparé hors connexion. La clôture en 
 
 ## 5 · Remplacer un équipement hors service
 
-Dans une intervention en cours, le responsable ou le technicien affecté ouvre l’ancien équipement puis choisit **Remplacer**. Le lieu est prérempli. Précisez le motif, choisissez le nouvel appareil et saisissez son numéro de série. Utilisez **Préparer le remplacement**. Une ligne récapitule automatiquement l’ancien appareil, le nouveau, leurs identifiants, le lieu et la raison.
+Dans une intervention en cours, le responsable ou le technicien affecté ayant le [droit de remplacement](SECURITE.md) ouvre l’ancien équipement puis choisit **Remplacer**. Le lieu est prérempli. Précisez le motif, choisissez le nouvel appareil et saisissez son numéro de série. Utilisez **Préparer le remplacement**. Une ligne récapitule automatiquement l’ancien appareil, le nouveau, leurs identifiants, le lieu et la raison.
 
 L’opération peut être annulée depuis le brouillon. À la clôture, le nouvel appareil entre dans le parc et l’ancien passe dans **Équipements → Équipements remplacés**. Sa ligne ouvre le rapport de remplacement. Ses archives et consommations restent attachées à son propre numéro de série. Une autre intervention ouverte contenant cet élément ou une modification concurrente peut bloquer la clôture. Vérifiez l’autre visite ou annulez et préparez à nouveau le remplacement.
 

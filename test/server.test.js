@@ -287,7 +287,7 @@ test('périmètre technicien, photos privées et archivage transactionnel', asyn
   const photo = await tech.raw(url, 'GET');
   assert.equal(photo.headers.get('content-type'), 'image/jpeg');
   assert.equal(Buffer.from(await photo.arrayBuffer()).toString('base64'), jpeg.split(',')[1]);
-  assert.equal((await stranger.raw(url, 'GET')).status, 404);
+  assert.equal((await stranger.raw(url, 'GET')).status, 403);
   await tech.put('jobs/' + job.id, { ...active, status: 'done', summary: 'Essais effectués.' });
   const final = await admin.state();
   const report = final.jobs.find((j) => j.id === job.id);
@@ -369,4 +369,244 @@ test('outils hors ligne, sauvegarde vérifiée, export, purge ciblée et restaur
     reopened.close();
   }
   rmSync(directory, { force: true, recursive: true });
+});
+
+async function delegated(t) {
+  const { client } = await running(t);
+  const boss = client(),
+    tech = client();
+  await boss.state();
+  await tech.post('demo', { id: 'u2' });
+  const set = async (overrides) => {
+    const { version } = (await boss.state()).permissions;
+    await boss.post('droits/assign', { id: 'u2', profile: 'technicien', overrides, version });
+    return tech.state();
+  };
+  const get = async (path, status = 200) => {
+    const response = await tech.raw('/api/' + path, 'GET');
+    assert.equal(response.status, status, path);
+    return response;
+  };
+  return { boss, tech, get, set };
+}
+test('session de production, seuls les responsables attribuent des droits, effet immédiat et journal', async (t) => {
+  const { client } = await running(t, false);
+  const boss = client(),
+    tech = client();
+  await boss.post('setup', {
+    company: 'Essai',
+    name: 'Direction',
+    password: randomUUID(),
+    email: 'admin@example.org',
+  });
+  const login = { name: 'Test', email: 'tech@example.org', password: randomUUID() };
+  const { id } = await boss.post('users', login);
+  const other = await boss.post('users', { ...login, email: 'autre@example.org' });
+  await tech.post('login', login);
+  const before = await tech.state();
+  assert.equal(before.permissions, undefined);
+  assert.equal(before.me.rights.voir_sites, 'ouverts');
+  const profile = (await boss.state()).permissions.profiles[0];
+  for (const target of [id, other.id]) {
+    await tech.post('droits/assign', { id: target, profile: 'chef', overrides: {}, version: 0 }, 403);
+    await tech.put('users/' + target, { ...login, role: 'admin', password: randomUUID() }, 403);
+  }
+  await tech.post('droits/profile', { ...profile, version: 0 }, 403);
+  await boss.post('droits/profile', {
+    ...profile,
+    rights: { ...profile.rights, voir_planning_equipe: true },
+    version: 0,
+  });
+  assert.equal((await tech.state()).me.rights.voir_planning_equipe, true);
+  await boss.post('droits/assign', {
+    id,
+    profile: 'chef',
+    overrides: { voir_planning_equipe: false },
+    version: 1,
+  });
+  const after = await tech.state();
+  assert.equal(after.me.rights.voir_planning_equipe, false);
+  assert.equal(after.me.rights.voir_sites, 'tous');
+  assert(!JSON.stringify(after).includes('autre@example.org'));
+  assert.equal((await tech.raw('/api/planning', 'GET')).status, 403);
+  for (const path of ['droits/profile', 'droits/assign', 'licence/import', 'retention/activate', 'users'])
+    await tech.post(path, {}, 403);
+  assert.equal((await tech.raw('/api/security/audit', 'GET')).status, 403);
+  const log = await (await boss.raw('/api/security/audit', 'GET')).json();
+  assert(
+    log.items.some(
+      (e) =>
+        e.actor === log.items.find((row) => row.action === 'setup')?.actor &&
+        e.action === 'droit-voir_planning_equipe-oui-non' &&
+        e.target === id,
+    ),
+  );
+});
+test('droits financiers indépendants, montants et contrats bornés aux sites de la session', async (t) => {
+  const { tech, get, set } = await delegated(t);
+  const rate = 'jobs/j002/tarif';
+  for (const path of [rate, 'contracts', 'payments']) await get(path, 403);
+  const base = await tech.state();
+  assert.deepEqual(base.contracts, []);
+  assert.equal(base.payments, undefined);
+  assert.equal(base.jobs.find((j) => j.id === 'j002').timer.amountCents, undefined);
+  const only = await set({ voir_contrats: true });
+  await get('contracts/k1');
+  await get('contracts/k0', 403);
+  assert.equal(only.contracts.find((c) => c.id === 'k1').paid, undefined);
+  assert.equal(only.contracts.find((c) => c.id === 'k1').amount, undefined);
+  assert.equal(only.contracts.find((c) => c.id === 'k1').minuteRate, undefined);
+  const payments = await set({ voir_paiements: true });
+  await get('payments/k1');
+  await get('payments/k0', 403);
+  assert.deepEqual(payments.contracts, []);
+  assert.equal(payments.payments.find((p) => p.id === 'k1').amount, 380);
+  assert.equal(payments.payments.find((p) => p.id === 'k1').number, undefined);
+  const prices = await set({ voir_tarifs_montants: true, voir_contrats: true });
+  assert.equal(prices.contracts.find((c) => c.id === 'k1').amount, undefined);
+  assert.equal(prices.contracts.find((c) => c.id === 'k1').paid, undefined);
+  await get(rate);
+  const current = prices.jobs.find((j) => j.id === 'j002');
+  assert.equal(current.timer.amountCents, 0);
+  await tech.put('jobs/j002', { ...current, minuteRate: 9 }, 403);
+  const cleared = await set({});
+  assert.equal(cleared.jobs.find((j) => j.id === 'j002').timer.amountCents, undefined);
+  await get(rate, 403);
+});
+test('portées des sites et des rapports, refus des coordonnées, création et modification limitées', async (t) => {
+  const { tech, boss, set, get } = await delegated(t);
+  await get('clients/c0', 403);
+  await get('clients/c1/coordonnees');
+  await get('jobs/j023', 403);
+  const initial = (await tech.state()).clients.find((c) => c.id === 'c1');
+  await tech.put('clients/c1', initial, 403);
+  const delegatedSites = await set({
+    creer_modifier_sites_clients: true,
+    voir_coordonnees_client: false,
+    voir_historique_site: 'tous',
+  });
+  await get('jobs/j023');
+  await get('jobs/j001', 403);
+  await get('clients/c1/coordonnees', 403);
+  for (const row of [...delegatedSites.clients, ...delegatedSites.customers]) {
+    for (const name of ['phone', 'email', 'contact']) assert(!Object.hasOwn(row, name));
+  }
+  await tech.put('clients/c1', initial, 403);
+  const local = delegatedSites.clients.find((c) => c.id === 'c1');
+  await tech.put('clients/c1', { ...local, name: 'Changement' });
+  assert.equal((await boss.state()).clients.find((c) => c.id === 'c1').email, initial.email);
+  const other = (await boss.state()).clients.find((c) => c.id === 'c0');
+  await tech.put('clients/c0', other, 403);
+  const wide = await set({ voir_sites: 'tous', creer_modifier_sites_clients: true });
+  await get('clients/c0');
+  await get('jobs/j023', 403);
+  assert(wide.clients.length > delegatedSites.clients.length);
+  await tech.put('clients/c0', other);
+  const parent = await tech.post('customers', { name: 'Atelier' });
+  await tech.post('clients', {
+    name: 'Atelier',
+    address: 'Rue de test',
+    city: 'Essai',
+    customerId: parent.id,
+  });
+  await tech.del('clients/c0', 403);
+  await set({});
+  await get('clients/c0', 403);
+  await tech.post('customers', { name: 'Refus' }, 403);
+});
+test('planning distinct des travaux et réattribution limitée aux rendez-vous ouverts accessibles', async (t) => {
+  const { tech, boss, set, get } = await delegated(t);
+  const next = {
+    clientId: 'c1',
+    userId: 'u2',
+    type: 'Installation',
+    status: 'planned',
+    time: '09:00',
+    date: '2090-02-01',
+    duration: 30,
+    notes: 'Consigne',
+    lines: [],
+  };
+  await get('planning', 403);
+  await tech.post('jobs', next, 403);
+  const team = await set({ voir_planning_equipe: true });
+  await get('planning');
+  const other = team.jobs.find((j) => j.id === 'j003');
+  assert(other.teamOnly);
+  for (const key of ['notes', 'lines', 'summary', 'timer', 'clientId']) assert(!Object.hasOwn(other, key));
+  await tech.put('jobs/j003', { ...other, status: 'active' }, 403);
+  await tech.post('jobs', next, 403);
+  await set({ creer_modifier_rendez_vous: true });
+  await tech.post('jobs', { ...next, clientId: 'c0' }, 403);
+  const { id } = await tech.post('jobs', next);
+  const row = (await tech.state()).jobs.find((j) => j.id === id);
+  await tech.put('jobs/' + id, { ...row, userId: 'u1', time: '11:00' });
+  assert(!(await tech.state()).jobs.some((j) => j.id === id));
+  assert.equal((await boss.state()).jobs.find((j) => j.id === id).time, '11:00');
+  const all = await set({ voir_planning_equipe: true, creer_modifier_rendez_vous: true });
+  const shifted = all.jobs.find((j) => j.id === id);
+  await tech.put('jobs/' + id, { ...shifted, status: 'done', summary: 'Non' }, 403);
+  await tech.put('jobs/' + id, { ...shifted, time: '12:00' });
+  assert.equal((await boss.state()).jobs.find((j) => j.id === id).notes, next.notes);
+  await tech.del('jobs/' + id, 403);
+});
+test('matériel, SIM et catalogue, accès directs, remplacement préparé révoqué avant clôture', async (t) => {
+  const { tech, boss, set } = await delegated(t);
+  const entry = { clientId: 'c1', kind: 'Alarme', name: 'Centrale', serial: randomUUID() };
+  const sim = '1'.repeat(19);
+  const current = async () => {
+    const s = await tech.state();
+    return { j: s.jobs.find((j) => j.id === 'j002'), device: s.equipment.find((e) => e.id === 'e1-0') };
+  };
+  const change = (version, jobVersion) => ({ jobId: 'j002', version, jobVersion, sim });
+  await set({ ajouter_materiel_en_visite: false, modifier_cartes_sim: false, remplacer_materiel: false });
+  await tech.post('equipment', entry, 403);
+  await tech.post('catalog', entry, 403);
+  await tech.post('equipment/e1-0/sim', change(1, 1), 403);
+  await set({ modifier_catalogue: true });
+  await tech.post('equipment', entry);
+  await tech.post('catalog', entry);
+  const { j, device } = await current();
+  await tech.post('equipment/e1-0/sim', change(device.version, j.version));
+  const off = await set({ modifier_cartes_sim: false, remplacer_materiel: false });
+  assert(!JSON.stringify(off).includes(sim));
+  assert(!JSON.stringify(off).includes('fin 1111'));
+  await tech.post('equipment', { ...entry, sim }, 403);
+  const active = await current();
+  const swap = {
+    ...entry,
+    serial: randomUUID(),
+    replaceJobId: active.j.id,
+    jobVersion: active.j.version,
+    replaceEquipmentId: active.device.id,
+    replaceVersion: active.device.version,
+    replaceReason: 'Essai',
+  };
+  await tech.post('equipment', swap, 403);
+  await set({ ajouter_materiel_en_visite: false });
+  await tech.post('equipment', swap);
+  const pending = (await current()).j;
+  assert(pending.lines.some((l) => l.replacement));
+  await set({ remplacer_materiel: false });
+  const masked = (await current()).j;
+  assert(!JSON.stringify(masked).includes(swap.serial));
+  await tech.put('jobs/j002', { ...masked, status: 'done', summary: 'Test' }, 403);
+  await tech.put('jobs/j002', { ...masked, cancelReplacement: active.device.id }, 403);
+  assert((await boss.state()).jobs.find((j) => j.id === 'j002').lines.some((l) => l.replacement));
+});
+test('export CSV borné aux rapports autorisés, tournée et révocation en cours de session', async (t) => {
+  const { tech, set, get } = await delegated(t);
+  const day = (await tech.state()).jobs.find((j) => j.id === 'j002').date;
+  const path = 'tournee?day=' + day;
+  await get('consommations.csv', 403);
+  await get(path);
+  await set({ tournee_hors_ligne: false, exporter_consommations: true });
+  await get(path, 403);
+  const csv = await get('consommations.csv');
+  assert.match(csv.headers.get('content-type'), /text\/csv/);
+  const text = await csv.text();
+  assert(text.includes('Référence'));
+  assert(!text.includes('j001'));
+  await set({});
+  await get('consommations.csv', 403);
 });

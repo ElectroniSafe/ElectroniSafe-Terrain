@@ -50,9 +50,11 @@ const Sites = (() => {
   function fields(o) {
     return (
       field('name', 'Nom du client', o.name, 'text', 'required', true) +
-      field('contact', 'Contact principal', o.contact) +
-      field('phone', 'Téléphone', o.phone, 'tel') +
-      field('email', 'E-mail du client', o.email, 'email', '', true) +
+      (can('voir_coordonnees_client')
+        ? field('contact', 'Contact principal', o.contact) +
+          field('phone', 'Téléphone', o.phone, 'tel') +
+          field('email', 'E-mail du client', o.email, 'email', '', true)
+        : '') +
       field('address', 'Adresse de facturation', o.address, 'text', '', true) +
       field('zip', 'Code postal', o.zip) +
       field('city', 'Ville', o.city)
@@ -65,12 +67,13 @@ const Sites = (() => {
   ${!o.id ? `<div class="span" id="newCustomer" ${o.customerId ? 'hidden' : ''}>${field('customerName', 'Raison sociale ou nom du client', '', 'text', 'placeholder="Nom du site si le champ reste vide"')}</div>` : ''}`;
   }
   function notice(o) {
+    if (!admin) return '';
     if (!db.hosted && !db.licence?.options.includes('envoi_auto') && !o.autoReport) return '';
     return `<div class="span auto-site">${check('autoReport', 'Envoyer le PDF automatiquement après clôture', o.autoReport)}
   <small>${db.automaticReports ? 'Le rapport et les photos partiront à l’adresse du site. Vérifiez le destinataire avant d’activer cette option.' : 'Service suspendu. Vérifiez l’option d’envoi et le relais SMTP.'}</small></div>`;
   }
   function badge(c) {
-    if (!admin) return '';
+    if (!can('creer_modifier_sites_clients')) return '';
     const a = byId('customers', c.customerId);
     return a
       ? `<div class="site-parent">${act('account:' + a.id, icon('building-2') + ' ' + esc(a.name) + ' ' + icon('chevron-right', 14), 'link')}${btn('new-site:' + a.id, 'Ajouter un site', 'plus', 'link')}</div>`
