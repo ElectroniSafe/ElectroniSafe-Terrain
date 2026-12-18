@@ -1,16 +1,38 @@
 # Planification des visites et temps facturable
 
-## Remplir le planning à partir d’un contrat
+## Prévoir la durée sur place
 
-Depuis **Contrats**, ouvrir ou créer un contrat pour un site. Indiquer ses dates et le nombre de visites par an. Cocher **Planifier automatiquement les visites**. Choisir l’intervenant, la première date, l’heure et la durée. Vérifier les dates proposées, puis enregistrer. Les visites apparaissent dans le planning de l’entreprise et dans celui du technicien.
+Dans **Clients & sites**, le responsable peut indiquer deux durées par site, par exemple **45 minutes de maintenance** et **180 minutes d’installation**. Chaque valeur est facultative et se saisit en minutes entières, de 1 à 1 440. Le temps de déplacement se compte séparément.
+
+- À la création d’un rendez-vous, Terrain reprend la durée du site correspondant au type d’intervention. Sans durée renseignée ou pour un dépannage, il propose 60 minutes. Choisir le site et le type avant d’ajuster la durée du rendez-vous, car changer l’un ou l’autre remet la valeur proposée.
+- Pour un contrat automatique, la durée de maintenance du site est prioritaire. Le champ du contrat est alors en lecture seule. Si le site ne précise aucune durée, régler celle de la série directement sur le contrat.
+- Vérifier la durée lorsqu’une visite sort de l’ordinaire. Modifier la prévision du site ne déplace aucun rendez-vous déjà attribué. Le chronomètre mesure séparément le temps travaillé.
+
+## Prévoir les échéances d’un contrat
+
+Depuis **Contrats**, ouvrir ou créer un contrat pour un site. Indiquer ses dates et le nombre de visites par an. Cocher **Prévoir automatiquement les maintenances**. Choisir la **Première échéance** et l’**Heure indicative**, puis vérifier la durée et les dates proposées avant d’enregistrer.
 
 Exemple pour un contrat du 1er janvier au 31 décembre. Avec deux visites par an et une première visite le 10 janvier, les dates proposées sont le 10 janvier et le 10 juillet. Une visite dont la date est passée n’est pas ajoutée.
 
 - Chaque visite est une maintenance liée à ce contrat et à son site. Une installation ou un dépannage ne compte pas comme visite de maintenance.
-- Si l’une des nouvelles visites chevauche un rendez-vous ouvert du technicien, le serveur annule toute l’opération, y compris les modifications du contrat. Corriger le créneau ou le choix de l’intervenant, puis réessayer.
+- Les nouvelles visites restent **À affecter**. Plusieurs sites peuvent donc avoir la même échéance et la même heure indicative. Aucun créneau n’est réservé à ce stade.
 - Pour 1, 2, 3, 4, 6 ou 12 visites par an, l’application conserve le jour du mois, limité au dernier jour d’un mois plus court. Pour les autres fréquences, les passages sont espacés en jours sur l’année de la première visite. Les week-ends et jours fériés sont compris. Une année complète commençant et finissant à la même date anniversaire n’ajoute pas le premier passage de l’année suivante. Limite de 732 échéances par contrat et d’un passage par jour.
 - Enregistrer une nouvelle fréquence ou prolonger le contrat ajoute seulement les visites manquantes. Les maintenances déjà rattachées sont décomptées, d’abord aux dates exactes puis aux échéances les plus proches. Un report manuel est ainsi préservé. Les visites existantes gardent leur technicien, leur créneau et leur tarif. L’aperçu indique ce qui sera ajouté.
-- Décocher la planification automatique ou réduire la fréquence ne supprime aucun rendez-vous. Pour déplacer, réattribuer ou annuler un rendez-vous existant, intervenir directement sur sa fiche. Enregistrer un règlement ne recrée aucune visite supprimée. Les contrats antérieurs à cette version restent manuels jusqu’à activation.
+- Décocher la planification automatique ou réduire la fréquence ne supprime aucun rendez-vous. Enregistrer un règlement ne recrée aucune visite supprimée.
+
+## Prévoir la suite à la clôture
+
+Dans **Prochaine maintenance souhaitée**, saisir une date ou choisir **Dans 3 mois**, **Dans 6 mois** ou **Dans 1 an**. Les mois se comptent depuis la date de la visite. Par exemple, trois mois après le 31 janvier donnent le 30 avril. **Effacer** retire la date avant la clôture.
+
+À la clôture, Terrain ajoute une maintenance sans intervenant pour ce site, sauf si une maintenance est déjà prévue à cette date ou après. La recommandation reste dans le rapport. Avancer le rendez-vous créé à partir de ce rapport ne réactive pas le rappel. Les anciennes recommandations encore sans suite se retrouvent dans le planning de toute l’équipe, sous **Maintenances à planifier**.
+
+## Confirmer ou libérer un rendez-vous
+
+1. Le responsable ouvre **Interventions → À affecter** ou le compteur du tableau de bord. Les échéances attendent son choix et restent hors des plannings des techniciens.
+2. Ouvrir la maintenance, choisir l’intervenant, confirmer la date, l’heure et la durée, puis enregistrer. En cas de chevauchement avec un autre rendez-vous ouvert, choisir un autre créneau ou intervenant. Pour regrouper plusieurs visites, consulter le [guide des tournées](TOURNEES.md).
+3. La visite attribuée apparaît sur le téléphone de l’intervenant après actualisation. Elle doit lui être affectée avant qu’il puisse la démarrer.
+
+**En cas de départ**, ouvrir les maintenances déjà attribuées et encore sans travaux, puis modifier le rendez-vous. Sélectionner **À affecter** dans le champ **Intervenant** pour libérer le créneau, ou choisir directement un remplaçant. Traiter les autres interventions ouvertes avant de désactiver le compte. La mise à jour conserve les affectations existantes. Les nouvelles échéances automatiques ne reprennent pas le nom enregistré sur un ancien contrat.
 
 ## Appliquer le tarif horaire au temps travaillé
 
@@ -29,4 +51,4 @@ Le responsable saisit le **tarif horaire HT** en euros, au centime près, dans l
 - Terrain multiplie le tarif horaire par le nombre de minutes facturables, divise par 60 et arrondit le résultat au centime une seule fois. À 80 € HT/h, trois minutes coûtent exactement 4 € HT.
 - Dans **Rapports**, le responsable et les techniciens ayant le droit `voir_tarifs_montants` voient l’estimation interne. Par défaut, les techniciens voient uniquement la durée réelle et les minutes facturables. Le PDF client exclut les tarifs et les montants internes. Valider le décompte au regard des conditions convenues avec le client avant d’émettre une facture. Terrain ne prélève aucun paiement.
 
-Les scénarios de contrôle se trouvent dans `test/temps.test.js`. Ils s’exécutent dans une base de démonstration en mémoire, avec `node --test test/temps.test.js`.
+Les scénarios de contrôle du serveur et des formulaires s’exécutent avec `node --test test/temps.test.js test/attente-ui.test.js`.

@@ -1,3 +1,26 @@
+.next-visit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.next-visit .btn {
+  min-height: 40px;
+}
+.waiting-info {
+  grid-column: 1/-1;
+  color: #f9cf81;
+  line-height: 1.5;
+}
+.waiting-summary {
+  margin-bottom: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  min-height: 58px;
+}
+.waiting-summary .info {
+  color: var(--ink);
+}
 .hourly-rate,
 .series {
   grid-column: 1/-1;

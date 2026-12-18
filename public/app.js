@@ -52,7 +52,11 @@ const statusName = { done: 'Terminée', active: 'En cours', planned: 'Planifiée
 const color = { done: 'green', planned: 'blue', active: 'amber' };
 const badge = (label, cls = '') => `<span class="badge ${cls}">${esc(label)}</span>`;
 const late = (j) => j.status !== 'done' && j.date < now();
-const status = (j) => (late(j) ? badge('En retard', 'red') : badge(statusName[j.status], color[j.status]));
+const waiting = (j) => j.status === 'planned' && !j.userId;
+const status = (j) => {
+  if (waiting(j)) return badge('À affecter', late(j) ? 'red' : 'amber');
+  return late(j) ? badge('En retard', 'red') : badge(statusName[j.status], color[j.status]);
+};
 const join = (...items) => items.filter(Boolean).map(esc).join(' · ');
 const kinds = { Installation: 'cctv', Maintenance: 'wrench', Dépannage: 'zap' };
 const avatar = (u) =>
@@ -77,7 +81,7 @@ const wordmark = () =>
         '<strong>Terrain <span style="color:var(--mint)">Pro</span></strong>',
       )
     : brand;
-const todayJobs = () => db.jobs.filter((j) => j.date === now()).sort(byDate);
+const todayJobs = () => db.jobs.filter((j) => !waiting(j) && j.date === now()).sort(byDate);
 let db,
   admin,
   page = '',
@@ -231,7 +235,10 @@ function navigate(key, f = '', value = '') {
 function hasFollowup(j) {
   return (
     j.archivedOn ||
-    db.jobs.some((k) => k.clientId === j.clientId && k.type === 'Maintenance' && k.date >= j.next)
+    db.jobs.some(
+      (k) =>
+        k.clientId === j.clientId && k.type === 'Maintenance' && (k.followupId === j.id || k.date >= j.next),
+    )
   );
 }
 function alarms() {
@@ -244,7 +251,9 @@ function alarms() {
         'job:' + j.id,
         'clock-alert',
         customer(j).name,
-        j.type + ' en retard · ' + smallDate(j.date),
+        (waiting(j) ? 'Maintenance à affecter · échéance dépassée' : j.type + ' en retard') +
+          ' · ' +
+          smallDate(j.date),
         'red',
       ),
     );
@@ -373,12 +382,15 @@ function paint() {
   if (page === 'catalog') Catalogue.bind();
   if (page === 'consumption') Consommation.bind();
   if (page === 'home') positionPins();
+  if (page === 'planning') Tournees.mount();
 }
 function stats() {
   const week = Array.from({ length: 7 }, (_, i) => shift(now(), i - 6));
   const dates = (fn) => week.map((d) => db.jobs.filter((j) => j.date === d && fn(j)).length);
   const nextDates = week.map((d) => shift(d, 7));
-  const coming = nextDates.map((d) => db.jobs.filter((j) => j.date === d && j.status !== 'done').length);
+  const coming = nextDates.map(
+    (d) => db.jobs.filter((j) => !waiting(j) && j.date === d && j.status !== 'done').length,
+  );
   const current = db.contracts.filter((k) => inForce(k));
   const counts = [
     [
@@ -387,7 +399,7 @@ function stats() {
       'calendar-days',
       'green',
       'page:planning',
-      dates(() => true),
+      dates((j) => !waiting(j)),
       'Interventions par jour sur 7 jours',
     ],
     [
@@ -434,6 +446,14 @@ function panelHead(label, a = '', text = '', extra = '') {
 }
 function dashboard() {
   const list = todayJobs();
+  const pending = db.jobs.filter(waiting);
+  const inbox = pending.length
+    ? act(
+        'waiting',
+        `<span class="tile amber">${icon('calendar-clock')}</span><span class="info"><b>${many(pending.length, 'maintenance à affecter', 'maintenances à affecter')}</b><small>Première échéance le ${format(pending[0].date)}</small></span>${icon('chevron-right')}`,
+        'panel row waiting-summary',
+      )
+    : '';
   const activeUsers = db.users.filter((u) => u.active && u.role === 'tech');
   const team = activeUsers
     .map((u) => {
@@ -445,7 +465,7 @@ function dashboard() {
       );
     })
     .join('');
-  return `${titlebar('Tableau de bord', longDate(now()), newJob())}${Licence.dashboard()}${stats()}
+  return `${titlebar('Tableau de bord', longDate(now()), newJob())}${Licence.dashboard()}${stats()}${inbox}
  <div class="dash">
  <section class="panel schedule">${panelHead('Interventions du jour', 'page:planning', 'Voir le planning', `<span class="counter">${list.length}</span>`)}
  ${
@@ -460,6 +480,12 @@ function dashboard() {
  <section class="panel">${panelHead('Équipe', 'page:users', 'Gérer')}${team || empty('Ajoutez un technicien', '', btn('edit:users', 'Ajouter', 'plus'))}</section></div>${Conservation.dashboard()}`;
 }
 function jobRow(j, withDate = false) {
+  if (waiting(j))
+    return act(
+      'edit:jobs:' + j.id,
+      `<span class="tile amber">${icon('calendar-clock')}</span><span class="info"><b>${siteName(j)}</b><small>${join(customer(j)?.city, 'Échéance du ' + format(j.date), dur(j.duration))}</small></span>${status(j)}${icon('chevron-right', 16)}`,
+      'row',
+    );
   let u = worker(j);
   return act(
     'job:' + j.id,
@@ -524,16 +550,18 @@ const personnel = () =>
 function planning() {
   const monday = shift(day, -((dateObj(day).getDay() + 6) % 7));
   const days = Array.from({ length: 7 }, (_, i) => shift(monday, i));
-  const jobs = db.jobs.filter((j) => !tech || j.userId === tech);
+  const jobs = db.jobs.filter((j) => !waiting(j) && (!tech || j.userId === tech));
   const list = jobs.filter((j) => j.date === day);
-  const pending = admin
-    ? db.jobs
-        .filter((j) => j.status === 'done' && j.next && !hasFollowup(j) && (!tech || j.userId === tech))
-        .sort((a, b) => a.next.localeCompare(b.next))
-    : [];
+  const pending =
+    admin && !tech
+      ? db.jobs
+          .filter((j) => j.status === 'done' && j.next && !hasFollowup(j))
+          .sort((a, b) => a.next.localeCompare(b.next))
+      : [];
   const nav = `<div class="toolbar">${ib('move:-7', 'chevron-left', 'Semaine précédente')}<b>${smallDate(monday)} – ${format(days[6])}</b>${ib('move:7', 'chevron-right', 'Semaine suivante')}${btn('today', 'Aujourd’hui', '', 'btn slim')}<input id="jump" type="date" value="${day}" aria-label="Choisir la date">${personnel()}</div>`;
   return `${titlebar(can('voir_planning_equipe') ? 'Planning' : 'Mon planning', can('voir_planning_equipe') ? 'Planning de votre équipe.' : esc(db.me.name), newJob())}
  ${admin || !can('tournee_hors_ligne') ? '' : TerrainMobile.tourButton()}
+ ${Tournees.planning(day, tech)}
  <section class="panel planner">${nav}<div class="days">${days
    .map((d) => {
      const count = jobs.filter((j) => j.date === d).length;
@@ -596,6 +624,7 @@ function directory() {
   const choices = {
     jobs: [
       ['', 'Toutes'],
+      ...(admin ? [['waiting', 'À affecter']] : []),
       ['planned', 'Planifiées'],
       ['active', 'En cours'],
       ['done', 'Terminées'],
@@ -633,7 +662,7 @@ function directory() {
   };
   return `${titlebar(pages[page][1], descriptions[page], (admin || (page === 'clients' && can('creer_modifier_sites_clients')) || (page === 'jobs' && can('creer_modifier_rendez_vous'))) && addLabels[page] ? btn('edit:' + page, addLabels[page], 'plus', 'btn primary') : '')}
  <section class="panel"><div class="toolbar"><label class="find">${icon('search')}<input id="query" type="search" placeholder="Rechercher…" aria-label="Rechercher dans cette liste" value="${esc(query)}"></label>
- ${choices[page] ? `<select id="filter" aria-label="Filtre">${choices[page].map(([v, t]) => option(v, t, filter)).join('')}</select>` : ''}${['jobs', 'reports'].includes(page) ? personnel() : ''}</div><div id="results">${results()}</div></section>`;
+ ${choices[page] ? `<select id="filter" aria-label="Filtre">${choices[page].map(([v, t]) => option(v, t, filter)).join('')}</select>` : ''}${['jobs', 'reports'].includes(page) && filter !== 'waiting' ? personnel() : ''}</div><div id="results">${results()}</div></section>`;
 }
 function results() {
   const table = page === 'reports' ? 'jobs' : page;
@@ -644,10 +673,14 @@ function results() {
     if (tech && tech !== o.userId) return false;
     if (page === 'reports' && o.status !== 'done') return false;
     switch (filter) {
+      case 'waiting':
+        return waiting(o);
+      case 'planned':
+        return o.status === 'planned' && !waiting(o);
       case 'month':
         return o.date.startsWith(now().slice(0, 7));
       case 'week':
-        return o.date > now() && o.date <= shift(now(), 7) && o.status !== 'done';
+        return !waiting(o) && o.date > now() && o.date <= shift(now(), 7) && o.status !== 'done';
       case 'accumulator':
         return o.accumulator && o.accumulator <= shift(now(), -730);
       case 'retired':
@@ -699,7 +732,7 @@ function entry(table, o) {
       key = 'job:' + o.id;
       i = 'file-text';
       b = esc(o.snapshot?.client.name || customer(o).name);
-      sub = join(o.type, format(o.date), o.snapshot?.user.name || worker(o).name);
+      sub = join(o.type, format(o.date), o.snapshot?.user.name || worker(o)?.name);
       end = icon('printer');
       break;
     case 'users':
@@ -802,14 +835,14 @@ function settings() {
  <h3>Accès et sécurité</h3>${terrainSecurity.buttons()}${admin ? Droits.settings() : ''}${Conservation.settings()}${Licence.settings()}${TerrainMobile.menu()}
  <p>Stockage · ${db.encrypted ? 'Base et fichiers photo chiffrés' : 'Base non chiffrée'}${db.hosted ? ' · Terrain Pro Hébergé' : ''}</p>
  <h3>Affichage</h3><p>Les rendez-vous sont saisis en heure locale. Les alertes signalent les contrats à renouveler sous 30 jours, les piles de plus de deux ans et les remplacements à vérifier. Les seuils de consommation se règlent sur les équipements. Vérifiez la durée recommandée par le fabricant.</p>
- <h3>Confidentialité</h3><p>Les dossiers restent sur le serveur de votre entreprise. L’ouverture d’un itinéraire communique l’adresse au service de cartographie choisi.</p>
+ <h3>Confidentialité</h3><p>Les dossiers restent sur le serveur de votre entreprise. L’ouverture d’un itinéraire communique l’adresse au service de cartographie choisi. La recherche d’une adresse avec l’IGN demande confirmation. Si le responsable active le calcul routier IGN, les positions GPS concernées sont transmises à l’IGN pour les tournées.</p>
  <h3>${db.hosted ? 'Terrain Pro Hébergé' : db.licence?.state === 'active' ? 'Terrain Pro' : 'Terrain Libre'}</h3>${db.hosted ? '<p>Envoi automatique · ' + (db.automaticReports ? 'Disponible pour les sites autorisés' : 'Licence ou messagerie à vérifier') + '</p>' : ''}<p>Version 0.3 · <a href="/LICENSE" target="_blank" rel="noreferrer">Licence AGPL-3.0</a>${db.sourceUrl === '/source.tar.gz' ? ` · <a href="${esc(db.sourceUrl)}" rel="noreferrer" target="_blank">Code source</a>` : ''}</p>`,
   );
 }
 function help() {
   show(
     'Aide & support',
-    `<h3>Préparer une visite</h3><p>Dans Clients & sites, choisissez un client puis ouvrez le site pour ajouter les équipements et le contrat. Dans Planning, choisissez le jour, l’heure et le technicien. Pour une demande ponctuelle, sélectionnez « Hors contrat ».</p>
+    `<h3>Préparer une visite</h3><p>Dans Clients & sites, choisissez un client puis ouvrez le site pour ajouter les équipements et le contrat. Les maintenances automatiques arrivent dans la liste « À affecter » du planning. Le responsable y choisit la date, l’heure et l’intervenant. Pour une demande ponctuelle, sélectionnez « Hors contrat ».</p>
  <h3>Sur place</h3><p>Ouvrez le rendez-vous, puis démarrez l’intervention. Pour chaque référence, saisissez l’action, ajoutez les photos utiles et indiquez les références et quantités de piles ou batteries changées. Pour un équipement hors service, choisissez « Remplacer » puis indiquez le nouveau modèle et son numéro de série. Enregistrez avant de quitter la page.</p>
  <h3>Remettre le rapport</h3><p>Vérifiez les travaux et les photos. « Signer » met le chronomètre en pause et présente le rapport au client. La clôture sans signature reste possible. Le rapport est archivé dans Rapports. Téléchargez le PDF ou utilisez l’envoi au destinataire vérifié si la messagerie est configurée.</p>
  <h3>Accès et assistance</h3><p>Contactez la personne responsable de l’application chez ${esc(db.company)}. Ne communiquez ni codes d’alarme ni photos sensibles.</p>`,
@@ -888,6 +921,9 @@ async function action(key) {
     case 'week':
       navigate('jobs', 'week');
       break;
+    case 'waiting':
+      if (admin) navigate('jobs', 'waiting');
+      break;
     case 'active-contracts':
       navigate('contracts', 'valid');
       break;
@@ -918,7 +954,8 @@ async function action(key) {
       break;
     case 'follow': {
       const j = byId('jobs', k);
-      edit('jobs', '', j.clientId, { date: j.next, userId: j.userId, type: 'Maintenance' });
+      if (admin && j?.next && !hasFollowup(j))
+        edit('jobs', '', j.clientId, { date: j.next, userId: null, type: 'Maintenance', followupId: j.id });
       break;
     }
     default:
@@ -957,6 +994,7 @@ document.addEventListener('change', (e) => {
   }
   if (id === 'filter') {
     filter = value;
+    if (filter === 'waiting') tech = '';
     paint();
   }
 });

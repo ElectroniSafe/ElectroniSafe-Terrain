@@ -9,7 +9,7 @@ Cocher chaque colonne **après réussite sur le téléphone correspondant**. Lai
 ## Préparer l’essai
 
 - Utiliser une instance de test **HTTPS**, avec certificat reconnu par les deux téléphones, hors mode démo. Le mode démo ne permet pas de vérifier la double authentification ni la remise du courriel.
-- Prévoir un compte technicien de test avec [double authentification](SECURITE.md) et un responsable sur un second appareil. Pour chaque téléphone, attribuer deux visites fictives du jour, **A** et **B**, sur deux sites différents. Prévoir deux équipements par site et un tarif horaire de 90 € HT pour A.
+- Prévoir un compte technicien de test avec [double authentification](SECURITE.md) et un responsable sur un second appareil. Pour chaque téléphone, attribuer deux visites fictives du jour, **A** et **B**, sur deux sites différents. Prévoir deux équipements par site et un tarif horaire de 90 € HT pour A. Sur le site de A, le responsable renseigne **45 minutes de maintenance** et **180 minutes d’installation**. Vérifier qu’aucune autre maintenance n’est prévue après A sur ce site.
 - Préparer deux étiquettes fictives distinctes, un QR et un code-barres Code 128. Configurer un [relais de messagerie de test](RAPPORTS.md) qui capture les messages sur place et interdit tout acheminement externe. Désactiver l’envoi automatique pour A.
 
 ## Installer et travailler sur place
@@ -27,9 +27,18 @@ Cocher chaque colonne **après réussite sur le téléphone correspondant**. Lai
 | 9 | En ligne, démarrer A. Alterner **Pause** et **Reprendre**, puis **Arrêter**. Vérifier l’exclusion des pauses et l’arrondi unique à la minute entamée sur le [temps travaillé](TEMPS.md). Avec le compte responsable, vérifier l’estimation au prorata de 90 € HT/h (par exemple 3 € HT pour deux minutes facturables). Sans le droit de voir les tarifs, le technicien ne voit ni tarif ni montant. | ☐ | ☐ |
 | 10 | Dans A, ajouter un matériel du catalogue. Toucher **Scanner un QR** et autoriser la caméra. Vérifier le numéro, les zéros initiaux, l’arrêt de la caméra et la possibilité de corriger. Saisir le lieu et enregistrer. | ☐ | ☐ |
 | 11 | Ajouter un second élément avec **Photo** ou **Galerie** et le Code 128. Refuser une première lecture, puis valider la bonne. Vérifier le numéro et le lieu. Aucune photo d’étiquette ne rejoint le rapport. | ☐ | ☐ |
-| 12 | Compléter la conclusion de A. Toucher **Signer**, relire le détail, saisir un nom fictif, tracer au doigt, effacer puis retracer. Confirmer et **Signer et clôturer**. Le rapport est en lecture seule. | ☐ | ☐ |
+| 12 | Compléter la conclusion de A. Pour la prochaine maintenance, vérifier les raccourcis à 3 mois, 6 mois et 1 an. Effacer la date, en saisir une manuellement puis choisir **Dans 3 mois**. Toucher **Signer**, relire le détail, saisir un nom fictif, tracer au doigt, effacer puis retracer. Confirmer et **Signer et clôturer**. Le rapport est en lecture seule. | ☐ | ☐ |
 | 13 | Télécharger et ouvrir le PDF. Contrôler les lignes, photos, totaux par référence, minutes et tracé. Le tarif interne reste absent. | ☐ | ☐ |
 | 14 | Vérifier le destinataire fictif, puis **Envoyer par e-mail**. Contrôler sur le relais isolé un seul message et ouvrir la pièce jointe. Sans relais de test, laisser la case vide. | ☐ | ☐ |
+
+## Vérifier l’affectation des visites
+
+| N° | Vérification et résultat attendu | Android · Chrome | iPhone · Safari |
+|---|---|:---:|:---:|
+| 14a | Le responsable ouvre **Interventions → À affecter**. Une seule suite de A est prévue à trois mois, sans intervenant, pour 45 minutes. À cette date, le téléphone du technicien ne présente aucun nouveau rendez-vous. | ☐ | ☐ |
+| 14b | Le responsable affecte cette maintenance au technicien à une heure libre. Actualiser le planning du téléphone et vérifier le créneau. Repasser la visite sur **À affecter**, actualiser puis vérifier qu’elle disparaît du planning individuel. | ☐ | ☐ |
+| 14c | Le responsable prépare une visite sur le site de A. Choisir **Installation** puis **Maintenance**. Les durées proposées passent de 180 à 45 minutes. Saisir 50 minutes pour vérifier l’ajustement manuel, puis annuler. | ☐ | ☐ |
+| 14d | Sur un autre site fictif, créer un contrat avec deux échéances futures et cocher **Prévoir automatiquement les maintenances**. Vérifier que les deux visites restent à affecter et qu’aucune n’apparaît sur le téléphone. Voir le [guide des tournées](TOURNEES.md). | ☐ | ☐ |
 
 ## Contrôler la déconnexion et le stockage
 

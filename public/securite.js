@@ -38,6 +38,8 @@ const terrainSecurity = (() => {
     timer: 'Chronomètre',
     close: 'Clôture',
     plan: 'Planification',
+    'affectation-tournee': 'Affectation de tournée',
+    'reglages-tournees': 'Réglages des tournées',
     photo: 'Consultation de photo',
     recovery: 'Code de secours utilisé',
     'mfa-enable': 'Double authentification activée',

@@ -1,0 +1,122 @@
+.ct-frame {
+  margin: 0;
+  min-width: 0;
+  container-type: inline-size;
+}
+.ct-map {
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(132deg, #f1f9f6, #e9f4f8 65%, #e0eff5);
+  color: #0b3153;
+  box-shadow: inset 0 0 0 1px #a5bccc45;
+}
+.ct-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 430px;
+  font:
+    720 14px/1 Manrope,
+    sans-serif;
+  text-anchor: middle;
+  fill: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ct-map .ct-compact {
+  display: none;
+}
+@container (max-width: 550px) {
+  .ct-map .ct-compact {
+    display: block;
+  }
+  .ct-map .ct-wide {
+    display: none;
+  }
+}
+.ct-relief {
+  filter: invert(1) hue-rotate(180deg) saturate(0.75);
+  opacity: 0.31;
+}
+.ct-grid {
+  stroke: #518298;
+  stroke-opacity: 0.13;
+  stroke-width: 1;
+  fill: none;
+}
+.ct-scale,
+.ct-compass {
+  font-size: 12px;
+  font-weight: 800;
+}
+.ct-scale path {
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+}
+.ct-leg {
+  fill: none;
+  stroke: #1564c0;
+  stroke-width: 4;
+  filter: drop-shadow(0 1px 1px #ffffffd9);
+}
+.ct-leg.ct-new {
+  stroke: #009b75;
+}
+.ct-estimate {
+  stroke-width: 3;
+  stroke-dasharray: 6 7;
+}
+.ct-links {
+  stroke: #486786;
+  stroke-width: 1.5;
+}
+.ct-links circle {
+  fill: white;
+}
+.ct-stop circle,
+.ct-stop rect {
+  fill: #155eb3;
+  stroke: white;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 2px 2px #0f385c4d);
+}
+.ct-stop text,
+.ct-depot path {
+  fill: white;
+  font-weight: 800;
+}
+.ct-stop.ct-new circle {
+  fill: #047b5e;
+}
+.ct-depot rect {
+  fill: #0d243d;
+}
+.ct-town,
+.ct-city,
+.ct-compass text,
+.ct-scale text {
+  stroke: #f3fbfd;
+  stroke-width: 4;
+  paint-order: stroke fill;
+}
+.ct-town {
+  font-size: 12px;
+  font-weight: 650;
+  fill: #49677d;
+}
+.ct-town-dot {
+  fill: #7593a6;
+  stroke: #f5fbfd;
+  stroke-width: 1.5;
+}
+.ct-city {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.ct-frame figcaption,
+.ct-empty {
+  font-size: 12px;
+  color: var(--sub);
+  padding-top: 6px;
+}

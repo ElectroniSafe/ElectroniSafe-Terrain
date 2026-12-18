@@ -16,6 +16,7 @@ const Temps = (() => {
     const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
     return new Date(Date.UTC(y, m, Math.min(last, date.getUTCDate())));
   }
+  const nextVisit = (date, months) => isoDay(monthFrom(toDate(date), months));
   function calendar(rule, linked, today) {
     const { firstVisit, end, start, visits } = rule;
     if (![start, end, firstVisit].every(validDay) || firstVisit < start || firstVisit > end)
@@ -96,21 +97,19 @@ const Temps = (() => {
     const content = `<div class="hourly-rate">${rate}<small>${caption}</small></div>`;
     if (table === 'jobs') return content;
     const first = o.firstVisit || (o.start < now() && o.end >= now() ? now() : o.start);
-    const active = db.users.filter((u) => u.active);
-    const users = active
-      .map((u) => option(u.id, u.name, o.visitUserId || active.find((u) => u.role === 'tech')?.id))
-      .join('');
+    const minutes = siteDuration(o.clientId, 'Maintenance');
     return (
       content +
       `<div class="series">
-      ${check('automatic', 'Planifier automatiquement les visites', o.automatic)}
+      ${check('automatic', 'Prévoir automatiquement les maintenances', o.automatic)}
       <div class="series-body"${o.automatic ? '' : ' hidden'}>
+       <small>Les nouvelles visites apparaîtront dans le planning sous « À affecter ». Vous choisirez l’intervenant et le créneau plus tard.</small>
        <div class="grid">
-         ${select('visitUserId', 'Intervenant', users)}
-         ${field('firstVisit', 'Première visite', first, 'date', 'required')}
-         ${field('visitTime', 'Heure', o.visitTime ?? '09:00', 'time', 'required')}
-         ${field('visitDuration', 'Durée en minutes', o.visitDuration ?? 60, 'number', 'min="1" max="1440" required')}
+         ${field('firstVisit', 'Première échéance', first, 'date', 'required', true)}
+         ${field('visitTime', 'Heure indicative', o.visitTime ?? '09:00', 'time', 'required')}
+         ${field('visitDuration', 'Durée en minutes', minutes || o.visitDuration || 60, 'number', 'min="1" max="1440" required')}
        </div>
+       <small class="site-duration"${minutes ? '' : ' hidden'}>La durée de maintenance est définie sur la fiche du site.</small>
        <div class="series-preview" aria-live="polite"></div>
        <small>Vérifiez aussi les week-ends et jours fériés. Les rendez-vous existants restent en place.</small>
       </div>
@@ -137,9 +136,20 @@ const Temps = (() => {
     if (table !== 'contracts' || !f.automatic) return;
     const body = form.querySelector('.series-body');
     const preview = form.querySelector('.series-preview');
+    const explanation = body.querySelector('.site-duration');
+    let fallback = o.visitDuration || 60;
+    function updateDuration() {
+      const minutes = siteDuration(f.clientId.value, 'Maintenance');
+      f.visitDuration.readOnly = !!minutes;
+      f.visitDuration.value = minutes || fallback;
+      explanation.hidden = !minutes;
+    }
+    updateDuration();
     const linked = o.id ? db.jobs.filter((j) => j.contractId === o.id) : [];
     let manualFirst = !!o.firstVisit;
     function update(e) {
+      if (e?.target === f.clientId) updateDuration();
+      if (e?.target === f.visitDuration && !f.visitDuration.readOnly) fallback = f.visitDuration.value;
       if (e?.target === f.firstVisit) manualFirst = true;
       if (!manualFirst)
         f.firstVisit.value = f.start.value < now() && f.end.value >= now() ? now() : f.start.value;
@@ -156,7 +166,6 @@ const Temps = (() => {
         visits: Number(f.visits.value),
         visitTime: f.visitTime.value,
         visitDuration: Number(f.visitDuration.value),
-        visitUserId: f.visitUserId.value,
       };
       const { dates, error } = calendar(rule, linked, now());
       const unchanged = o.automatic && Object.entries(rule).every(([key, v]) => v === o[key]);
@@ -286,7 +295,7 @@ const Temps = (() => {
         : '';
     return `<div class="time-report"><b>Durée réelle hors pauses</b> · ${clockText(t.elapsedMs)}${timing}${cost}</div>`;
   }
-  return { calendar, amountCents, fields, mount, timer, bind, report };
+  return { calendar, nextVisit, amountCents, fields, mount, timer, bind, report };
 })();
 if (typeof module !== 'undefined' && module.exports)
   module.exports = { calendar: Temps.calendar, amountCents: Temps.amountCents };

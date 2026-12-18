@@ -8,6 +8,17 @@ function mission(id) {
     return toast('Cette intervention ne fait plus partie de votre planning.');
   }
   if (j.status === 'done') return report(j);
+  if (waiting(j)) {
+    const site = customer(j);
+    return show(
+      'Maintenance à affecter',
+      `<div class="jobtop">${status(j)}<b>Échéance du ${format(j.date)}</b><span>${dur(j.duration)}</span></div>
+      <div class="site"><h2>${siteName(j)}</h2><p>${esc(fullAddress(site))}</p></div>
+      ${j.notes ? `<div class="note preserve">${esc(j.notes)}</div>` : ''}
+      <p>Cette visite ne réserve aucun créneau. Choisissez un intervenant et confirmez la date et l’heure avant de la démarrer.</p>
+      <div class="actions">${btn('page:planning', 'Voir le planning')}${btn('reschedule:' + id, 'Affecter ou modifier', 'calendar-plus', 'btn primary')}</div>`,
+    );
+  }
   if (j.teamOnly) {
     const schedule = can('creer_modifier_rendez_vous') && j.status === 'planned' && j.clientId;
     return show(
@@ -24,7 +35,7 @@ function mission(id) {
     j.type,
     `<div class="jobtop">${status(j)}<b>${format(j.date)} · ${j.time}</b><span>${dur(j.duration)}</span></div>
  <div class="site"><h2>${esc(c.name)}</h2><p>${esc(fullAddress(c))}</p><p>${esc(c.contact)}</p>${directions(c)}</div>
- <div class="jobtop">${avatar(worker(j))}<b>${esc(worker(j).name)}</b><span>${j.contractId ? 'Sous contrat' : 'À la demande'}</span>${admin || (can('creer_modifier_rendez_vous') && j.status === 'planned') ? ib('reschedule:' + id, 'pencil', 'Modifier le rendez-vous') : ''}</div>
+ <div class="jobtop">${avatar(worker(j))}<b>${esc(worker(j)?.name)}</b><span>${j.contractId ? 'Sous contrat' : 'À la demande'}</span>${admin || (can('creer_modifier_rendez_vous') && j.status === 'planned') ? ib('reschedule:' + id, 'pencil', 'Modifier le rendez-vous') : ''}</div>
  ${j.notes || c.notes ? `<div class="note preserve">${esc([c.notes, j.notes].filter(Boolean).join('\n'))}</div>` : ''}
  ${
    j.status === 'planned'
@@ -42,7 +53,11 @@ function mission(id) {
  }</div>
  ${field('summary', 'Conclusion du rapport', j.summary, 'area', 'maxlength="10000" placeholder="Tests effectués, résultat et recommandations…"')}
  ${field('next', 'Prochaine maintenance souhaitée', j.next, 'date', `min="${shift(j.date, 1)}"`)}
- <p>La date suggérée crée un rappel. Le responsable confirme le rendez-vous au planning.</p>
+ <div class="next-visit" role="group" aria-label="Échéance à partir du jour de l’intervention">
+   ${[3, 6, 12].map((n) => btn('next-visit:' + n, n === 12 ? 'Dans 1 an' : 'Dans ' + n + ' mois', '', 'btn slim')).join('')}
+   ${btn('next-visit:0', 'Effacer', '', 'link')}
+ </div>
+ <p>À la clôture, la date choisie ajoute une maintenance à affecter au planning, sauf si une visite est déjà prévue à cette échéance ou après.</p>
  ${can('envoyer_rapport_client') && db.automaticReports && c.autoReport ? check('autoSend', 'Envoyer le rapport ' + (c.email ? 'à ' + c.email : 'au destinataire enregistré') + ' après clôture', true) : ''}${errorBox}
  <div class="actions sticky">${btn('save', 'Enregistrer', 'save')}${btn('review', 'Signer', 'pencil', 'btn')}${can('cloturer_sans_signature') ? submit('Clôturer', 'circle-check') : ''}</div></form>`
  }`,
@@ -202,7 +217,7 @@ function report(j) {
  ${j.next ? `<p><b>Prochaine visite recommandée le ${format(j.next)}</b></p>` : ''}
  <div id="ink"></div><div class="reportFoot">ElectroniSafe Terrain · ${db.demo ? 'Démonstration · ' : ''}Document destiné au client</div></div>
  <div id="dispatch" class="noprint"></div>
- <div class="actions">${j.next && can('creer_modifier_rendez_vous') && byId('clients', j.clientId) && !j.archivedOn && !hasFollowup(j) ? btn('follow:' + j.id, 'Planifier la suite', 'calendar-plus') : ''}${can('telecharger_pdf') ? `${btn('print', 'Imprimer', 'printer')}<a class="btn primary" download href="/api/reports/${j.id}/pdf">Télécharger le PDF</a>` : ''}</div>`,
+ <div class="actions">${j.next && admin && byId('clients', j.clientId) && !j.archivedOn && !hasFollowup(j) ? btn('follow:' + j.id, 'Planifier la suite', 'calendar-plus') : ''}${can('telecharger_pdf') ? `${btn('print', 'Imprimer', 'printer')}<a class="btn primary" download href="/api/reports/${j.id}/pdf">Télécharger le PDF</a>` : ''}</div>`,
     null,
     'wide',
   );
@@ -237,9 +252,16 @@ async function missionAction(a, k, id) {
       if (editing && !confirm('Abandonner la saisie non enregistrée ?')) return;
       return edit('jobs', k, '', {}, () => mission(k));
     case 'start':
+      if (!byId('jobs', k)?.userId) throw Error('Affectez cette visite avant de la démarrer.');
       await mutate('jobs', { ...byId('jobs', k), status: 'active' }, k);
       mission(k);
       break;
+    case 'next-visit': {
+      const field = $('#work').elements.next;
+      field.value = k === '0' ? '' : Temps.nextVisit(draft.date, Number(k));
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      break;
+    }
     case 'save':
       return saveWork();
     case 'install':

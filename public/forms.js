@@ -64,6 +64,22 @@ function contractOpts(id, date, value) {
       .join('')
   );
 }
+function siteDuration(id, type) {
+  const site = byId('clients', id);
+  if (type === 'Maintenance') return site?.maintenanceMinutes;
+  if (type === 'Installation') return site?.installationMinutes;
+}
+function canWait(o) {
+  return (
+    admin &&
+    (!o.id || o.type === 'Maintenance') &&
+    o.status === 'planned' &&
+    !o.lines?.length &&
+    !o.timer &&
+    !o.summary &&
+    !o.next
+  );
+}
 function fields(table, o, site) {
   const sites = select(
     'clientId',
@@ -97,6 +113,7 @@ function fields(table, o, site) {
         field('address', 'Numéro et rue', o.address, 'text', 'required', true) +
         field('zip', 'Code postal', o.zip) +
         field('city', 'Ville', o.city, 'text', 'required') +
+        Tournees.gps(o) +
         notes(o, 'Consignes visibles par les techniciens affectés') +
         Sites.notice(o)
       );
@@ -141,13 +158,17 @@ function fields(table, o, site) {
         select(
           'userId',
           'Intervenant',
-          db.users
-            .filter((u) => u.active)
-            .map((u) => option(u.id, u.name, o.userId))
-            .join(''),
+          (canWait(o) ? option('', 'À affecter', o.userId || '') : '') +
+            db.users
+              .filter((u) => u.active)
+              .map((u) => option(u.id, u.name, o.userId))
+              .join(''),
         ) +
         field('date', 'Jour', o.date, 'date', 'required') +
         field('time', 'Heure', o.time, 'time', 'required') +
+        (canWait(o)
+          ? '<small class="waiting-info" role="status" hidden>Cette maintenance restera dans « À affecter ». Elle ne réservera aucun créneau.</small>'
+          : '') +
         field('duration', 'Durée en minutes', o.duration, 'number', 'required min="1" max="1440"') +
         (can('voir_contrats') && !o.teamOnly
           ? `<label class="field"><span>Prise en charge</span><select name="contractId">${contractOpts(o.clientId, o.date, o.contractId)}</select></label>`
@@ -196,9 +217,8 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
         type: 'Maintenance',
         date: page === 'planning' ? day : now(),
         time: '09:00',
-        duration: 60,
-        userId:
-          tech || (admin ? db.users.find((u) => u.active && u.role === 'tech')?.id : db.me.id) || db.me.id,
+        duration: siteDuration(extra.clientId || site, extra.type || 'Maintenance') || 60,
+        userId: admin ? null : tech || db.me.id,
         status: 'planned',
         summary: '',
         lines: [],
@@ -262,6 +282,28 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
     };
   if (table === 'jobs') {
     const f = form.elements;
+    if ((o.id && waiting(o)) || (!o.id && o.followupId)) f.type.disabled = true;
+    if (canWait(o)) {
+      const updateAssignment = () => {
+        const maintenance = f.type.value === 'Maintenance';
+        f.userId.required = !maintenance;
+        const prompt = f.userId.options[0];
+        prompt.textContent = maintenance ? 'À affecter' : 'Choisir un intervenant…';
+        prompt.disabled = !maintenance;
+        const pending = maintenance && !f.userId.value;
+        form.querySelector('.waiting-info').hidden = !pending;
+        f.userId.previousElementSibling.textContent = maintenance ? 'Intervenant' : 'Intervenant *';
+        f.date.previousElementSibling.textContent = pending ? 'Échéance *' : 'Jour *';
+        f.time.previousElementSibling.textContent = pending ? 'Heure indicative *' : 'Heure *';
+      };
+      for (const control of [f.type, f.userId]) control.addEventListener('change', updateAssignment);
+      updateAssignment();
+    }
+    if (o.status === 'planned')
+      for (const control of [f.clientId, f.type])
+        control.addEventListener('change', () => {
+          f.duration.value = siteDuration(f.clientId.value, f.type.value) || 60;
+        });
     f.date.onchange = f.clientId.onchange = () => {
       if (f.contractId)
         f.contractId.innerHTML = contractOpts(f.clientId.value, f.date.value, f.contractId.value);
@@ -274,6 +316,13 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
     for (const input of f.querySelectorAll('input[type="checkbox"]')) data[input.name] = input.checked;
     if (!data.password) delete data.password;
     const obj = { ...(id ? o : {}), ...data };
+    if (table === 'clients') await Tournees.readGps(obj, f);
+    if (table === 'contracts') delete obj.visitUserId;
+    if (table === 'jobs' && admin && !id && o.followupId) {
+      obj.type = 'Maintenance';
+      obj.followupId = o.followupId;
+    }
+    if (table === 'jobs' && canWait(o) && obj.type === 'Maintenance' && !obj.userId) obj.userId = null;
     if (table === 'jobs' && o.status === 'active' && obj.date > now())
       throw Error('Une intervention en cours ne peut pas être déplacée à une date future.');
     if (['jobs', 'equipment', 'contracts'].includes(table)) obj.clientId = o.clientId || data.clientId;
@@ -301,7 +350,7 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
       else Sites.view(ref);
     } else if (table === 'jobs') {
       day = obj.date;
-      if (tech) tech = obj.userId;
+      if (tech) tech = obj.userId || '';
       paint();
       mission(ref);
     } else if (site) clientDetails(site);
@@ -339,6 +388,7 @@ function clientDetails(id) {
   show(
     c.name,
     `${Sites.badge(c)}<div class="site"><b>${esc(fullAddress(c))}</b><p>${join(c.contact, c.email)}</p>${c.autoReport && db.automaticReports ? '<p>Envoi du rapport à la clôture activé</p>' : ''}${directions(c)}
+   ${admin ? `<p><b>Durées prévues</b> · Maintenance ${c.maintenanceMinutes ? c.maintenanceMinutes + ' min' : 'à préciser'} · Installation ${c.installationMinutes ? c.installationMinutes + ' min' : 'à préciser'}</p>` : ''}
  ${c.notes ? `<p class="preserve">${esc(c.notes)}</p>` : ''}</div>
  <div class="directions">${can('creer_modifier_sites_clients') ? btn('edit:clients:' + id, 'Modifier', 'pencil') : ''}${can('creer_modifier_rendez_vous') ? btn('edit:jobs::' + id, 'Planifier une visite', 'calendar-plus', 'btn primary') : ''}</div>
  ${block('equipment', 'Équipements')}${can('voir_contrats') ? block('contracts', 'Contrats') : ''}${payments(id)}${block('jobs', 'Interventions et rapports')}`,
