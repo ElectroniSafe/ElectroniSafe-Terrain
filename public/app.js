@@ -321,6 +321,7 @@ function render() {
  ${act('profile', `${avatar(who)}<span><b>${esc(who.name)}</b><small>${admin ? 'Administrateur' : 'Technicien'}</small></span>${icon('chevron-down', 16)}`, 'profile', 'Mon profil')}
  </div>
  </header>
+ ${Conservation.banner()}
  <main></main>
  <div class="bottomnav">${[
    ['planning', 'calendar-days', 'Planning'],

@@ -3,6 +3,11 @@
 const terrainSecurity = (() => {
   const events = {
     'retention-settings': 'Durées de conservation modifiées',
+    'retention-enabled': 'Effacement automatique activé',
+    'retention-disabled': 'Effacement automatique désactivé',
+    'retention-refuse-manuel': 'Activation refusée · gestion manuelle',
+    'retention-refuse-verification': 'Activation refusée · vérification des durées en cours',
+    'retention-refuse-obligation': 'Activation refusée · obligation de conservation',
     erase: 'Effacement',
     'keep-litige': 'Conservation · litige',
     'keep-obligation': 'Conservation · obligation',

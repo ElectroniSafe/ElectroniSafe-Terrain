@@ -115,6 +115,8 @@ test('durées prudentes, calendrier civil et clôture comptable décalée', (t) 
   ])
     assert.throws(() => apply('policy', { ...defaults, ...policy }));
   assert.throws(() => engine.execute(worker, 'policy', defaults), { status: 403 });
+  apply('policy', { ...defaults, automatic: false });
+  assert.equal(engine.plan().needsDecision, true);
   setDay('2023-07-02');
   assert.equal(engine.run(), 0);
   apply('policy', { ...defaults, automatic: true });
@@ -239,4 +241,146 @@ test('un échec dans la transaction conserve les fichiers et permet de réessaye
   db.exec('DROP TRIGGER refus');
   assert.equal(engine.run(), 2);
   assert(!existsSync(join(filename + '.photos', picture + '.photo')));
+});
+
+function banner(retention, admin = true) {
+  const script = require('node:fs').readFileSync(join(__dirname, '../public/conservation.js'), 'utf8');
+  return require('node:vm').runInNewContext(script + '\nConservation.banner()', {
+    admin,
+    db: { retention },
+    btn: (action, label) => `<button data-action="${action}">${label}</button>`,
+  });
+}
+
+// Un premier accès au stockage peut précéder le lancement du serveur, notamment en hébergement.
+function installation(t, legacy, existing = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'terrain-cycle-'));
+  const filename = join(dir, 'essai.sqlite');
+  if (legacy) {
+    // Une base historique sans table de paramètres doit rester en mode manuel.
+    const old = vault.open(filename);
+    old.exec(
+      'CREATE TABLE clients (id TEXT PRIMARY KEY, data TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1)',
+    );
+    old
+      .prepare("INSERT INTO clients(id,data) VALUES ('ancien',?)")
+      .run(JSON.stringify({ name: 'Atelier', createdOn: '2015-03-01' }));
+    old.close();
+  }
+  let s, engine;
+  const close = () => {
+    engine?.stop();
+    s?.db.close();
+  };
+  t.after(() => {
+    close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const initial = store(filename);
+  for (const [key, value] of Object.entries(existing)) initial.set('retention.' + key, JSON.stringify(value));
+  if (!legacy) initial.insert('customers', { name: 'Atelier', createdOn: '2015-03-01' }, 'ancien');
+  initial.db.close();
+  return (day = '2030-01-01') => {
+    close();
+    s = store(filename);
+    const audit = security({ database: s, env: {} });
+    engine = conservation({ database: s, security: audit, clock: () => new Date(day + 'T12:00:00') });
+    return {
+      s,
+      engine,
+      view: engine.plan(),
+      decide: (operation, body = {}) => engine.execute({ role: 'admin', id: 'responsable' }, operation, body),
+    };
+  };
+}
+test('installation neuve, échéance visible, préavis unique de 30 jours même après plusieurs redémarrages', (t) => {
+  const open = installation(t, false);
+  const { view, s } = open();
+  assert.equal(view.policy.automatic, true);
+  assert.equal(view.needsDecision, false);
+  assert.equal(banner(view), '');
+  assert.equal(view.due[0].day, '2030-01-31');
+  assert(s.get('customers', 'ancien'));
+  const before = open('2030-01-30');
+  assert.equal(before.view.due[0].day, '2030-01-31');
+  assert(before.s.get('customers', 'ancien'));
+  assert.equal(open('2030-01-31').s.get('customers', 'ancien'), undefined);
+});
+test('migration sans réglage antérieur, bandeau permanent du responsable et activation sans perte des durées', (t) => {
+  const open = installation(t, true);
+  const initial = open();
+  assert.equal(initial.view.policy.automatic, false);
+  assert.equal(initial.view.needsDecision, true);
+  const notice = banner(initial.view);
+  assert.match(notice, /Effacement automatique désactivé : vos données sont conservées sans limite/);
+  assert.match(notice, /retention:activate">Activer/);
+  assert.match(notice, /retention:refuse/);
+  assert.equal(banner(initial.view, false), '');
+  initial.decide('policy', { ...initial.view.policy, clientMonths: 48, photoMonths: 27 });
+  const { s, view, engine, decide } = open('2031-02-01');
+  assert.equal(view.needsDecision, true);
+  assert(s.get('clients', 'ancien'));
+  decide('activate');
+  assert.deepEqual(engine.plan().policy, { ...view.policy, automatic: true });
+  assert.equal(banner(engine.plan()), '');
+  assert.equal(engine.plan().due[0].day, '2031-03-03');
+  assert.throws(() => decide('refuse', { reason: 'manuel' }), { status: 409 });
+  assert(open('2031-03-02').s.get('clients', 'ancien'));
+  assert.equal(open('2031-03-03').s.get('clients', 'ancien'), undefined);
+});
+test('refus motivé et journalisé, persistant après redémarrage, renouvelé après une nouvelle désactivation', (t) => {
+  const open = installation(t, true);
+  const { s, engine, decide } = open();
+  for (const op of ['activate', 'refuse'])
+    assert.throws(() => engine.execute({ id: 'tech', role: 'tech' }, op, { reason: 'manuel' }), {
+      status: 403,
+    });
+  for (const reason of [undefined, '', 'texte libre', 'litige'])
+    assert.throws(() => decide('refuse', { reason }), { status: 400 });
+  assert.equal(engine.plan().needsDecision, true);
+  decide('refuse', { reason: 'verification' });
+  assert.equal(engine.plan().needsDecision, false);
+  assert.equal(engine.plan().policy.automatic, false);
+  assert.throws(() => decide('refuse', { reason: 'manuel' }), { status: 409 });
+  assert.throws(() => decide('activate'), { status: 409 });
+  const log = s.db.prepare("SELECT * FROM audit_log WHERE action LIKE 'retention-refuse-%'").all();
+  assert.equal(log.length, 1);
+  assert.equal(log[0].actor, 'responsable');
+  assert.equal(log[0].action, 'retention-refuse-verification');
+  const next = open('2032-01-01');
+  assert.equal(banner(next.view), '');
+  assert.equal(next.view.policy.automatic, false);
+  assert(next.s.get('clients', 'ancien'));
+  next.decide('policy', { ...next.view.policy, automatic: true });
+  next.decide('policy', next.view.policy);
+  assert.equal(next.engine.plan().needsDecision, true);
+  next.decide('refuse', { reason: 'obligation' });
+  assert.equal(next.engine.plan().needsDecision, false);
+});
+test('mise à jour depuis la version 0.3, origine seule ou choix déjà enregistré avec report', (t) => {
+  const origin = '2029-01-03';
+  const implicit = installation(t, true, { origin })();
+  assert.equal(implicit.view.policy.automatic, false);
+  assert.equal(implicit.view.needsDecision, true);
+  for (const automatic of [false, true]) {
+    const policy = { ...defaults, automatic, photoMonths: 20, yearEndMonth: 6 };
+    const holds = { 'site/ancien': { until: '2030-01-24', reason: 'litige' } };
+    const { view, s } = installation(t, true, { origin, policy, holds, notBefore: '2030-01-10' })();
+    assert.deepEqual(view.policy, policy);
+    assert.equal(view.needsDecision, !automatic);
+    assert.equal(view.due[0].reason, 'litige');
+    assert.equal(view.due[0].day, '2030-01-24');
+    assert.equal(JSON.parse(s.setting('retention.notBefore')), '2030-01-10');
+    assert.equal(JSON.parse(s.setting('retention.origin')), origin);
+    assert(s.get('clients', 'ancien'));
+  }
+});
+test('échec du journal, aucune décision partiellement enregistrée', (t) => {
+  const { s, engine, decide } = installation(t, true)();
+  s.db.exec("CREATE TRIGGER refus BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT,'arrêt'); END");
+  assert.throws(() => decide('refuse', { reason: 'manuel' }), /arrêt/);
+  assert.throws(() => decide('activate'), /arrêt/);
+  assert.equal(engine.plan().needsDecision, true);
+  assert.equal(engine.plan().policy.automatic, false);
+  assert.equal(s.setting('retention.notBefore'), undefined);
 });

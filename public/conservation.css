@@ -1,3 +1,64 @@
+.retention-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 14px var(--gutter);
+  color: #ffe0a2;
+  background: #30261d;
+  border-bottom: 1px solid #735336;
+}
+.retention-banner h2 {
+  font-size: 15px;
+}
+.retention-banner p {
+  margin-top: 3px;
+  font-size: 13px;
+  color: #ecd7b9;
+}
+.retention-choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 9px;
+}
+.retention-choices .link {
+  color: #ffe0a2;
+  margin-right: 8px;
+  min-height: 42px;
+}
+#retention-refusal .field {
+  margin: 16px 0 10px;
+}
+@media (max-width: 995px) {
+  .retention-banner {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+@media (max-width: 700px) {
+  .retention-banner {
+    padding-block: 11px;
+  }
+  .retention-banner h2 {
+    font-size: 14px;
+  }
+  .retention-banner p {
+    font-size: 12px;
+  }
+  .retention-choices {
+    gap: 7px;
+    width: 100%;
+  }
+  .retention-choices .btn {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+  .retention-choices .link {
+    margin-right: auto;
+  }
+}
 .retention-panel {
   margin-top: 20px;
 }

@@ -31,6 +31,11 @@ const Conservation = (() => {
     suivi: 'Suivi du dossier',
     correction: 'Correction à effectuer',
   };
+  const refusalReasons = {
+    manuel: 'Gestion manuelle',
+    verification: 'Vérification des durées en cours',
+    obligation: 'Obligation de conservation',
+  };
   const months = [
     'Janvier',
     'Février',
@@ -67,6 +72,54 @@ const Conservation = (() => {
     );
   const settingsLink = () =>
     available() ? btn('retention:policy', 'Durées de conservation', 'calendar-clock') : '';
+
+  function banner() {
+    if (available()?.needsDecision !== true) return '';
+    return `<section class="retention-banner" aria-labelledby="retention-title">
+      <div>
+        <h2 id="retention-title">Effacement automatique désactivé : vos données sont conservées sans limite</h2>
+        <p>Après activation, vous disposez de 30 jours avant tout effacement automatique.</p>
+      </div>
+      <div class="retention-choices">
+        ${btn('retention:settings', 'Paramètres', 'settings-2', 'link')}
+        ${btn('retention:activate', 'Activer', 'check', 'btn primary')}
+        ${btn('retention:refuse', 'Refuser')}
+      </div></section>`;
+  }
+  function decide(activate) {
+    const notice = $('.retention-banner');
+    if (!notice || available()?.needsDecision !== true) return;
+    if (activate) {
+      if (
+        !confirm(
+          'Activer l’effacement automatique avec les durées actuelles ?\n\nAucun élément ne sera effacé aujourd’hui. Vous disposez de 30 jours pour vérifier les échéances et garder les pièces nécessaires. Les effacements seront ensuite définitifs.',
+        )
+      )
+        return;
+      return save(notice, 'activate', {}, 'Effacement automatique activé avec un préavis de 30 jours.');
+    }
+    show(
+      'Refuser l’activation',
+      `<form id="retention-refusal">
+      <p>L’effacement restera manuel. Vous pourrez l’activer plus tard dans les paramètres de conservation.</p>
+      ${select(
+        'reason',
+        'Motif du refus',
+        option('', 'Choisir un motif…') +
+          Object.entries(refusalReasons)
+            .map(([key, title]) => option(key, title))
+            .join(''),
+      )}
+      <p>Le motif choisi sera inscrit dans le journal des actions.</p>
+      ${errorBox}
+      <div class="actions">${btn('close', 'Annuler')}${submit('Confirmer le refus')}</div></form>`,
+    );
+    const form = $('#retention-refusal');
+    onSubmit(form, async ({ reason }) => {
+      if (!Object.hasOwn(refusalReasons, reason)) throw Error('Sélectionnez un motif de refus.');
+      await save(form, 'refuse', { reason }, 'Refus enregistré. L’effacement reste manuel.');
+    });
+  }
 
   function context(item) {
     const ref = ['report', 'photos'].includes(item.type)
@@ -165,16 +218,16 @@ const Conservation = (() => {
     update();
   }
 
-  async function save(form, route, body, message, back) {
+  async function save(source, route, body, message, back) {
     await request('retention/' + route, body);
     try {
       await load();
     } catch {
-      if (form.isConnected) hide();
+      if (modal.contains(source)) hide();
       toast('Action enregistrée. Actualisez la page pour voir les échéances.');
       return;
     }
-    const current = form.isConnected;
+    const current = modal.contains(source);
     if (current) hide();
     render();
     if (current && back) back();
@@ -278,7 +331,8 @@ const Conservation = (() => {
   }
   function action(key, id) {
     if (!available()) return;
-    if (key === 'policy') return open();
+    if (key === 'policy' || key === 'settings') return open();
+    if (key === 'activate' || key === 'refuse') return decide(key === 'activate');
     if (key === 'list') return list();
     if (key === 'erase' || key === 'keep')
       return review(
@@ -286,5 +340,5 @@ const Conservation = (() => {
         key === 'erase',
       );
   }
-  return { settings: settingsLink, dashboard, open, action };
+  return { settings: settingsLink, banner, dashboard, open, action };
 })();
