@@ -2,7 +2,9 @@
 
 Application web en français de gestion des interventions d’alarme et de vidéosurveillance. Une installation correspond à une entreprise. Le responsable planifie les visites. Chaque technicien retrouve ses missions et publie ses comptes rendus depuis son navigateur.
 
-**Version 0.3 pour pilote.** Les données restent sur le serveur de l’installateur. Aucun compte éditeur, aucune clé d’API, aucune télémétrie. Le cœur métier fonctionne sans abonnement. L’application utilise Node.js, SQLite et les ressources visuelles fournies dans ce répertoire.
+**Version 0.4.0 en préparation.** L’édition libre fonctionne sans compte éditeur ni abonnement. Les dossiers sont conservés sur le serveur de l’installateur. En France, les services de l’IGN assurent le positionnement et le calcul des trajets sans clé. Avant de saisir des adresses, consultez les [données transmises](docs/DONNEES.md).
+
+[Guides](docs/README.md) · [Nouveautés](CHANGELOG.md) · [Contribuer](CONTRIBUTING.md) · [Signaler une faille en privé](SECURITY.md)
 
 ![Tableau de bord avec des données de démonstration](docs/images/apercu.png)
 
@@ -26,6 +28,8 @@ Les exemples locaux sont fictifs, les positions de démonstration sont approxima
 
 Sous Windows, double-cliquer sur **Demarrer.cmd**. Sur les autres plateformes, exécuter `node server.js` depuis ce dossier. Ouvrir [l’espace vierge sur le port 4317](http://127.0.0.1:4317). La première configuration est réservée à l’accès local, avant exposition à travers un proxy. Créer immédiatement le compte du responsable avec une adresse valide et un mot de passe unique. Il n’existe aucun mot de passe prédéfini. Sauvegarder la clé de stockage séparément. Activer ensuite la [double authentification](docs/SECURITE.md) du responsable.
 
+## Fonctions
+
 - **Techniciens** — créer les comptes individuels. Gérer les [profils et les droits des techniciens](docs/SECURITE.md) dans **Paramètres** ou depuis chaque fiche. Les comptes existants conservent leurs accès lors de la mise à jour. Transmettre les identifiants par un canal protégé. Chaque utilisateur peut changer son mot de passe depuis son profil. Le responsable peut réinitialiser celui d’un technicien. Avant un départ, remettre les maintenances non commencées dans **À affecter** ou les confier à un autre intervenant. Réattribuer ou terminer les autres tâches ouvertes, puis désactiver le compte.
 - **Clients & sites** — une fiche de facturation par client et autant de sites que nécessaire. À la création, choisir un titulaire existant ou en créer un avec le premier site. Depuis le client, choisir **Ajouter un site**. Chaque lieu conserve ses propres contacts, ses équipements, ses contrats et son historique. Le responsable peut renseigner deux [durées prévisionnelles en minutes](docs/TEMPS.md) par site, une pour la maintenance et une pour l’installation. Voir **Régie des Bauges** dans la démo. Pour rattacher une ancienne fiche à un autre titulaire, modifier son site, vérifier le propriétaire puis retirer le compte vide s’il est inutile. Ne jamais saisir de codes ou de mots de passe dans ces champs.
 - **Catalogue** — le responsable définit les modèles, photos, références, quantités et durées prévues des piles et batteries. Les réglages repris sur un exemplaire restent ajustables.
@@ -33,8 +37,13 @@ Sous Windows, double-cliquer sur **Demarrer.cmd**. Sur les autres plateformes, e
 - **Piles & batteries** — consommations réelles des interventions clôturées, détail par type et référence, consultation par site et par appareil, seuils de remplacement à vérifier et export CSV. Voir [le guide du matériel](docs/MATERIEL.md).
 - **Contrats** — dates, montant, paiement, visites prévues par an et prestations. Cocher **Prévoir automatiquement les maintenances**, saisir la première échéance et l’heure indicative, vérifier la durée et les dates proposées. Le contrat crée des [maintenances à affecter](docs/TEMPS.md) sans réserver de créneau. Une alerte signale les échéances sous 30 jours et les montants à encaisser. Pour renouveler, créer un nouveau contrat avec sa propre référence et ses nouvelles dates.
 - **Planning** — le responsable retrouve les maintenances en attente dans **Interventions → À affecter**. Il peut les attribuer individuellement ou [préparer une tournée](docs/TOURNEES.md). Après le choix du technicien, du jour et de l’heure, le serveur vérifie les conflits de créneaux. Le rendez-vous apparaît alors dans le planning du technicien. Pour une visite ponctuelle, choisir un contrat valide ou sélectionner « Hors contrat · à la demande ».
+- **Tournées sur adresses réelles** — vérifier la précision du repère sur la fiche du site. Le responsable compare les visites et les temps de trajet en voiture, puis valide la proposition pour le technicien choisi. En cas de panne, les estimations sont signalées sur la carte. Les [services hors de France](docs/TOURNEES.md) se configurent sur le serveur.
 - **Interventions** — démarrer le jour de la visite. Le serveur arrondit le temps total hors pauses à la minute entamée et applique le [tarif horaire HT](docs/TEMPS.md) au prorata des minutes facturables. Un tarif nul correspond au forfait. La date de l’intervention sert de date aux changements de piles et de batteries. Sélectionner les références individuellement ou pour tous les appareils configurés puis ajuster les quantités. Corriger le rendez-vous avant clôture si l’intervention a été décalée. Ajouter au besoin un matériel, saisir le détail par ligne et enregistrer. L’enregistrement est manuel. Les photos sont redimensionnées et réencodées sur le téléphone. Limites de six photos par ligne, 2 Mio par JPEG, 15 Mio par envoi JSON. Enregistrer en plusieurs fois si nécessaire.
-- **Rapports** — la clôture fige les lignes, les photos, le site et le nom de l’intervenant. Les consignes internes n’apparaissent pas dans la copie destinée au client. Les rapports archivés sont en lecture seule. La signature tactile, obligatoire selon le profil,, la génération du PDF et l’envoi manuel par SMTP sont détaillés dans le [guide des rapports](docs/RAPPORTS.md).
+- **Rapports** — la clôture fige les lignes, les photos, le site et le nom de l’intervenant. Les consignes internes n’apparaissent pas dans la copie destinée au client. Les rapports archivés sont en lecture seule. La signature tactile, obligatoire selon le profil, la génération du PDF et l’envoi manuel par SMTP sont détaillés dans le [guide des rapports](docs/RAPPORTS.md).
+
+La démonstration utilise un plan local et des durées de route estimées. Sur cet exemple, cinq des sept visites sont proposées. Le responsable peut ajuster la sélection avant validation.
+
+![Proposition de cinq visites en démonstration, carte et durées](docs/images/tournee.png)
 
 ## Donner accès aux téléphones de l’équipe
 

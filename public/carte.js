@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 
 // Les seules images demandées par le navigateur proviennent du serveur Terrain.

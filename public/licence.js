@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 
 // Le navigateur transmet seulement l’enveloppe signée. Le serveur détermine les droits.

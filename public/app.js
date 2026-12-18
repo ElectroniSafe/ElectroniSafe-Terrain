@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -844,7 +845,7 @@ function settings() {
  <p>Stockage · ${db.encrypted ? 'Base et fichiers photo chiffrés' : 'Base non chiffrée'}${db.hosted ? ' · Terrain Pro Hébergé' : ''}</p>
  <h3>Affichage</h3><p>Les rendez-vous sont saisis en heure locale. Les alertes signalent les contrats à renouveler sous 30 jours, les piles de plus de deux ans et les remplacements à vérifier. Les seuils de consommation se règlent sur les équipements. Vérifiez la durée recommandée par le fabricant.</p>
  <h3>Confidentialité</h3><p>Les dossiers restent sur le serveur de votre entreprise. L’ouverture d’un itinéraire communique l’adresse au service de cartographie choisi. En production, Terrain transmet l’adresse française du site à l’IGN à sa création, lorsqu’elle change ou lors d’un recalcul demandé. Aucun déplacement du technicien n’est suivi. L’IGN reçoit les coordonnées des trajets français et les références des tuiles à afficher. Pour les autres pays, l’entreprise configure ses propres fournisseurs.</p>
- <h3>${db.hosted ? 'Terrain Pro Hébergé' : db.licence?.state === 'active' ? 'Terrain Pro' : 'Terrain Libre'}</h3>${db.hosted ? '<p>Envoi automatique · ' + (db.automaticReports ? 'Disponible pour les sites autorisés' : 'Licence ou messagerie à vérifier') + '</p>' : ''}<p>Version 0.3 · <a href="/LICENSE" target="_blank" rel="noreferrer">Licence AGPL-3.0</a>${db.sourceUrl === '/source.tar.gz' ? ` · <a href="${esc(db.sourceUrl)}" rel="noreferrer" target="_blank">Code source</a>` : ''}</p>`,
+ <h3>${db.hosted ? 'Terrain Pro Hébergé' : db.licence?.state === 'active' ? 'Terrain Pro' : 'Terrain Libre'}</h3>${db.hosted ? '<p>Envoi automatique · ' + (db.automaticReports ? 'Disponible pour les sites autorisés' : 'Licence ou messagerie à vérifier') + '</p>' : ''}<p>Version 0.4.0 · <a href="/LICENSE" target="_blank" rel="noreferrer">Licence AGPL-3.0</a>${db.sourceUrl === '/source.tar.gz' ? ` · <a href="${esc(db.sourceUrl)}" rel="noreferrer" target="_blank">Code source</a>` : ''}</p>`,
   );
 }
 function help() {

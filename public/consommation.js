@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const Consommation = (() => {
   const key = (unit) => unit.kind + ':' + unit.ref.trim().normalize('NFC').replace(/\s+/g, ' ').toUpperCase();

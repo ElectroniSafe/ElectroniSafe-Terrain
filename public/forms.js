@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const field = (name, label, value = '', type = 'text', attrs = '', full = false) =>
   `<label class="field${full ? ' span' : ''}"><span>${esc(label)}${attrs.includes('required') ? ' *' : ''}</span>${type === 'area' ? `<textarea name="${name}" ${attrs}>${esc(value)}</textarea>` : `<input name="${name}" value="${esc(value)}" type="${type}" ${attrs}>`}</label>`;

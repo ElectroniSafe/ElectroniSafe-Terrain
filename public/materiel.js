@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const Materiel = (() => {
   let nextIcon = 0;

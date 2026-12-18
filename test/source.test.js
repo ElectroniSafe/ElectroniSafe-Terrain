@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,4 +30,23 @@ test('archive AGPL : chaque source déclarée existe et figure une seule fois da
     names,
     files.map((name) => 'terrain/' + name),
   );
+});
+
+test('chaque source maison porte son identifiant de licence, les ressources tierces conservent leurs notices', () => {
+  const root = path.resolve(__dirname, '..');
+  for (const file of files) {
+    if (
+      !/\.(js|css|html|cmd|yml)$/.test(file) ||
+      file.startsWith('public/vendor/') ||
+      file === 'public/icons.js'
+    )
+      continue;
+    const header = fs.readFileSync(path.join(root, file), 'utf8').split(/\r?\n/).slice(0, 2).join('\n');
+    assert.match(header, /SPDX-License-Identifier: AGPL-3\.0-only/, file);
+  }
+  const pkg = require('../package.json');
+  const lock = require('../package-lock.json');
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
+  assert.equal(pkg.license, 'AGPL-3.0-only');
 });

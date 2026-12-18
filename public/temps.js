@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 
 // Calcul unique dans l’aperçu et dans la transaction du serveur.

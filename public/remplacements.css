@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
 .repl-editor [hidden],
 .repl-badge:empty,
 .repl-more:not(:has(button:not([hidden]))) {

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 
 // Le serveur fournit les échéances et vérifie à nouveau les protections avant chaque effacement.

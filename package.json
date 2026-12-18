@@ -2,7 +2,7 @@
   "name": "terrain",
   "description": "ElectroniSafe Terrain · Suivi des installations et maintenances de sûreté",
   "license": "AGPL-3.0-only",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "engines": {
     "node": ">=22.17"
@@ -19,5 +19,24 @@
   },
   "optionalDependencies": {
     "better-sqlite3-multiple-ciphers": "13.2.0"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/matt73200/ElectroniSafe-Terrain.git"
+  },
+  "homepage": "https://github.com/matt73200/ElectroniSafe-Terrain#readme",
+  "bugs": {
+    "url": "https://github.com/matt73200/ElectroniSafe-Terrain/issues"
+  },
+  "author": "ElectroniSafe",
+  "keywords": [
+    "maintenance",
+    "alarmes",
+    "videosurveillance",
+    "planning",
+    "tournees",
+    "techniciens",
+    "pwa",
+    "sqlite"
+  ]
 }

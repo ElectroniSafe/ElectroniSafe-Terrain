@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 
 // Administration locale. Aucune commande de ce fichier n’est accessible par HTTP.

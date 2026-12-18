@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 
 // Le PDF et l'écran regroupent exclusivement les remplacements déclarés.

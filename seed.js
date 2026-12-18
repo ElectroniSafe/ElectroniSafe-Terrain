@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 // Entreprises, personnes, sites et numéros fictifs, dans une base de démonstration isolée.
 module.exports = () => {
