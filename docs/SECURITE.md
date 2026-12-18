@@ -77,3 +77,9 @@ L’application efface les événements antérieurs à **185 jours** au démarra
 Sur un compte de test, vérifier le refus de connexion sans code, le rejet d’un code déjà utilisé, la récupération par code de secours et la disparition des anciennes sessions après modification. Un technicien ne doit pas pouvoir ouvrir le journal. Les tests de module se lancent avec `node --test test/securite.test.js`.
 
 Les paramètres TOTP suivent la [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238.html). La fenêtre de vérification tolère une période de décalage. La limitation de tentatives de connexion est appliquée aussi aux changements du second facteur. Voir les [recommandations OWASP sur l’authentification multifacteur](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html).
+
+## Mot de passe oublié
+
+Avec le [SMTP configuré](RAPPORTS.md), cliquer sur **Mot de passe oublié**. Le lien du courriel ouvre le formulaire. Saisir séparément le code à douze chiffres puis un nouveau mot de passe. Le lien seul ne donne aucun accès. La référence publique du formulaire est retirée de la barre d’adresse. La double authentification reste obligatoire si elle était active. Toutes les sessions du compte sont fermées.
+
+Seule l’empreinte du code lié à la demande est enregistrée. Un nouveau lien remplace le précédent. Validité de 30 minutes, cinq erreurs au maximum et trois envois par adresse par quart d’heure. Les demandes et changements sont journalisés sans code. Les sauvegardes logiques excluent ces demandes. Définir `PUBLIC_ORIGIN` pour obtenir les liens HTTPS de l’instance. À défaut le lien pointe sur la boucle locale du serveur. Aucun envoi en démo ou sans SMTP. Voir les [recommandations de récupération OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).

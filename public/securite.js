@@ -3,6 +3,10 @@
 
 const terrainSecurity = (() => {
   const events = {
+    'reset-demande': 'Récupération demandée',
+    'reset-echec': 'Courriel de récupération non remis',
+    'reset-code-refuse': 'Code de récupération refusé',
+    'reset-termine': 'Mot de passe réinitialisé · sessions révoquées',
     csv: 'Export des consommations',
     'profil-modifie': 'Profil de droits modifié',
     'profil-cree': 'Profil de droits créé',

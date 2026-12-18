@@ -41,13 +41,32 @@ function onSubmit(form, fn) {
     }
   };
 }
+function recoveryForm(id, initial = '') {
+  const reset = !!id;
+  app.innerHTML = `<div class="login"><div class="panel">${wordmark()}<h1>${reset ? 'Nouveau mot de passe' : 'Mot de passe oublié'}</h1>
+ <p>${reset ? 'Saisissez le code à 12 chiffres reçu par courriel.' : 'Le lien et le code personnel restent valables 30 minutes.'}</p>
+ <form>${reset ? field('code', 'Code personnel', '', 'text', 'required inputmode="numeric" pattern="[0-9]{12}" autocomplete="one-time-code"') + password() : field('email', 'Adresse e-mail', initial, 'email', 'required autocomplete="username"')}${errorBox}${submit(reset ? 'Enregistrer' : 'Recevoir le courriel', 'arrow-right')}</form>
+ <button type="button" class="btn link" id="back-login">Retour à la connexion</button></div></div>`;
+  $('#back-login').onclick = () => login();
+  onSubmit($('form'), async (data) => {
+    const r = await request(reset ? 'reset' : 'forgot', reset ? { id, ...data } : data);
+    login();
+    toast(r.message || 'Mot de passe enregistré. Reconnectez-vous.');
+  });
+}
 function login() {
   const s = db.setup;
+  if (!s && db.recovery && typeof Arrivee !== 'undefined' && Arrivee.reset) {
+    const id = Arrivee.reset;
+    Arrivee.reset = null;
+    return recoveryForm(id);
+  }
   app.innerHTML = `<div class="login"><div class="panel">${wordmark()}<h1>${s ? 'Bienvenue sur Terrain' : 'Connexion'}</h1>
  <p>${s ? 'Configurez le compte responsable de votre entreprise.' : 'Retrouvez votre espace de travail.'}</p>
  <form>${s ? field('company', 'Entreprise', '', 'text', 'required autocomplete="organization"') + field('name', 'Prénom et nom', '', 'text', 'required autocomplete="name"') : ''}
  ${field('email', 'Adresse e-mail', '', 'email', 'required autocomplete="username"')}${s ? password() : field('password', 'Mot de passe', '', 'password', 'required autocomplete="current-password"')}
- ${s ? '' : terrainSecurity.loginField()}${errorBox}${submit(s ? 'Créer mon espace' : 'Se connecter', 'arrow-right')}</form></div></div>`;
+ ${s ? '' : terrainSecurity.loginField()}${errorBox}${submit(s ? 'Créer mon espace' : 'Se connecter', 'arrow-right')}</form>${!s && db.recovery ? '<button type="button" class="btn link" id="forgot">Mot de passe oublié ?</button>' : ''}</div></div>`;
+  if ($('#forgot')) $('#forgot').onclick = () => recoveryForm(null, $('form').elements.email.value);
   onSubmit($('form'), async (data) => {
     await request(s ? 'setup' : 'login', data);
     await load();

@@ -56,7 +56,15 @@ function createServer({
   const cartography = { database, signedIn, security, fetcher: mapFetch, services, cache };
   const tiles = require('./lib/tuiles').service(cartography);
   const routing = require('./lib/routes').service(cartography);
-  const reports = require('./lib/rapports').service({ database, demo, signedIn, security, mailTransport });
+  const mail = demo ? null : mailTransport || require('./lib/rapports').mailConfig(process.env);
+  const recovery = require('./lib/recuperation').service({ database, security, mail, publicOrigin });
+  const reports = require('./lib/rapports').service({
+    database,
+    demo,
+    signedIn,
+    security,
+    mailTransport: mail,
+  });
   const retention = require('./lib/conservation').conservation({ database, security, signedIn, reports });
   let sender;
   const licence = require('./lib/licence').service({
@@ -111,6 +119,7 @@ function createServer({
       permissions: me?.role === 'admin' ? rights.config(database) : undefined,
       retention: me?.role === 'admin' ? retention.plan() : undefined,
       licence: me?.role === 'admin' ? licence.info() : undefined,
+      recovery: !!mail,
       hosted: !!automation,
       automaticReports:
         !!me && rights.has(database, me, 'envoyer_rapport_client') && database.allowAutomatic(),
@@ -255,6 +264,7 @@ function createServer({
     headers(res, !!publicOrigin);
     checkOrigin(req, publicOrigin);
     const pathname = req.url.split('?', 1)[0];
+    if (['/api/forgot', '/api/reset'].includes(pathname)) return recovery.route(req, res, pathname);
     if (pathname.startsWith('/api/tiles/')) return tiles(req, res, pathname);
     if (pathname === '/api/positions/recalculate') return positions.recalculate(cartography, req, res);
     if (pathname.startsWith('/api/routes/')) return routing(req, res, pathname);
@@ -360,7 +370,8 @@ function createServer({
     retention.stop();
     licence.stop();
     automation?.stop();
-    const remaining = sender?.stop();
+    const tasks = [sender?.stop(), recovery.stop()].filter(Boolean);
+    const remaining = tasks.length && Promise.allSettled(tasks);
     if (remaining)
       remaining.then(
         () => database.db.close(),
