@@ -66,6 +66,10 @@ function login() {
  <form>${s ? field('company', 'Entreprise', '', 'text', 'required autocomplete="organization"') + field('name', 'Prénom et nom', '', 'text', 'required autocomplete="name"') : ''}
  ${field('email', 'Adresse e-mail', '', 'email', 'required autocomplete="username"')}${s ? password() : field('password', 'Mot de passe', '', 'password', 'required autocomplete="current-password"')}
  ${s ? '' : terrainSecurity.loginField()}${errorBox}${submit(s ? 'Créer mon espace' : 'Se connecter', 'arrow-right')}</form>${!s && db.recovery ? '<button type="button" class="btn link" id="forgot">Mot de passe oublié ?</button>' : ''}</div></div>`;
+  if (!s && typeof Arrivee !== 'undefined' && Arrivee.email) {
+    $('form').elements.email.value = Arrivee.email;
+    Arrivee.email = '';
+  }
   if ($('#forgot')) $('#forgot').onclick = () => recoveryForm(null, $('form').elements.email.value);
   onSubmit($('form'), async (data) => {
     await request(s ? 'setup' : 'login', data);
