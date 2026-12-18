@@ -212,6 +212,10 @@ function createServer({
         if (body.status === 'done') security.log(actor, 'close', 'jobs', result.id);
         if (body.status === 'done' && body.signature) security.log(actor, 'signature', 'jobs', result.id);
       }
+      if (result.followup) {
+        security.log(actor, 'plan', 'jobs', result.followup);
+        if (actor.role !== 'admin') delete result.followup;
+      }
       for (const created of result.scheduled || []) security.log(actor, 'plan', 'jobs', created);
       return result;
     });

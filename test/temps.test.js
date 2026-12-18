@@ -28,7 +28,6 @@ function fixture(t) {
     firstVisit: '2099-01-10',
     visitTime: '09:00',
     visitDuration: 45,
-    visitUserId: technician.id,
   };
   const visit = {
     clientId: 'c0',
@@ -60,8 +59,8 @@ test('la cadence respecte les fins de mois, les années bissextiles et les rende
   assert.match(calendar({ ...rule, visits: 365, end: '2040-01-01' }, [], rule.start).error, /732 visites/);
 });
 
-test('le contrat remplit le planning sans doublon et préserve les reports manuels', (t) => {
-  const { s, write, contract } = fixture(t);
+test('le contrat crée des échéances sans affectation et préserve les rendez-vous déjà attribués', (t) => {
+  const { s, write, contract, technician, jobForTech } = fixture(t);
   const { id } = write('contracts', contract);
   const all = () =>
     s
@@ -73,12 +72,10 @@ test('le contrat remplit le planning sans doublon et préserve les reports manue
     ['2099-01-10', '2099-07-10'],
   );
   assert.ok(
-    all().every(
-      (j) =>
-        j.hourlyRate === 105 && j.userId === contract.visitUserId && j.duration === 45 && j.time === '09:00',
-    ),
+    all().every((j) => j.hourlyRate === 105 && j.userId === null && j.duration === 45 && j.time === '09:00'),
   );
-  write('jobs', { ...all()[0], date: '2099-01-15', notes: 'Report accepté.' });
+  assert.equal(jobForTech(all()[0].id), undefined);
+  write('jobs', { ...all()[0], userId: technician.id, date: '2099-01-15', notes: 'Report accepté.' });
   write('contracts', { ...s.get('contracts', id), paid: false });
   assert.equal(all().length, 2);
   write('contracts', { ...s.get('contracts', id), visits: 4 });
@@ -87,22 +84,176 @@ test('le contrat remplit le planning sans doublon et préserve les reports manue
     ['2099-01-15', '2099-04-10', '2099-07-10', '2099-10-10'],
   );
   assert.equal(all()[0].notes, 'Report accepté.');
+  assert.equal(all()[0].userId, technician.id);
+  assert.ok(
+    all()
+      .slice(1)
+      .every((j) => j.userId === null),
+  );
   write('contracts', { ...s.get('contracts', id), automatic: false });
   assert.equal(all().length, 4);
 });
 
-test('un conflit sur la deuxième visite annule toute la transaction', (t) => {
-  const { s, write, contract, visit } = fixture(t);
+test('le contrôle de disponibilité intervient à l’affectation, même avec un ancien formulaire', (t) => {
+  const { s, write, contract, visit, technician } = fixture(t);
   write('jobs', { ...visit, date: '2099-07-10', time: '09:05' });
-  const previous = s.list('jobs').length;
-  assert.throws(() => write('contracts', contract), /Conflit le 10\/07\/2099/);
-  assert.equal(s.list('jobs').length, previous);
-  assert.equal(
-    s.list('contracts').some((c) => c.number === contract.number),
-    false,
-  );
   assert.throws(() => write('contracts', { ...contract, visits: 0 }), /au moins une visite/);
   assert.throws(() => write('contracts', { ...contract, hourlyRate: 0.555 }), /centime/);
+  const { id, scheduled } = write('contracts', { ...contract, visitUserId: technician.id });
+  assert.equal(s.get('contracts', id).visitUserId, undefined);
+  assert.equal(scheduled.length, 2);
+  const j = s.get('jobs', scheduled[1]);
+  assert.equal(j.userId, null);
+  assert.throws(() => write('jobs', { ...j, userId: technician.id }), /déjà une intervention/);
+  assert.deepEqual(s.get('jobs', j.id), j);
+  write('jobs', { ...j, time: '10:00', userId: technician.id });
+  assert.equal(s.get('jobs', j.id).userId, technician.id);
+});
+
+test('ancien contrat, conservation des affectations et prochaine échéance sans intervenant', (t) => {
+  const { s, write, contract, visit, technician } = fixture(t);
+  const id = s.insert('contracts', { ...contract, visitUserId: technician.id });
+  const old = s.insert('jobs', { ...visit, date: contract.firstVisit, contractId: id });
+  const before = s.get('jobs', old);
+  s.atomic(() => require('../lib/temps').migrate(s.db));
+  assert.equal(s.get('contracts', id).visitUserId, undefined);
+  assert.deepEqual(s.get('jobs', old), before);
+  const { scheduled } = write('contracts', { ...s.get('contracts', id), visits: 3 });
+  assert.equal(scheduled.length, 2);
+  assert.ok(scheduled.every((ref) => s.get('jobs', ref).userId === null));
+  assert.deepEqual(s.get('jobs', old), before);
+});
+
+test('seul le responsable peut voir, attribuer ou remettre en attente une maintenance', (t) => {
+  const { s, write, visit, jobForTech, technician } = fixture(t);
+  const { assign, canReadJob } = require('../lib/droits');
+  const { read } = require('../lib/perimetre');
+  const audit = require('../lib/securite').security({ database: s, env: {} });
+  s.atomic(() =>
+    assign(s, audit, s.get('users', 'u0'), technician.id, { profile: 'chef', overrides: {}, version: 0 }),
+  );
+  const request = { ...visit, userId: null };
+  assert.throws(() => write('jobs', request, technician), { status: 403 });
+  const { id } = write('jobs', request);
+  const job = s.get('jobs', id);
+  assert.equal(jobForTech(id), undefined);
+  assert.equal(canReadJob(s, technician, job), false);
+  assert.throws(() => read(s, technician, '/api/planning/' + id), { status: 403 });
+  assert.throws(() => write('jobs', { ...job, userId: technician.id }, technician), { status: 403 });
+  write('jobs', { ...job, userId: technician.id });
+  assert.equal(jobForTech(id).userId, technician.id);
+  assert.throws(() => write('jobs', { ...jobForTech(id), userId: null }, technician), { status: 403 });
+  write('jobs', { ...s.get('jobs', id), userId: null });
+  assert.equal(jobForTech(id), undefined);
+  assert.throws(() => write('jobs', { ...job, userId: technician.id }), { status: 409 });
+});
+
+test('une échéance en attente ne peut ni recevoir des travaux ni être démarrée ou clôturée', (t) => {
+  const { s, write, visit, technician } = fixture(t);
+  const { id } = write('jobs', { ...visit, userId: null, hourlyRate: 0 });
+  const job = s.get('jobs', id);
+  for (const patch of [
+    { type: 'Installation' },
+    { status: 'active' },
+    { status: 'done', summary: 'Terminé' },
+    { status: 'active', userId: technician.id },
+    { lines: [{ equipmentId: 'essai', action: 'Travaux' }] },
+    { timerAction: 'start' },
+  ])
+    assert.throws(() => write('jobs', { ...job, ...patch }), /Affectez-la/);
+  const before = s.list('equipment').length;
+  assert.throws(
+    () =>
+      write('equipment', {
+        installJobId: id,
+        clientId: visit.clientId,
+        name: 'Essai',
+        kind: 'Alarme',
+      }),
+    { status: 409 },
+  );
+  assert.equal(s.list('equipment').length, before);
+  assert.deepEqual(s.get('jobs', id), job);
+  const started = write('jobs', { ...visit, status: 'active' });
+  assert.throws(
+    () =>
+      write('jobs', {
+        ...s.get('jobs', started.id),
+        userId: null,
+        status: 'planned',
+        timer: undefined,
+      }),
+    /Affectez-la/,
+  );
+});
+
+test('le départ d’un intervenant est possible après remise en attente de sa visite', (t) => {
+  const { s, write, visit, contract } = fixture(t);
+  const who = s.insert('users', { ...s.get('users', 'u1'), email: 'essai@example.org' });
+  const disable = () => write('users', { ...s.get('users', who), active: false });
+  const { id } = write('jobs', { ...visit, userId: who });
+  write('contracts', { ...contract, visitUserId: who });
+  assert.throws(disable, /Réattribuez/);
+  write('jobs', { ...s.get('jobs', id), userId: null });
+  disable();
+  assert.equal(s.get('users', who).active, false);
+  assert.throws(() => write('jobs', { ...s.get('jobs', id), userId: who }), /actif/);
+});
+
+test('durées prévisionnelles par site, des visites manuelles aux échéances et aux recommandations', (t) => {
+  const { s, write, visit, contract } = fixture(t);
+  const site = s.get('clients', visit.clientId);
+  s.update('clients', site.id, { ...site, installationMinutes: 155, maintenanceMinutes: 70 });
+  const create = (type, time, duration) => {
+    const { id } = write('jobs', { ...visit, type, time, duration, date: '2098-01-10' });
+    return s.get('jobs', id).duration;
+  };
+  assert.equal(create('Maintenance', '06:00'), 70);
+  assert.equal(create('Installation', '08:00'), 155);
+  assert.equal(create('Dépannage', '11:00'), 60);
+  assert.equal(create('Maintenance', '13:00', 25), 25);
+  const { scheduled } = write('contracts', contract);
+  assert.ok(scheduled.every((id) => s.get('jobs', id).duration === 70));
+  const { id, followup } = write('jobs', {
+    ...visit,
+    type: 'Installation',
+    hourlyRate: 0,
+    status: 'done',
+    summary: 'Pose',
+    duration: 155,
+    next: '2100-01-10',
+  });
+  const pending = s.get('jobs', followup);
+  assert.equal(pending.duration, 70);
+  assert.equal(pending.type, 'Maintenance');
+  assert.equal(pending.userId, null);
+  assert.equal(pending.followupId, id);
+  assert.equal(pending.date, '2100-01-10');
+  assert.equal(pending.contractId, '');
+  write('jobs', { ...pending, date: '2100-01-05', userId: 'u2' });
+  assert.equal(s.get('jobs', followup).followupId, id);
+  assert.throws(
+    () => write('jobs', { ...visit, followupId: id, userId: null, date: '2100-01-10' }),
+    /déjà été planifiée/,
+  );
+});
+
+test('une maintenance existante couvre la recommandation sans doubler une échéance du contrat', (t) => {
+  const { s, write, visit, contract } = fixture(t);
+  const { scheduled } = write('contracts', contract);
+  const done = { ...visit, hourlyRate: 0, status: 'done', summary: 'Contrôle', next: contract.firstVisit };
+  assert.equal(write('jobs', done).followup, undefined);
+  assert.equal(
+    s.list('jobs').filter((j) => j.clientId === visit.clientId && j.date >= done.next).length,
+    scheduled.length,
+  );
+  const report = s.insert('jobs', { ...done, next: '2100-01-10' });
+  const { id } = write('jobs', { ...visit, userId: null, date: '2100-01-03', followupId: report });
+  assert.equal(s.get('jobs', id).followupId, report);
+  assert.throws(
+    () => write('jobs', { ...visit, userId: null, clientId: 'c1', followupId: report }),
+    /invalide/,
+  );
 });
 
 test('temps facturable réel, pauses hors décompte, arrondi total et confidentialité', (t) => {
