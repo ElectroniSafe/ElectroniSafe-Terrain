@@ -282,9 +282,10 @@ test('trajet inconnu et temps de route insuffisant sont signalés sur la tourné
 
 test('la position GPS exige deux valeurs valides et ne suit pas une ancienne adresse', async (t) => {
   const { boss, site } = await fixture(t);
-  const id = await site(1, { lat: 45.566, lng: 5.92 });
+  const id = await site(1, { lat: 45.566, lng: 5.92, manualPosition: true });
   const get = async () => (await boss('state')).clients.find((c) => c.id === id);
   const before = await get();
+  assert.equal(before.precision, 'manual');
   for (const patch of [
     { installationMinutes: 1.5 },
     { maintenanceMinutes: 1441 },

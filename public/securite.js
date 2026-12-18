@@ -38,6 +38,7 @@ const terrainSecurity = (() => {
     timer: 'Chronomètre',
     close: 'Clôture',
     plan: 'Planification',
+    geocodage: 'Recalcul de la position',
     'affectation-tournee': 'Affectation de tournée',
     'reglages-tournees': 'Réglages des tournées',
     photo: 'Consultation de photo',

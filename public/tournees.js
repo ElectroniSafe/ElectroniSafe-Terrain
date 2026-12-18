@@ -21,14 +21,14 @@ const Tournees = (() => {
     <div class="rt-answers" aria-live="polite"></div>`;
   }
   function gps(o) {
-    if (!admin) return '';
+    const position = Positions.fields(o);
+    if (!admin) return position;
     const timing = (name, title) =>
       field(name, title, o[name] ?? '', 'number', 'min="1" max="1440" step="1" placeholder="60 par défaut"');
-    return `<section class="span rt-config"><h3>Durées prévues sur ce site</h3>
+    return `${position}<section class="span rt-config"><h3>Durées prévues sur ce site</h3>
    <div class="grid">${timing('maintenanceMinutes', 'Maintenance (min)')}${timing('installationMinutes', 'Installation (min)')}</div>
    <small>Durées proposées pour les nouvelles visites. Une nouvelle durée de maintenance ajuste aussi les échéances en attente qui suivaient la durée du site. Les rendez-vous attribués restent inchangés.</small>
-   <details ${o.lat != null ? 'open' : ''}><summary>Position pour les tournées ${o.lat != null ? '· GPS' : '· facultative'}</summary>
-   <p>Sans position précise, le calcul utilise le centre de la commune si elle est reconnue.</p>${geoFields(o)}</details></section>`;
+   </section>`;
   }
   function coords(f) {
     const lat = f.elements.lat.value,
@@ -37,10 +37,10 @@ const Tournees = (() => {
     return lat ? { lat: +lat, lng: +lng } : { lat: null, lng: null };
   }
   function readGps(obj, f) {
+    Positions.read(obj, f);
     if (!admin) return;
     for (const name of ['maintenanceMinutes', 'installationMinutes'])
       obj[name] = f.elements[name].value ? +f.elements[name].value : null;
-    Object.assign(obj, coords(f));
   }
   async function locate(button) {
     const form = button.form,
@@ -87,7 +87,12 @@ const Tournees = (() => {
    <h3>Calcul des trajets</h3>
    <label class="rt-radio"><input type="radio" name="mode" value="local" ${mode === 'local' ? 'checked' : ''}><span><b>Estimation locale</b>Les coordonnées restent dans Terrain. Distances et durées approximatives.</span></label>
    <label class="rt-radio"><input type="radio" name="mode" value="ign" ${mode === 'ign' ? 'checked' : ''}><span><b>Réseau routier IGN · France</b>Autorise l’envoi à l’IGN des positions GPS des sites et de l’agence lors du calcul ou de l’affichage d’une tournée. Aucun nom de client ou de technicien n’est transmis. Sans GPS, estimation locale.</span></label>
-   <div class="error"></div><div class="actions">${btn('close', 'Annuler')}${submit('Enregistrer')}</div></form>`,
+   <div class="error"></div><div class="actions">${btn('close', 'Annuler')}${submit('Enregistrer')}</div></form>
+   <section id="position-review"><h3>Positions des sites</h3>
+    <p>Contrôlez les adresses existantes. Les repères placés à la main seront conservés.</p>
+    ${task('recalculate', 'Recalculer toutes les positions')}
+    <div class="pos-report"></div>
+   </section>`,
     );
     const form = $('#rt-settings');
     form.querySelector('[data-route="clear"]').onclick = () => {
@@ -321,7 +326,13 @@ const Tournees = (() => {
   document.addEventListener('click', async (e) => {
     const button = e.target.closest('button[data-route]');
     if (!button || !admin) return;
-    const fn = { locate, queue: list, settings: setup, plan: () => planner() }[button.dataset.route];
+    const fn = {
+      locate,
+      queue: list,
+      settings: setup,
+      plan: () => planner(),
+      recalculate: Positions.recalculate,
+    }[button.dataset.route];
     if (!fn) return;
     try {
       button.disabled = true;

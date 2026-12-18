@@ -8,7 +8,8 @@ const { sessions, hashPassword, verify } = require('./lib/auth');
 const { headers, checkOrigin, serveAsset, json, readJson } = require('./lib/http');
 const { readPhoto } = require('./lib/photos');
 const { sourceArchive, license } = require('./lib/source');
-const { state, mutate, reportFields } = require('./lib/business');
+const { state, mutate, reportFields, siteAddress } = require('./lib/business');
+const positions = require('./lib/positions');
 const rights = require('./lib/droits');
 const valid = require('./lib/validation');
 const { ensure } = valid;
@@ -27,6 +28,12 @@ function createServer({
   publicOrigin = null,
   mailTransport = null,
   automation = null,
+  mapFetch = demo ||
+  process.env.NODE_TEST_CONTEXT ||
+  process.env.NODE_ENV === 'test' ||
+  filename === ':memory:'
+    ? null
+    : fetch,
 }) {
   if (
     publicOrigin &&
@@ -41,7 +48,8 @@ function createServer({
   }
   const auth = sessions(database.db, demo, !!publicOrigin, !!automation);
   const security = require('./lib/securite').security({ database, auth, demo, signedIn });
-  const routing = require('./lib/routes').service({ database, signedIn, security });
+  const cartography = { database, signedIn, security, fetcher: mapFetch };
+  const routing = require('./lib/routes').service(cartography);
   const reports = require('./lib/rapports').service({ database, demo, signedIn, security, mailTransport });
   const retention = require('./lib/conservation').conservation({ database, security, signedIn, reports });
   let sender;
@@ -84,8 +92,14 @@ function createServer({
       me = database.list('users').find((u) => u.role === 'admin');
       auth.replace(req, res, me.id);
     }
+    const view = state(database, me, demo);
+    for (const site of view.clients) {
+      if (site.country !== 'FR' || site.lat !== undefined) continue;
+      const { lat, lng, precision } = require('./lib/geographie').position(site);
+      if (precision === 'city') site.geoHint = { lat, lng };
+    }
     return {
-      ...state(database, me, demo),
+      ...view,
       routing: me?.role === 'admin' ? require('./lib/routes').settings(database) : undefined,
       permissions: me?.role === 'admin' ? rights.config(database) : undefined,
       retention: me?.role === 'admin' ? retention.plan() : undefined,
@@ -190,7 +204,13 @@ function createServer({
       req,
       table === 'jobs' ? 15 * 1024 * 1024 : table === 'catalog' ? 350 * 1024 : undefined,
     );
-    let hash;
+    let hash, position;
+    if (table === 'clients' && method !== 'DELETE') {
+      const actor = signedIn(req);
+      ensure(actor.id === before.id, 403, 'Le compte actif a changé.');
+      const address = siteAddress(database, actor, method, id, body);
+      if (address) position = await positions.locate(address, mapFetch);
+    }
     if (table === 'users') {
       ensure(before.role === 'admin', 403, 'Accès refusé.');
       ensure(id !== before.id || !body.password, 403, 'Utilisez le changement de mot de passe du profil.');
@@ -199,7 +219,7 @@ function createServer({
     const result = database.atomic(() => {
       const actor = signedIn(req);
       ensure(actor.id === before.id, 403, 'Le compte actif a changé.');
-      const result = mutate(database, actor, table, method, id, body, hash);
+      const result = mutate(database, actor, table, method, id, body, hash, position);
       if (result.prepared) security.log(actor, 'PUT', 'jobs', result.prepared);
       else security.log(actor, method, table, result.id);
       for (const swap of result.swaps || []) {
@@ -228,6 +248,7 @@ function createServer({
     headers(res, !!publicOrigin);
     checkOrigin(req, publicOrigin);
     const pathname = req.url.split('?', 1)[0];
+    if (pathname === '/api/positions/recalculate') return positions.recalculate(cartography, req, res);
     if (pathname.startsWith('/api/routes/')) return routing(req, res, pathname);
     if (pathname.startsWith('/api/droits/'))
       return rights.route(database, security, signedIn, req, res, pathname);

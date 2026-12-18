@@ -255,6 +255,7 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
     table === 'equipment' ? 'wide' : '',
   );
   const form = $('#record');
+  if (table === 'clients') Positions.mount(form, o);
   if (table === 'clients' && !id)
     form.elements.customerId.onchange = () => {
       $('#newCustomer').hidden = !!form.elements.customerId.value;
@@ -391,10 +392,12 @@ function clientDetails(id) {
    ${admin ? `<p><b>Durées prévues</b> · Maintenance ${c.maintenanceMinutes ? c.maintenanceMinutes + ' min' : 'à préciser'} · Installation ${c.installationMinutes ? c.installationMinutes + ' min' : 'à préciser'}</p>` : ''}
  ${c.notes ? `<p class="preserve">${esc(c.notes)}</p>` : ''}</div>
  <div class="directions">${can('creer_modifier_sites_clients') ? btn('edit:clients:' + id, 'Modifier', 'pencil') : ''}${can('creer_modifier_rendez_vous') ? btn('edit:jobs::' + id, 'Planifier une visite', 'calendar-plus', 'btn primary') : ''}</div>
+ ${Positions.panel(c)}
  ${block('equipment', 'Équipements')}${can('voir_contrats') ? block('contracts', 'Contrats') : ''}${payments(id)}${block('jobs', 'Interventions et rapports')}`,
     null,
     'wide',
   );
+  Positions.mount(modal, c);
 }
 
 function updatePassword() {
