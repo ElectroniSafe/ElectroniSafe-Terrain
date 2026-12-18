@@ -123,8 +123,8 @@ test('service worker limité aux fichiers statiques publiés, sans requêtes ni 
     '/api/state.json',
     '/facture.pdf',
     '/rapport.html',
-    '/?secret=abc',
-    '/index.html?token=123',
+    '/?secret=' + randomUUID(),
+    '/index.html?token=' + randomUUID(),
     '/source.tar.gz',
     '/photos/client.jpg',
     '/public/secret.key',
@@ -153,4 +153,107 @@ test('lecteur local, extraction du numéro, rejet des liens et caractères de co
   assert.equal(tour.cleanSerial('https://example.org'), '');
   assert.equal(tour.cleanSerial('SN-00\nSN-11'), '');
   assert.equal(tour.cleanSerial('a'.repeat(181)), '');
+});
+
+function sessionMobile() {
+  const events = {},
+    messages = [],
+    calls = [];
+  const previous = { me: { id: randomUUID() }, jobs: [] };
+  const doc = { hidden: false };
+  const modal = {
+    open: true,
+    innerHTML: 'Fiche de test',
+    close() {
+      this.open = false;
+    },
+    addEventListener() {},
+  };
+  const app = {
+    content: 'Planning',
+    replaceChildren() {
+      this.content = '';
+    },
+  };
+  const env = {
+    document: {
+      documentElement: doc,
+      addEventListener() {},
+      querySelector: (selector) => (selector === '#modal' ? modal : app),
+      activeElement: { tagName: 'INPUT' },
+    },
+    window: {
+      addEventListener(name, fn) {
+        events[name] = fn;
+      },
+      TerrainMobile: {
+        endSession: async () => {
+          calls.push('verrouillage');
+        },
+      },
+    },
+    BroadcastChannel: class {
+      constructor() {
+        events.channel = this;
+      }
+      postMessage(value) {
+        messages.push(value);
+      }
+    },
+    setInterval() {},
+    location: {
+      reload() {
+        calls.push('rechargement');
+      },
+    },
+    previous,
+    draft: {},
+    clearTimeout,
+    fetch: async (target) => {
+      calls.push(target);
+      return { ok: true, json: async () => ({ me: null, jobs: [] }) };
+    },
+  };
+  vm.createContext(env);
+  const run = (script) => vm.runInContext(script, env);
+  run(fs.readFileSync(join(__dirname, '../public/app.js'), 'utf8'));
+  run('db = previous; editing = true');
+  function locked() {
+    assert.equal(doc.hidden, true);
+    assert.equal(modal.open, false);
+    assert.equal(modal.innerHTML, '');
+    assert.equal(app.content, '');
+    assert.equal(run('db'), null);
+    assert.equal(run('editing'), false);
+    assert.equal(env.draft, null);
+    assert.deepEqual(calls.slice(-2), ['verrouillage', 'rechargement']);
+  }
+  return { events, calls, run, messages, doc, locked };
+}
+test('déconnexion confirmée, fermeture des vues et signal sans donnée personnelle', async () => {
+  const { run, calls, messages, locked } = sessionMobile();
+  await run("action('logout')");
+  assert.deepEqual(calls, ['/api/logout', 'verrouillage', 'rechargement']);
+  assert.deepEqual(messages, ['logout']);
+  locked();
+});
+test('un autre onglet et une page restaurée depuis l’historique ne réaffichent pas le dossier', async () => {
+  for (const reason of ['onglet', 'historique']) {
+    const { events, messages, doc, locked } = sessionMobile();
+    if (reason === 'onglet') events.channel.onmessage({ data: 'logout' });
+    else {
+      events.pagehide({ persisted: true });
+      assert.equal(doc.hidden, true);
+      events.pageshow({ persisted: true });
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(messages, []);
+    locked();
+  }
+});
+test('session expirée détectée même avec une fiche en cours de saisie', async () => {
+  const { calls, run, locked } = sessionMobile();
+  await run('refresh()');
+  assert.equal(calls[0], '/api/state');
+  locked();
 });

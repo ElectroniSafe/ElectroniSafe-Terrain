@@ -42,6 +42,10 @@ Le module [ZXing JS](https://github.com/zxing-js/library) lit les images localem
 
 ## Protection de la copie
 
+Avant une mise en service, remplir la [fiche d’essai sur Android et iPhone](ESSAI-TELEPHONE.md).
+
+- Enregistrer les saisies avant de se déconnecter. La déconnexion ferme aussi les autres vues de Terrain qui reçoivent le signal du même navigateur et de la même origine. Le retour depuis l’historique recharge l’application. Une copie hors ligne enregistrée reste chiffrée, accessible avec sa phrase. Vérifier les autres onglets, les téléchargements et la galerie séparément.
+
 - Le service worker limite son cache à une liste fermée de fichiers statiques. Les API, PDF, photos d’intervention, URL avec paramètres et réponses métier restent hors du cache HTTP de l’application.
 - La tournée est volontaire et chiffrée dans IndexedDB. La dérivation utilise PBKDF2-HMAC-SHA-256 avec 600 000 itérations et un sel aléatoire de 16 octets. La clé AES-GCM de 256 bits reste en mémoire. Chaque écriture utilise un nouvel IV aléatoire de 12 octets. La phrase secrète n’est ni envoyée au serveur ni stockée par l’application. Le [guide OWASP sur la dérivation de mots de passe](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) explique ces paramètres.
 - Fermer ou verrouiller la tournée après usage. Le verrouillage intervient après cinq minutes d’inactivité, ou au retour à l’écran si les minuteries ont été suspendues. Une sauvegarde de précaution est alors tentée. Un navigateur fermé de force peut perdre une saisie non enregistrée. Toujours enregistrer explicitement.

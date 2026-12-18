@@ -114,8 +114,45 @@ async function request(path, data, method = 'POST') {
   if (!r.ok) throw Error(res.error || 'Échec de la demande.');
   return res;
 }
+// Aucun identifiant ni donnée de la tournée n'est diffusé entre les fenêtres.
+const sessionChannel =
+  typeof BroadcastChannel === 'function' ? new BroadcastChannel('terrain-session') : null;
+let ending = false;
+async function endSession(announce = false) {
+  if (ending) return;
+  ending = true;
+  if (announce) sessionChannel?.postMessage('logout');
+  db = null;
+  admin = false;
+  hide();
+  app.replaceChildren();
+  $('#toast').replaceChildren();
+  // Masquer immédiatement, même si une sauvegarde locale ou le rechargement prend du temps.
+  document.documentElement.hidden = true;
+  try {
+    await window.TerrainMobile?.endSession();
+  } finally {
+    location.reload();
+  }
+}
+if (sessionChannel)
+  sessionChannel.onmessage = ({ data }) => {
+    if (data === 'logout') void endSession();
+  };
+window.addEventListener('pagehide', (event) => {
+  if (event.persisted) document.documentElement.hidden = true;
+});
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) void endSession();
+});
 async function load() {
-  db = await request('state');
+  const fresh = await request('state');
+  if (ending) throw Error('Session terminée.');
+  if (db?.me && !db.demo && db.me.id !== fresh.me?.id) {
+    await endSession();
+    throw Error('Session modifiée.');
+  }
+  db = fresh;
   admin = db.me?.role === 'admin';
   db.jobs.sort(byDate);
 }
@@ -812,8 +849,7 @@ async function action(key) {
       break;
     case 'logout':
       await request('logout', {});
-      await load();
-      navigate('');
+      await endSession(true);
       break;
     case 'month':
       navigate('reports', 'month');
@@ -921,19 +957,14 @@ window.addEventListener('DOMContentLoaded', async () => {
 // Actualisation légère pour récupérer les nouvelles affectations sans interrompre une saisie.
 let refreshing = false;
 async function refresh() {
-  if (
-    refreshing ||
-    !db?.me ||
-    document.hidden ||
-    modal.open ||
-    ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)
-  )
-    return;
+  if (refreshing || ending || !db?.me || document.hidden) return;
   refreshing = true;
   try {
     const previous = db.me;
     const fresh = await request('state');
-    if (!modal.open && db.me === previous) {
+    if (ending || db?.me !== previous) return;
+    if (!db.demo && fresh.me?.id !== previous.id) return await endSession();
+    if (!modal.open && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
       fresh.jobs.sort(byDate);
       const changed = JSON.stringify(fresh) !== JSON.stringify(db);
       if (changed) {

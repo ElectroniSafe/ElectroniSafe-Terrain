@@ -1349,6 +1349,10 @@ summary::-webkit-details-marker {
   .titlebar {
     margin-bottom: 18px;
   }
+  .row .info b,
+  .row .info small {
+    white-space: normal;
+  }
 }
 @media (max-width: 825px) {
   .dash {
@@ -1519,10 +1523,6 @@ summary::-webkit-details-marker {
     padding: 12px;
     gap: 10px;
   }
-  .row .info b,
-  .row .info small {
-    white-space: normal;
-  }
   .info b {
     font-size: 13px;
   }
@@ -1589,12 +1589,23 @@ summary::-webkit-details-marker {
   .toolbar b {
     font-size: 12px;
   }
+  .planner .toolbar b {
+    flex-grow: 1;
+    text-align: center;
+  }
+  .planner .toolbar .ib {
+    min-width: 36px;
+    min-height: 42px;
+  }
   .toolbar select,
   .toolbar #jump {
-    flex: 1;
+    flex: 1 1 130px;
     font-size: 13px;
     width: auto;
     max-width: 100%;
+  }
+  .toolbar .find:has(#query) {
+    flex-basis: 100%;
   }
   .days {
     padding: 0 12px 12px;
@@ -1669,6 +1680,48 @@ summary::-webkit-details-marker {
   textarea,
   select {
     font-size: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .toolbar #filter,
+  .toolbar #userFilter,
+  .toolbar #jump {
+    flex-basis: 148px;
+    padding-inline: 8px;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .toolbar #filter {
+    flex-basis: 174px;
+  }
+}
+/* En paysage, garder les commandes accessibles sans masquer le formulaire. */
+@media screen and (orientation: landscape) and (max-height: 480px) {
+  header,
+  aside .brand {
+    height: 54px;
+  }
+  main {
+    padding-top: 14px;
+  }
+  .titlebar {
+    margin-bottom: 13px;
+  }
+  .bottomnav button {
+    min-height: 50px;
+    gap: 2px;
+  }
+  dialog,
+  dialog.wide {
+    max-height: 98dvh;
+    scroll-padding-block: 52px 62px;
+  }
+  .dialogHead {
+    padding-block: 6px;
+  }
+  .actions.sticky {
+    margin-bottom: -12px;
+    padding-block: 8px calc(8px + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 440px) {

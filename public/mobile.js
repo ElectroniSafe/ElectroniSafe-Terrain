@@ -291,6 +291,21 @@ if (typeof window !== 'undefined')
       touched = false;
       dialog.replaceChildren();
     }
+    async function endSession() {
+      dialog.close();
+      // Un autre onglet peut mettre fin à la session pendant une saisie hors ligne.
+      // L'enregistrement local ne déclenche jamais de transmission au serveur.
+      const until = Date.now() + 5000;
+      while ((busy || photosInProgress) && Date.now() < until)
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      try {
+        if (touched && !busy && !photosInProgress && cryptoKey) await save(false);
+      } catch {
+        // En cas de conflit ou de saturation, le dernier enregistrement chiffré reste intact.
+      } finally {
+        clear();
+      }
+    }
     function exit() {
       if (busy || photosInProgress) return;
       if (touched && !confirm('Fermer sans enregistrer le brouillon ?')) return;
@@ -971,5 +986,5 @@ if (typeof window !== 'undefined')
         };
       }
     }
-    return { menu, tourButton, unavailable, serial, simCards };
+    return { menu, tourButton, unavailable, serial, simCards, endSession };
   })();
