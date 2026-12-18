@@ -80,19 +80,9 @@ function createServer({
     database,
     security,
     signedIn,
-    onChange: () => sender?.cancelPending(),
   });
   database.licence = licence;
-  database.allowAutomatic = () => {
-    try {
-      if (demo || suspended || !reports.enabled) return false;
-      // Le pilote hébergé a sa propre attestation signée, distincte du fichier local.
-      if (automation) return !!automation.licensed() && (!licence.installed() || licence.has('envoi_auto'));
-      return licence.has('envoi_auto');
-    } catch {
-      return false;
-    }
-  };
+  database.allowAutomatic = () => !demo && !suspended && reports.enabled;
   if (!demo && !suspended && automation) automation.attach({ database, deliver: reports.deliver });
   if (!demo && !suspended && !automation)
     sender = require('./lib/envoi-auto').service({ database, reports, security });

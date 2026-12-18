@@ -146,7 +146,7 @@ test('expiration pendant le PDF et changement de destinataire bloquent toute tra
   assert.equal(sent.length, 0);
 });
 
-test('import signé entre deux passages après expiration sans reprise des anciens envois', async (t) => {
+test('l’expiration et le renouvellement de la cartographie ne modifient pas les envois en attente', async (t) => {
   const { database, add, start, user, security, receipt, sent } = fixture(t);
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   let date = new Date(2030, 0, 8, 12);
@@ -156,31 +156,32 @@ test('import signé entre deux passages après expiration sans reprise des ancie
     security,
     licencePublicKey: publicKey,
     clock: () => date,
-    onChange: () => q.cancelPending(),
   });
   t.after(() => licence.stop());
-  database.allowAutomatic = () => licence.has('envoi_auto');
+  database.allowAutomatic = () => true;
   function activate(expires, options) {
-    const data = { version: 1, id: randomUUID(), company: 'Essai', technicians: 3, expires, options };
+    const data = { version: 2, id: randomUUID(), company: 'Essai', expires, options };
     const payload = Buffer.from(JSON.stringify(data)).toString('base64url');
     const signature = sign(null, Buffer.from(payload, 'ascii'), privateKey).toString('base64url');
     licence.change(user, 'import', { payload, signature });
   }
   activate('2030-01-08', []);
   add('option-absente');
-  activate('2030-01-08', ['envoi_auto']);
+  activate('2030-01-08', ['cartographie_europe']);
   add('initial');
+  await q.pump();
   await q.pump();
   add('avant-expiration');
   date = new Date(2030, 0, 9, 12);
-  activate('2030-02-10', ['envoi_auto']);
+  activate('2030-02-10', ['cartographie_europe']);
   add('apres-renouvellement');
   await q.pump();
-  assert.equal(receipt('option-absente').delivery, 'manual');
+  await q.pump();
+  assert.equal(receipt('option-absente').delivery, 'sent');
   assert.equal(receipt('initial').delivery, 'sent');
-  assert.equal(receipt('avant-expiration').delivery, 'cancelled');
+  assert.equal(receipt('avant-expiration').delivery, 'sent');
   assert.equal(receipt('apres-renouvellement').delivery, 'sent');
-  assert.equal(sent.length, 2);
+  assert.equal(sent.length, 4);
 });
 
 test('un échec SMTP reste à vérifier sans relance ni données du relais dans le journal', async (t) => {

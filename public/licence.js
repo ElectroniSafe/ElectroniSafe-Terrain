@@ -6,18 +6,14 @@ const Licence = (() => {
   const available = () => admin && db.licence;
   const settingsLink = () =>
     available() ? btn('licence:open', 'Licence', 'file-check-2', 'btn licence-settings') : '';
-  const limitReached = (lic) => lic.limit !== null && lic.active >= lic.limit;
   function usage(lic) {
-    const n = many(lic.active, 'technicien actif', 'techniciens actifs');
-    return lic.limit === null ? n + ' · sans plafond' : n + ' · plafond de ' + lic.limit;
+    return many(lic.active, 'technicien actif', 'techniciens actifs') + ' · sans plafond';
   }
   function quota() {
     const lic = available();
-    if (!lic) return '';
-    const full = limitReached(lic);
-    return `<div class="licence-quota${full ? ' full' : ''}">${icon('hard-hat', 19)}
-      <span><b>${esc(usage(lic))}</b>
-      <small>${full ? 'Limite atteinte. Les comptes existants restent accessibles. Vous pouvez créer un compte inactif en décochant « Compte actif ».' : 'Le compte responsable est compté séparément.'}</small></span></div>`;
+    return lic
+      ? `<div class="licence-quota">${icon('hard-hat', 19)}<span><b>${esc(usage(lic))}</b><small>Le nombre de techniciens est libre.</small></span></div>`
+      : '';
   }
   function warning(lic) {
     switch (lic.state) {
@@ -66,19 +62,13 @@ const Licence = (() => {
         ${lic.expires ? `<div><dt>Fin de validité</dt><dd>${format(lic.expires)} inclus</dd></div>` : ''}
         <div><dt>Équipe</dt><dd>1 responsable · ${esc(usage(lic))}</dd></div>
       </dl>
-      ${limitReached(lic) ? '<p>Les comptes existants restent accessibles. Une place doit se libérer pour activer un autre technicien.</p>' : ''}</section>`;
+      </section>`;
   }
   function options(lic) {
-    const has = (key) => lic.state === 'active' && lic.options.includes(key);
-    const mail = has('envoi_auto'),
-      unlimited = has('techniciens_illimites');
-    return `<section class="licence-options">
-      <h3>Options Terrain Pro</h3>
-      <div><span>Envoi automatique des rapports</span>${badge(mail ? 'Inclus' : 'Non inclus', mail ? 'green' : 'blue')}</div>
-      ${mail ? `<small>${db.automaticReports ? 'Disponible pour les sites autorisés.' : 'Vérifiez la configuration du service d’envoi sur le serveur.'}</small>` : ''}
-      <div><span>Nombre illimité de techniciens</span>${badge(unlimited ? 'Inclus' : 'Non inclus', unlimited ? 'green' : 'blue')}</div>
-      <p>La gestion de plusieurs agences, l’export comptable et l’espace client sont prévus pour une prochaine version.</p>
-    </section>`;
+    const europe = lic.options.includes('cartographie_europe');
+    return `<section class="licence-options"><h3>Services hébergés</h3>
+   <div><span>Cartographie Europe</span>${badge(europe ? 'Incluse' : 'Non incluse', europe ? 'green' : 'blue')}</div>
+   <p>Le service européen de l’éditeur est en préparation. L’envoi automatique et tous les comptes techniciens sont inclus dans Terrain Libre.</p></section>`;
   }
   function importer(lic) {
     return lic.keyReady

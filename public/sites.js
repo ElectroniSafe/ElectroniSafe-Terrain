@@ -69,9 +69,9 @@ const Sites = (() => {
   }
   function notice(o) {
     if (!admin) return '';
-    if (!db.hosted && !db.licence?.options.includes('envoi_auto') && !o.autoReport) return '';
+    if (!db.automaticReports && !o.autoReport) return '';
     return `<div class="span auto-site">${check('autoReport', 'Envoyer le PDF automatiquement après clôture', o.autoReport)}
-  <small>${db.automaticReports ? 'Le rapport et les photos partiront à l’adresse du site. Vérifiez le destinataire avant d’activer cette option.' : 'Service suspendu. Vérifiez l’option d’envoi et le relais SMTP.'}</small></div>`;
+  <small>${db.automaticReports ? 'Le rapport et les photos partiront à l’adresse du site. Vérifiez le destinataire avant d’activer cette option.' : 'Service suspendu. Vérifiez la messagerie avec le responsable.'}</small></div>`;
   }
   function badge(c) {
     if (!can('creer_modifier_sites_clients')) return '';

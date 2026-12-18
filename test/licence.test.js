@@ -20,11 +20,10 @@ function signer(company = 'Atelier') {
     file: (changes = {}) => {
       const payload = Buffer.from(
         JSON.stringify({
-          version: 1,
+          version: 2,
           id: randomUUID(),
           company,
-          options: ['envoi_auto'],
-          technicians: 5,
+          options: ['cartographie_europe'],
           expires: '2030-07-31',
           ...changes,
         }),
@@ -84,7 +83,7 @@ test('seules les clés publiques Ed25519 sont admises, le format et la société
   const { activate, issuer, licence } = start(t);
   const valid = issuer.file();
   activate(valid);
-  assert.equal(licence.info().technicians, 5);
+  assert(licence.has('cartographie_europe'));
   assert.throws(() => activate(signer().file()), /Signature/);
   assert.throws(() => activate(issuer.file({ company: 'Autre' })), /entreprise/);
   assert.throws(() => activate({ ...valid, key: 'refus' }));
@@ -97,10 +96,12 @@ test('seules les clés publiques Ed25519 sont admises, le format et la société
   assert.equal(invalid.licence.info().keyReady, false);
   assert.throws(() => invalid.activate(valid), { status: 409 });
   for (const bad of [
-    { version: 2 },
+    { version: 1 },
+    { options: ['techniciens_illimites'] },
+    { options: ['envoi_auto'] },
     { expires: '2030-02-31' },
     { options: ['inconnue'] },
-    { options: ['envoi_auto', 'envoi_auto'] },
+    { options: ['cartographie_europe', 'cartographie_europe'] },
     { technicians: 0 },
     { technicians: 4.5 },
     { machine: 'refus' },
@@ -113,22 +114,21 @@ test('rotation des clés de l’éditeur sans interruption et refus d’une clé
     unknown = signer();
   externalKey(t, unknown);
   const { database, licence, activate } = start(t, [pem(first), pem(next)]);
-  activate(first.file({ technicians: 6 }));
-  assert.equal(licence.info().limit, 6);
-  activate(next.file({ technicians: 8 }));
-  assert.equal(licence.info().limit, 8);
-  assert.throws(() => activate(unknown.file({ options: ['techniciens_illimites'] })), /Signature/);
-  assert.equal(licence.info().limit, 8);
+  activate(first.file({ id: 'ancien' }));
+  assert.equal(licence.info().id, 'ancien');
+  activate(next.file({ id: 'nouveau' }));
+  assert.equal(licence.info().id, 'nouveau');
+  assert.throws(() => activate(unknown.file()), /Signature/);
+  assert.equal(licence.info().id, 'nouveau');
   const afterRotation = service({
     database,
     licencePublicKey: pem(next),
     clock: () => new Date('2030-07-01T12:00:00'),
   });
   try {
-    assert.equal(afterRotation.info().limit, 8);
+    assert.equal(afterRotation.info().id, 'nouveau');
     activate(first.file());
     assert.equal(afterRotation.info().state, 'invalid');
-    assert.equal(afterRotation.info().limit, 3);
   } finally {
     afterRotation.stop();
   }
@@ -154,11 +154,11 @@ test('préavis à 30 jours, dernier jour inclus, retour libre et retrait après 
   setDay('2030-07-01');
   assert(licence.info().warning);
   setDay('2030-07-31');
-  assert(licence.has('envoi_auto'));
+  assert(licence.has('cartographie_europe'));
   setDay('2030-08-01');
-  assert(!licence.has('envoi_auto'));
+  assert(!licence.has('cartographie_europe'));
   assert.equal(licence.info().state, 'expired');
-  assert.equal(licence.info().limit, 3);
+
   setDay('2030-10-29');
   licence.sweep();
   assert(licence.installed());
@@ -167,30 +167,21 @@ test('préavis à 30 jours, dernier jour inclus, retour libre et retrait après 
   assert(!licence.installed());
   assert.equal(actions.at(-1)[1], 'licence-expired');
 });
-test('trois techniciens libres, places payantes, illimité et aucune désactivation au retrait', (t) => {
+test('création et réactivation de techniciens sans plafond, même sans licence', (t) => {
   const { database, admin, licence, issuer, activate, seat } = start(t);
-  seat();
-  seat();
   const existing = seat();
-  assert.throws(() => seat(), /Limite/);
+  for (let n = 0; n < 6; n++) seat();
   assert.throws(() => seat({ role: 'admin' }), { status: 403 });
   const dormant = seat({ active: false });
-  assert.throws(() => seat({}, dormant), /Limite/);
-  activate(issuer.file({ technicians: 4, options: ['multi_agences', 'cartographie_europe'] }));
-  assert(licence.has('cartographie_europe'));
-  assert(!licence.has('envoi_auto'));
   seat({}, dormant);
-  assert.throws(() => seat(), /Limite/);
-  activate(issuer.file({ options: ['techniciens_illimites'] }));
-  assert.equal(licence.info().limit, null);
-  seat();
+  activate(issuer.file());
   seat();
   licence.change(admin, 'remove', {});
-  assert.equal(licence.info().active, 6);
-  assert.equal(state(database, admin, false).users.filter((u) => u.active).length, 7);
+  seat();
+  assert.equal(licence.info().active, 10);
+  assert.equal(state(database, admin, false).users.filter((u) => u.active).length, 11);
   seat({ name: 'Changement de nom' }, existing);
   assert.equal(database.get('users', existing).name, 'Changement de nom');
-  assert.throws(() => seat(), /Limite/);
 });
 async function setupServer(t, options = {}) {
   const server = createServer({
@@ -238,7 +229,7 @@ test('aucune confiance dans la clé proposée par un fichier externe, même pour
   const outsider = signer();
   externalKey(t, outsider);
   const file = outsider.file({
-    options: ['techniciens_illimites', 'envoi_auto'],
+    options: ['cartographie_europe'],
     expires: plus(localDay(), 1),
   });
   const api = await setupServer(t, { licencePublicKey: outsider.key });
@@ -247,34 +238,34 @@ test('aucune confiance dans la clé proposée par un fichier externe, même pour
   assert.equal(initial.licence.keyReady, false);
   await api('licence/import', file, 409);
   const current = await api('state');
-  assert.equal(current.licence.limit, 3);
-  assert.equal(current.automaticReports, false);
+
+  assert.equal(current.automaticReports, true);
   const { database, activate } = start(t, outsider.key);
-  activate(outsider.file({ options: ['techniciens_illimites', 'envoi_auto'] }));
+  activate(outsider.file({ options: ['cartographie_europe'] }));
   const production = service({ database, clock: () => new Date('2030-07-01T12:00:00') });
   try {
     assert.equal(production.info().state, 'missing_key');
-    assert.equal(production.has('envoi_auto'), false);
-    assert.equal(production.info().limit, 3);
+    assert.equal(production.has('cartographie_europe'), false);
+
     assert(production.installed());
   } finally {
     production.stop();
   }
 });
-test('import par le responsable et autorisation d’envoi conditionnée au relais et à l’option', async (t) => {
+test('import par le responsable et envoi automatique indépendant des services de cartographie', async (t) => {
   const issuer = signer();
   t.mock.method(licenceModule, 'service', (options) => service({ ...options, licencePublicKey: issuer.key }));
   const api = await setupServer(t);
   const expires = plus(localDay(), 1);
-  assert.equal((await api('state')).automaticReports, false);
+  assert.equal((await api('state')).automaticReports, true);
   await api('licence/import', issuer.file({ options: [], expires }));
-  assert.equal((await api('state')).automaticReports, false);
+  assert.equal((await api('state')).automaticReports, true);
   await api('licence/import', issuer.file({ expires }));
   const active = await api('state');
   assert.equal(active.automaticReports, true);
   assert(!JSON.stringify(active).includes('"signature":'));
   await api('licence/remove', {});
-  assert.equal((await api('state')).automaticReports, false);
+  assert.equal((await api('state')).automaticReports, true);
   const worker = { name: 'Équipe', password: randomUUID(), email: 'equipe@example.org' };
   await api('users', worker);
   await api('logout', {});

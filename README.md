@@ -80,7 +80,7 @@ Lire le [guide des données](docs/DONNEES.md) pour les commandes d’administrat
 
 Cette version s’adresse à une petite équipe. Elle charge en mémoire la liste des dossiers autorisés, puis récupère les photographies à la demande. Elle ne fournit ni service de facturation, ni sauvegarde planifiée, ni certification de conformité.
 
-**Licence et équipe.** L’édition libre comprend un responsable et trois techniciens actifs. Les comptes existants restent utilisables au-delà du plafond. La [vérification hors ligne](docs/LICENCE-PRO.md) utilise les clés publiques intégrées par l’éditeur dans `lib/licence.js` et ne communique aucune donnée au portail. **La liste est encore vide dans cette version.** Terrain refuse donc les licences Pro, même si une clé est fournie par l’environnement. Une fois la mise à jour de l’éditeur installée, le responsable pourra importer le fichier signé dans **Paramètres → Licence**.
+**Même logiciel en hébergement et chez vous.** Terrain Libre inclut les comptes techniciens sans plafond et l’envoi automatique des rapports avec un relais SMTP. Le responsable doit autoriser l’envoi site par site. La [licence de services](docs/LICENCE-PRO.md) concerne uniquement la cartographie européenne hébergée par ElectroniSafe, encore en préparation.
 
 ## Développement et distribution
 

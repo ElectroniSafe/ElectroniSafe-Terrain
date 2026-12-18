@@ -31,7 +31,7 @@ La configuration s’appuie sur [Nodemailer](https://nodemailer.com/smtp). Ne ja
 
 ## Envoi à la clôture
 
-Avec l’option [Terrain Pro](LICENCE-PRO.md) `envoi_auto` et le relais configuré, le responsable peut autoriser l’envoi sur la fiche du site. Vérifier l’adresse et la sélection de l’envoi lors de la clôture. Contrôler ensuite le statut dans les rapports. Si la licence expire ou si le droit est retiré, les demandes encore en attente sont annulées. Un renouvellement ne les relance pas. Pour une remise incertaine, vérifier le relais avant tout envoi manuel.
+Avec le relais de messagerie configuré, le responsable peut autoriser l’envoi sur la fiche du site. Vérifier l’adresse et la sélection de l’envoi lors de la clôture. Contrôler ensuite le statut dans les rapports. Si le droit est retiré, les demandes encore en attente sont annulées. Pour une remise incertaine, vérifier le relais avant tout envoi manuel.
 
 ## Stockage
 
