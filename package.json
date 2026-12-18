@@ -11,7 +11,10 @@
   "scripts": {
     "start": "node server.js",
     "demo": "node server.js --demo",
-    "test": "node --test"
+    "test": "node --test",
+    "format:check": "prettier --check .",
+    "check:links": "node scripts/liens.js",
+    "check:licenses": "node scripts/licences.js"
   },
   "dependencies": {
     "nodemailer": "10.6.7",
@@ -38,5 +41,8 @@
     "techniciens",
     "pwa",
     "sqlite"
-  ]
+  ],
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
 }

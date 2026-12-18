@@ -3,7 +3,7 @@
 
 const terrainSecurity = (() => {
   const events = {
-    csv:'Export des consommations',
+    csv: 'Export des consommations',
     'profil-modifie': 'Profil de droits modifié',
     'profil-cree': 'Profil de droits créé',
     'affectation-profil': 'Profil du technicien modifié',

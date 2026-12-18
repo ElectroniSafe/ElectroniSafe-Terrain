@@ -35,12 +35,12 @@ Le fichier `lib/communes.tsv` reprend les noms, codes postaux et centres de comm
 
 Renseigner les variables dans l’environnement du processus serveur, puis redémarrer Terrain. Choisir ses propres serveurs ou des prestataires autorisant cet usage et documenter les [flux et les pays d’hébergement](DONNEES.md). Aucune instance publique OpenStreetMap n’est sélectionnée automatiquement.
 
-| Variable serveur | Valeur |
-| --- | --- |
-| `TERRAIN_GEOCODER_URL`, `TERRAIN_GEOCODER_TYPE` | URL de base sans la ressource, puis `nominatim` ([/search](https://nominatim.org/release-docs/latest/api/Search/), défaut) ou `photon` ([/api](https://github.com/komoot/photon/blob/master/docs/api-v1.md)). |
-| `TERRAIN_ROUTER_URL`, `TERRAIN_ROUTER_TYPE` | URL de base, puis `osrm` ([/route/v1/driving](https://project-osrm.org/docs/v5.24.0/api/), défaut) ou `valhalla` ([/route](https://valhalla.github.io/valhalla/api/route/api-reference/)). Prévoir la couverture des deux côtés de la frontière. |
-| `TERRAIN_TILE_URL`, `TERRAIN_TILE_ATTRIBUTION` | Modèle de tuiles PNG XYZ Web Mercator terminé par `/{z}/{x}/{y}.png`, puis mentions d’attribution du fournisseur en texte brut. |
-| `TERRAIN_GEOCODER_KEY`, `TERRAIN_ROUTER_KEY`, `TERRAIN_TILE_KEY` | Facultatives. Chaque service reçoit uniquement sa clé dans l’en-tête `X-API-Key`, en HTTPS. |
+| Variable serveur                                                 | Valeur                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `TERRAIN_GEOCODER_URL`, `TERRAIN_GEOCODER_TYPE`                  | URL de base sans la ressource, puis `nominatim` ([/search](https://nominatim.org/release-docs/latest/api/Search/), défaut) ou `photon` ([/api](https://github.com/komoot/photon/blob/master/docs/api-v1.md)).                                    |
+| `TERRAIN_ROUTER_URL`, `TERRAIN_ROUTER_TYPE`                      | URL de base, puis `osrm` ([/route/v1/driving](https://project-osrm.org/docs/v5.24.0/api/), défaut) ou `valhalla` ([/route](https://valhalla.github.io/valhalla/api/route/api-reference/)). Prévoir la couverture des deux côtés de la frontière. |
+| `TERRAIN_TILE_URL`, `TERRAIN_TILE_ATTRIBUTION`                   | Modèle de tuiles PNG XYZ Web Mercator terminé par `/{z}/{x}/{y}.png`, puis mentions d’attribution du fournisseur en texte brut.                                                                                                                  |
+| `TERRAIN_GEOCODER_KEY`, `TERRAIN_ROUTER_KEY`, `TERRAIN_TILE_KEY` | Facultatives. Chaque service reçoit uniquement sa clé dans l’en-tête `X-API-Key`, en HTTPS.                                                                                                                                                      |
 
 Privilégier HTTPS. Les URL avec identifiants, paramètres ou fragment sont refusées. Ne jamais déposer une clé dans les sources, les journaux ou la fiche client. Sans service d’adresses, placer le repère à la main. Sans tuiles, vérifier et saisir directement les coordonnées. Sans service routier, les trajets concernés restent inconnus et Terrain signale le manque au responsable. La [cartographie Europe](LICENCE-PRO.md) n’a pas encore d’adresse éditeur.
 

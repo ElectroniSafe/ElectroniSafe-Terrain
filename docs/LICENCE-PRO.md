@@ -12,14 +12,14 @@ Terrain fonctionne sans abonnement avec **un responsable et trois techniciens ac
 
 ## Options et échéance
 
-| Option | Effet dans cette version |
-|---|---|
-| `envoi_auto` | Permet l’envoi automatique d’un rapport à la clôture si le [relais SMTP](RAPPORTS.md) est configuré, le site autorisé et le destinataire vérifié. |
-| `techniciens_illimites` | Lève le plafond de techniciens actifs. Le compte du responsable reste unique. |
-| `cartographie_europe` | Emplacement réservé pour les services ElectroniSafe dans l’Union européenne. L’adresse de l’éditeur est vide. Même activée, l’option laisse les [fournisseurs de l’installateur](TOURNEES.md) en place. |
-| `multi_agences` | Réservée à une évolution, sans effet. |
-| `export_compta` | Réservée à une évolution, sans effet. |
-| `espace_client` | Réservée à une évolution, sans effet. |
+| Option                  | Effet dans cette version                                                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `envoi_auto`            | Permet l’envoi automatique d’un rapport à la clôture si le [relais SMTP](RAPPORTS.md) est configuré, le site autorisé et le destinataire vérifié.                                                       |
+| `techniciens_illimites` | Lève le plafond de techniciens actifs. Le compte du responsable reste unique.                                                                                                                           |
+| `cartographie_europe`   | Emplacement réservé pour les services ElectroniSafe dans l’Union européenne. L’adresse de l’éditeur est vide. Même activée, l’option laisse les [fournisseurs de l’installateur](TOURNEES.md) en place. |
+| `multi_agences`         | Réservée à une évolution, sans effet.                                                                                                                                                                   |
+| `export_compta`         | Réservée à une évolution, sans effet.                                                                                                                                                                   |
+| `espace_client`         | Réservée à une évolution, sans effet.                                                                                                                                                                   |
 
 Le plafond est le plus élevé entre **trois techniciens** et le nombre de places indiqué dans le fichier. Seule l’option explicite `techniciens_illimites` lève cette limite. Une licence de deux places avec `envoi_auto` autorise donc trois techniciens.
 
@@ -39,14 +39,14 @@ L’enveloppe JSON est limitée à **8 Kio** et comporte exactement deux champs.
 
 Le document décodé contient exactement les six champs suivants.
 
-| Champ du document décodé | Valeur attendue |
-|---|---|
-| `version` | Entier `1`. |
-| `id` | Identifiant opaque de 1 à 80 caractères. Lettres ASCII, chiffres, tiret ou trait de soulignement uniquement. |
-| `company` | Raison sociale de 1 à 180 caractères identique à celle de l’installation après suppression des espaces de début et de fin et normalisation Unicode NFC. La casse compte. |
-| `options` | Tableau des noms d’options accordées, sans doublons, parmi les cinq valeurs décrites ci-dessus. Le tableau peut être vide. |
-| `technicians` | Entier de 1 à 100 000. Le champ reste obligatoire avec `techniciens_illimites`. |
-| `expires` | Date civile valide au format `YYYY-MM-DD`, sans heure. |
+| Champ du document décodé | Valeur attendue                                                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `version`                | Entier `1`.                                                                                                                                                              |
+| `id`                     | Identifiant opaque de 1 à 80 caractères. Lettres ASCII, chiffres, tiret ou trait de soulignement uniquement.                                                             |
+| `company`                | Raison sociale de 1 à 180 caractères identique à celle de l’installation après suppression des espaces de début et de fin et normalisation Unicode NFC. La casse compte. |
+| `options`                | Tableau des noms d’options accordées, sans doublons, parmi les cinq valeurs décrites ci-dessus. Le tableau peut être vide.                                               |
+| `technicians`            | Entier de 1 à 100 000. Le champ reste obligatoire avec `techniciens_illimites`.                                                                                          |
+| `expires`                | Date civile valide au format `YYYY-MM-DD`, sans heure.                                                                                                                   |
 
 La signature relève du service d’émission externe. Les anciennes attestations de courte durée du portail suivent un autre protocole. Elles ne s’importent pas dans cet écran. En l’absence de licence importée, seul le lanceur du service hébergé existant peut continuer à utiliser son attestation distincte. La prise en charge du nouveau format par le portail doit être vérifiée séparément avant distribution.
 

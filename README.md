@@ -1,5 +1,7 @@
 # ElectroniSafe Terrain · Édition libre
 
+[![Tests et contrôles](https://github.com/matt73200/ElectroniSafe-Terrain/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/matt73200/ElectroniSafe-Terrain/actions/workflows/ci.yml)
+
 Application web en français de gestion des interventions d’alarme et de vidéosurveillance. Une installation correspond à une entreprise. Le responsable planifie les visites. Chaque technicien retrouve ses missions et publie ses comptes rendus depuis son navigateur.
 
 **Version 0.4.0 en préparation.** L’édition libre fonctionne sans compte éditeur ni abonnement. Les dossiers sont conservés sur le serveur de l’installateur. En France, les services de l’IGN assurent le positionnement et le calcul des trajets sans clé. Avant de saisir des adresses, consultez les [données transmises](docs/DONNEES.md).

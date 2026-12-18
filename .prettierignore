@@ -1,0 +1,9 @@
+# Ressources tierces, fichiers générés et données de l’installation
+public/vendor/
+public/icons.js
+public/savoie.svg
+lib/communes.tsv
+package-lock.json
+data/
+coverage/
+*.sqlite.photos/

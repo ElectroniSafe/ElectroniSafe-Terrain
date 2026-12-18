@@ -17,13 +17,13 @@ Le [droit de télécharger le PDF](SECURITE.md) commande aussi le bouton d’imp
 
 Le mode de démonstration de Terrain Libre refuse les envois. Pour activer l’envoi manuel sur un serveur réel, définir dans son environnement protégé les variables ci-dessous et redémarrer.
 
-| Nom | Rôle |
-|---|---|
-| TERRAIN_SMTP_HOST | Relais SMTP choisi par l’installateur |
-| TERRAIN_SMTP_PORT | 465 pour TLS direct ou 587 pour STARTTLS obligatoire |
-| TERRAIN_SMTP_FROM | Adresse d’expédition autorisée |
-| TERRAIN_SMTP_USER | Identifiant du relais |
-| TERRAIN_SMTP_PASSWORD | Secret injecté par le gestionnaire de secrets |
+| Nom                   | Rôle                                                 |
+| --------------------- | ---------------------------------------------------- |
+| TERRAIN_SMTP_HOST     | Relais SMTP choisi par l’installateur                |
+| TERRAIN_SMTP_PORT     | 465 pour TLS direct ou 587 pour STARTTLS obligatoire |
+| TERRAIN_SMTP_FROM     | Adresse d’expédition autorisée                       |
+| TERRAIN_SMTP_USER     | Identifiant du relais                                |
+| TERRAIN_SMTP_PASSWORD | Secret injecté par le gestionnaire de secrets        |
 
 La configuration s’appuie sur [Nodemailer](https://nodemailer.com/smtp). Ne jamais mettre ces valeurs dans le code ou les fichiers de l’archive. Tester le relais sur une instance isolée et des données fictives. Un envoi confirmé correspond à une acceptation par le relais, sans preuve de réception finale. Après un incident, vérifier les traces du relais avant toute nouvelle tentative. L’application impose une minute entre envois confirmés du même document. Pour un PDF dépassant 18 Mio, utiliser un canal de remise approprié. Le logiciel oriente vers l’impression navigateur si les photos à traiter dépassent 64 Mio.
 

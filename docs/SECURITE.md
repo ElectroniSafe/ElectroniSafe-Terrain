@@ -33,26 +33,26 @@ Les secrets TOTP sont chiffrés individuellement par AES-256-GCM et liés à l�
 
 Les valeurs ci-dessous décrivent les profils livrés avant personnalisation. Pour les deux droits de portée, cocher la case élargit l’accès à « tous ». La décocher rétablit la portée restreinte.
 
-| Groupe | Droit | Technicien | Chef d’équipe | Apprenti | Effet |
-| --- | --- | --- | --- | --- | --- |
-| Argent | `voir_tarifs_montants` | Non | Non | Non | Affiche le tarif horaire HT, l’estimation du chronomètre et les montants internes. Le PDF client ne contient aucun tarif interne. |
-| Argent | `voir_contrats` | Non | Non | Non | Ouvre la liste et le détail des contrats des sites accessibles. Un numéro de contrat associé à une intervention peut rester dans son historique. |
-| Argent | `voir_paiements` | Non | Non | Non | Indique sur la fiche du site le montant à encaisser et le statut du règlement, indépendamment de l’accès aux contrats. |
-| Clients et sites | `voir_sites` | `ouverts` | `tous` | `ouverts` | La portée `ouverts` limite les fiches aux sites où le technicien a au moins une intervention prévue ou en cours. |
-| Clients et sites | `voir_coordonnees_client` | Oui | Oui | Non | Affiche le contact, le téléphone et l’adresse e-mail. L’adresse du site reste disponible pour le déplacement. |
-| Clients et sites | `voir_historique_site` | `miens` | `tous` | `miens` | La portée `miens` montre ses propres interventions passées. Voir celles des autres exige aussi que le site soit accessible. |
-| Clients et sites | `creer_modifier_sites_clients` | Non | Non | Non | Permet de créer des fiches et de modifier celles qui sont accessibles. Les créations hors du périmètre du technicien restent visibles par le responsable. |
-| Planning | `voir_planning_equipe` | Non | Oui | Non | Montre les créneaux des autres intervenants sans leurs travaux, leurs photos ni les données des sites inaccessibles. |
-| Planning | `creer_modifier_rendez_vous` | Non | Oui | Non | Permet de créer, déplacer ou réattribuer des visites planifiées sur les sites accessibles. Pour déplacer la visite d’un collègue, il faut aussi voir le planning de l’équipe. |
-| Matériel | `ajouter_materiel_en_visite` | Oui | Oui | Non | Autorise l’ajout d’un équipement sur un site où le technicien a une intervention ouverte. |
-| Matériel | `remplacer_materiel` | Oui | Oui | Non | Permet de préparer un remplacement et de le valider à la clôture de l’intervention. |
-| Matériel | `modifier_cartes_sim` | Oui | Oui | Non | Permet de voir, saisir ou modifier les numéros de carte SIM des équipements. |
-| Matériel | `modifier_catalogue` | Non | Non | Non | Permet de gérer les modèles du catalogue commun à toute l’équipe. |
-| Rapports | `cloturer_sans_signature` | Oui | Oui | Non | Autorise la clôture de l’intervention sans signature du client. |
-| Rapports | `envoyer_rapport_client` | Oui | Oui | Non | Permet de déclencher l’envoi au destinataire enregistré si la messagerie est configurée. L’accès à l’adresse e-mail dépend du droit sur les coordonnées. |
-| Rapports | `telecharger_pdf` | Oui | Oui | Non | Permet de télécharger le PDF d’un rapport accessible. |
-| Rapports | `exporter_consommations` | Non | Non | Non | Autorise l’export CSV des consommations de piles et batteries sur le périmètre autorisé. |
-| Hors ligne | `tournee_hors_ligne` | Oui | Oui | Non | Permet de préparer sur l’appareil les visites ouvertes du technicien pour la journée choisie. |
+| Groupe           | Droit                          | Technicien | Chef d’équipe | Apprenti  | Effet                                                                                                                                                                         |
+| ---------------- | ------------------------------ | ---------- | ------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Argent           | `voir_tarifs_montants`         | Non        | Non           | Non       | Affiche le tarif horaire HT, l’estimation du chronomètre et les montants internes. Le PDF client ne contient aucun tarif interne.                                             |
+| Argent           | `voir_contrats`                | Non        | Non           | Non       | Ouvre la liste et le détail des contrats des sites accessibles. Un numéro de contrat associé à une intervention peut rester dans son historique.                              |
+| Argent           | `voir_paiements`               | Non        | Non           | Non       | Indique sur la fiche du site le montant à encaisser et le statut du règlement, indépendamment de l’accès aux contrats.                                                        |
+| Clients et sites | `voir_sites`                   | `ouverts`  | `tous`        | `ouverts` | La portée `ouverts` limite les fiches aux sites où le technicien a au moins une intervention prévue ou en cours.                                                              |
+| Clients et sites | `voir_coordonnees_client`      | Oui        | Oui           | Non       | Affiche le contact, le téléphone et l’adresse e-mail. L’adresse du site reste disponible pour le déplacement.                                                                 |
+| Clients et sites | `voir_historique_site`         | `miens`    | `tous`        | `miens`   | La portée `miens` montre ses propres interventions passées. Voir celles des autres exige aussi que le site soit accessible.                                                   |
+| Clients et sites | `creer_modifier_sites_clients` | Non        | Non           | Non       | Permet de créer des fiches et de modifier celles qui sont accessibles. Les créations hors du périmètre du technicien restent visibles par le responsable.                     |
+| Planning         | `voir_planning_equipe`         | Non        | Oui           | Non       | Montre les créneaux des autres intervenants sans leurs travaux, leurs photos ni les données des sites inaccessibles.                                                          |
+| Planning         | `creer_modifier_rendez_vous`   | Non        | Oui           | Non       | Permet de créer, déplacer ou réattribuer des visites planifiées sur les sites accessibles. Pour déplacer la visite d’un collègue, il faut aussi voir le planning de l’équipe. |
+| Matériel         | `ajouter_materiel_en_visite`   | Oui        | Oui           | Non       | Autorise l’ajout d’un équipement sur un site où le technicien a une intervention ouverte.                                                                                     |
+| Matériel         | `remplacer_materiel`           | Oui        | Oui           | Non       | Permet de préparer un remplacement et de le valider à la clôture de l’intervention.                                                                                           |
+| Matériel         | `modifier_cartes_sim`          | Oui        | Oui           | Non       | Permet de voir, saisir ou modifier les numéros de carte SIM des équipements.                                                                                                  |
+| Matériel         | `modifier_catalogue`           | Non        | Non           | Non       | Permet de gérer les modèles du catalogue commun à toute l’équipe.                                                                                                             |
+| Rapports         | `cloturer_sans_signature`      | Oui        | Oui           | Non       | Autorise la clôture de l’intervention sans signature du client.                                                                                                               |
+| Rapports         | `envoyer_rapport_client`       | Oui        | Oui           | Non       | Permet de déclencher l’envoi au destinataire enregistré si la messagerie est configurée. L’accès à l’adresse e-mail dépend du droit sur les coordonnées.                      |
+| Rapports         | `telecharger_pdf`              | Oui        | Oui           | Non       | Permet de télécharger le PDF d’un rapport accessible.                                                                                                                         |
+| Rapports         | `exporter_consommations`       | Non        | Non           | Non       | Autorise l’export CSV des consommations de piles et batteries sur le périmètre autorisé.                                                                                      |
+| Hors ligne       | `tournee_hors_ligne`           | Oui        | Oui           | Non       | Permet de préparer sur l’appareil les visites ouvertes du technicien pour la journée choisie.                                                                                 |
 
 ### Réviser les accès et protéger les copies
 
