@@ -1,0 +1,199 @@
+'use strict';
+let draft,
+  processing = 0;
+function mission(id) {
+  const j = byId('jobs', id);
+  if (j.status === 'done') return report(j);
+  const c = customer(j);
+  draft = structuredClone(j);
+  show(
+    j.type,
+    `<div class="jobtop">${status(j)}<b>${format(j.date)} · ${j.time}</b><span>${dur(j.duration)}</span></div>
+ <div class="site"><h2>${esc(c.name)}</h2><p>${esc(fullAddress(c))}</p><p>${esc(c.contact)}</p>${directions(c)}</div>
+ <div class="jobtop">${avatar(worker(j))}<b>${esc(worker(j).name)}</b><span>${j.contractId ? 'Sous contrat' : 'À la demande'}</span>${admin ? ib('reschedule:' + id, 'pencil', 'Modifier le rendez-vous') : ''}</div>
+ ${j.notes || c.notes ? `<div class="note preserve">${esc([c.notes, j.notes].filter(Boolean).join('\n'))}</div>` : ''}
+ ${
+   j.status === 'planned'
+     ? `<div class="actions">${j.date > now() ? `<p>Démarrage disponible le ${format(j.date)}.</p>` : btn('start:' + id, 'Démarrer l’intervention', 'play', 'btn primary')}</div><h3>Équipements du site</h3>${
+         forSite('equipment', j.clientId)
+           .map((e) => entry('equipment', e))
+           .join('') || empty('Aucun équipement sur le site')
+       }`
+     : `<form id="work"><div class="panelHead"><h3>Travaux par équipement</h3>${btn('install', 'Ajouter', 'plus', 'link')}</div>
+ <p>Ne photographiez que le matériel, sans visage, écran ni code d’accès. Les photos seront jointes au rapport.</p>
+ <div id="lines">${
+   forSite('equipment', j.clientId)
+     .map((e) => lineForm(e))
+     .join('') || empty('Ajoutez un équipement pour détailler les travaux.')
+ }</div>
+ ${field('summary', 'Conclusion du rapport', j.summary, 'area', 'maxlength="10000" placeholder="Tests effectués, résultat et recommandations…"')}
+ ${field('next', 'Prochaine maintenance souhaitée', j.next, 'date', `min="${shift(j.date, 1)}"`)}
+ <p>La date suggérée crée un rappel. Le responsable confirme le rendez-vous au planning.</p>
+ ${errorBox}
+ <div class="actions sticky">${btn('save', 'Enregistrer', 'save')}${submit('Clôturer', 'circle-check')}</div></form>`
+ }`,
+    null,
+    'wide',
+  );
+  if (j.status === 'active') {
+    onSubmit($('#work'), async () => saveWork(true));
+    for (const input of $$('#work input[type=file]')) input.onchange = () => addPhotos(input);
+  }
+}
+function lineFor(id) {
+  let line = draft.lines.find((l) => l.equipmentId === id);
+  if (!line) {
+    line = { equipmentId: id, action: '', photos: [], battery: false };
+    draft.lines.push(line);
+  }
+  return line;
+}
+function lineForm(e) {
+  const line = lineFor(e.id);
+  return `<details class="workline" data-equip="${e.id}"${line.action || line.battery || line.photos.length ? ' open' : ''}>
+ <summary><span class="tile blue">${icon(e.kind === 'Vidéo' ? 'cctv' : 'siren')}</span><span class="info"><b>${esc(e.name)}</b><small>${join(e.brand, e.model, e.serial, e.location)}</small></span>${icon('chevron-down')}</summary>
+ ${e.battery ? `<small>Dernières piles · ${format(e.battery)}</small>` : ''}
+ ${field('action-' + e.id, 'Travail effectué', line.action, 'area', 'maxlength="5000"')}${check('battery-' + e.id, 'Piles remplacées', line.battery)}
+ <div class="photos" id="photos-${e.id}">${previews(line)}</div>
+ <div class="directions"><label class="btn slim">${icon('camera')}Prendre une photo<input type="file" data-id="${e.id}" accept="image/*" capture="environment" hidden></label>
+ <label class="btn slim">${icon('image')}Galerie<input type="file" data-id="${e.id}" accept="image/*" multiple hidden></label></div>
+ </details>`;
+}
+function previews(line) {
+  return line.photos
+    .map(
+      (src, i) =>
+        `<span><img src="${esc(src)}" alt="Photo ${i + 1}">${ib('remove-photo:' + line.equipmentId + ':' + i, 'x', 'Retirer la photo')}</span>`,
+    )
+    .join('');
+}
+async function convertPhoto(file) {
+  if (!file.type.startsWith('image/') || file.size > 25 * 1024 * 1024)
+    throw Error('Choisissez une image de moins de 25 Mo.');
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    throw Error('Image non lisible. Essayez un fichier JPEG ou PNG.');
+  }
+  // Réencodage local sur un canevas vierge pour retirer les métadonnées EXIF.
+  const scale = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.78);
+}
+async function addPhotos(input) {
+  const current = draft,
+    id = input.dataset.id,
+    line = lineFor(id);
+  processing++;
+  try {
+    for (const file of input.files) {
+      const src = await convertPhoto(file);
+      if (current !== draft || !input.isConnected) return;
+      if (line.photos.length >= 6) throw Error('Six photos maximum par équipement.');
+      line.photos.push(src);
+      $('#photos-' + id).innerHTML = previews(line);
+      editing = true;
+    }
+  } catch (e) {
+    if (input.isConnected) failure(e);
+  } finally {
+    processing--;
+    input.value = '';
+  }
+}
+async function saveWork(done = false, adding = false) {
+  if (processing) throw Error('Une photo est en cours de traitement.');
+  const form = $('#work');
+  if (!form.reportValidity()) return;
+  if (done && !form.elements.summary.value.trim()) {
+    form.elements.summary.focus();
+    throw Error('Renseignez la conclusion avant de clôturer.');
+  }
+  const record = {
+    ...draft,
+    summary: form.elements.summary.value,
+    next: form.elements.next.value,
+    status: done ? 'done' : 'active',
+  };
+  record.lines = draft.lines
+    .map((l) => ({
+      ...l,
+      action: form.elements['action-' + l.equipmentId].value.trim(),
+      battery: form.elements['battery-' + l.equipmentId].checked,
+    }))
+    .filter((l) => l.action || l.battery || l.photos.length);
+  if (done && !confirm('Clôturer et archiver le rapport ? Il sera ensuite en lecture seule.')) return;
+  await mutate('jobs', record, record.id);
+  editing = false;
+  if (adding) {
+    edit('equipment', '', record.clientId, {}, () => mission(record.id));
+  } else {
+    mission(record.id);
+    if (!done) toast('Intervention enregistrée');
+  }
+}
+function report(j) {
+  const snap = j.snapshot,
+    c = snap.client;
+  const title = `Rapport ${j.type === 'Installation' ? 'd’installation' : j.type === 'Maintenance' ? 'de maintenance' : 'de dépannage'}`;
+  show(
+    'Rapport archivé',
+    `<div class="report">
+ <div class="reportHeader"><strong>${esc(snap.company)}</strong><small>Réf. ${esc(j.id.slice(0, 8).toUpperCase())} · ${format(j.date)}</small></div>
+ <h1>${title}</h1>
+ <div class="reportMeta"><div><small>Client et site</small><h3>${esc(c.name)}</h3>${esc(fullAddress(c))}</div>
+ <div><small>Intervenant</small><h3>${esc(snap.user.name)}</h3>${esc(j.time)} · Durée prévue ${dur(j.duration)}<br>${j.contractId ? 'Sous contrat ' + esc(snap.contractNumber) : 'À la demande'}</div></div>
+ ${j.lines.length ? '<h2>Travaux réalisés</h2>' : ''}
+ ${j.lines
+   .map((l) => {
+     const e = snap.equipment.find((e) => e.id === l.equipmentId);
+     return `<div class="reportLine"><b>${esc(e?.name)}</b><p>${join(e?.brand, e?.model, e?.serial && 'N° ' + e.serial, e?.location)}</p>
+  <div class="preserve">${esc(l.action)}</div>${l.battery ? `<b>Piles remplacées le ${format(j.date)}</b>` : ''}
+  <div class="proof">${l.photos.map((src, i) => `<img alt="Photo du matériel ${i + 1}" src="${esc(src)}">`).join('')}</div></div>`;
+   })
+   .join('')}
+ <h2>Conclusion</h2><div class="preserve">${esc(j.summary)}</div>
+ ${j.next ? `<p><b>Prochaine visite recommandée le ${format(j.next)}</b></p>` : ''}
+ <div class="reportFoot">ElectroniSafe Terrain · ${db.demo ? 'Démonstration · ' : ''}Document destiné au client</div></div>
+ <p class="noprint">Pour remettre le rapport au client, imprimez-le ou choisissez « Enregistrer au format PDF » dans la fenêtre d’impression.</p>
+ <div class="actions">${j.next && admin && !hasFollowup(j) ? btn('follow:' + j.id, 'Planifier la suite', 'calendar-plus') : ''}${btn('print', 'Imprimer / PDF', 'printer', 'btn primary')}</div>`,
+    null,
+    'wide',
+  );
+}
+async function missionAction(a, k, id) {
+  switch (a) {
+    case 'reschedule':
+      if (editing && !confirm('Abandonner la saisie non enregistrée ?')) return;
+      return edit('jobs', k, '', {}, () => mission(k));
+    case 'start':
+      await mutate('jobs', { ...byId('jobs', k), status: 'active' }, k);
+      mission(k);
+      break;
+    case 'save':
+      return saveWork();
+    case 'install':
+      return saveWork(false, true);
+    case 'remove-photo': {
+      const l = lineFor(k);
+      l.photos.splice(Number(id), 1);
+      $('#photos-' + k).innerHTML = previews(l);
+      editing = true;
+      break;
+    }
+    case 'print':
+      await Promise.all(
+        $$('.proof img').map((img) =>
+          img.decode().catch(() => {
+            throw Error('Photo inaccessible. Rechargez la fiche avant impression.');
+          }),
+        ),
+      );
+      window.print();
+  }
+}

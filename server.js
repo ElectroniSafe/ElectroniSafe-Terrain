@@ -1,0 +1,232 @@
+'use strict';
+
+const http = require('node:http');
+const path = require('node:path');
+const fs = require('node:fs');
+const { store, resources } = require('./lib/store');
+const { sessions, hashPassword, verify } = require('./lib/auth');
+const { headers, checkOrigin, serveAsset, json, readJson } = require('./lib/http');
+const { readPhoto } = require('./lib/photos');
+const { sourceArchive, license } = require('./lib/source');
+const { state, mutate, reportFields } = require('./lib/business');
+const valid = require('./lib/validation');
+const { ensure } = valid;
+
+function demoData() {
+  const data = require('./seed')();
+  for (const job of data.jobs) {
+    if (job.snapshot) job.snapshot = reportFields(job.snapshot, job.lines);
+  }
+  return data;
+}
+
+function createServer({ filename, demo = false, publicOrigin = null }) {
+  if (
+    publicOrigin &&
+    (demo || publicOrigin.protocol !== 'https:' || publicOrigin.href !== publicOrigin.origin + '/')
+  ) {
+    throw new Error('PUBLIC_ORIGIN doit être une origine HTTPS sans chemin, hors démonstration.');
+  }
+  const database = store(filename, demo ? demoData : null);
+  if (publicOrigin && !database.setting('company')) {
+    database.db.close();
+    throw new Error('Configurez d’abord le responsable sur 127.0.0.1, sans HOST ni PUBLIC_ORIGIN.');
+  }
+  const auth = sessions(database.db, demo, !!publicOrigin);
+  let archive;
+
+  function current(req) {
+    const id = auth.current(req);
+    const user = id && database.get('users', id);
+    return user?.active ? user : null;
+  }
+
+  function signedIn(req) {
+    const user = current(req);
+    ensure(user, 401, 'Connectez-vous pour continuer.');
+    return user;
+  }
+
+  function getState(req, res) {
+    let me = current(req);
+    if (!me && demo) {
+      me = database.list('users').find((u) => u.role === 'admin');
+      auth.replace(req, res, me.id);
+    }
+    return { ...state(database, me, demo), sourceUrl: '/source.tar.gz' };
+  }
+
+  async function setup(req, res, body) {
+    const available = () => ensure(!database.setting('company'), 409, 'Configuration déjà effectuée.');
+    available();
+    const company = valid.text(body.company, 'Entreprise', 180, true);
+    const user = valid.user({ ...body, active: true }, 'admin');
+    auth.beginAttempt(req, user.email);
+    const hash = await hashPassword(body.password);
+    database.atomic(() => {
+      available();
+      const id = database.insert('users', user);
+      database.assignPassword(id, hash);
+      database.set('company', company);
+      auth.replace(req, res, id);
+    });
+    auth.success(user.email);
+  }
+
+  async function login(req, res, body) {
+    const email = valid.email(body.email);
+    auth.beginAttempt(req, email);
+    const account = database.credentials(email);
+    await verify(body.password, account?.hash);
+    database.atomic(() => {
+      const now = database.credentials(email);
+      ensure(
+        now?.id === account.id && now.hash === account.hash && database.get('users', account.id).active,
+        401,
+        'Identifiants incorrects.',
+      );
+      auth.replace(req, res, account.id);
+    });
+    auth.success(email);
+  }
+
+  async function changePassword(req, res, body) {
+    ensure(!demo, 404, 'Indisponible en démonstration.');
+    const user = signedIn(req);
+    auth.beginAttempt(req, user.email);
+    const account = database.credentials(user.email);
+    await verify(body.currentPassword, account?.hash, 'Mot de passe actuel incorrect.');
+    ensure(body.currentPassword !== body.password, 400, 'Choisissez un nouveau mot de passe différent.');
+    const hash = await hashPassword(body.password);
+    database.atomic(() => {
+      // Une déconnexion, désactivation ou réinitialisation peut avoir eu lieu
+      // pendant la dérivation asynchrone. Contrôler à nouveau avant l'écriture.
+      const active = signedIn(req);
+      ensure(
+        active.id === user.id &&
+          active.email === user.email &&
+          database.credentials(active.email)?.hash === account.hash,
+        409,
+        'Compte modifié. Reconnectez-vous.',
+      );
+      database.update('users', active.id, active);
+      database.assignPassword(active.id, hash);
+      auth.replace(req, res, active.id);
+    });
+    auth.success(user.email);
+  }
+
+  async function sessionRoute(req, res, pathname) {
+    const body = await readJson(req);
+    if (pathname === '/api/setup') await setup(req, res, body);
+    if (pathname === '/api/login') await login(req, res, body);
+    if (pathname === '/api/password') await changePassword(req, res, body);
+    if (pathname === '/api/logout') auth.replace(req, res, null);
+    if (pathname === '/api/demo') {
+      ensure(demo, 404, 'Route introuvable.');
+      const id = valid.identifier(body.id);
+      ensure(database.get('users', id)?.active, 404, 'Compte de démonstration introuvable.');
+      auth.replace(req, res, id);
+    }
+    json(res, { ok: true });
+  }
+
+  async function resourceRoute(req, res, table, id) {
+    const method = req.method;
+    ensure(resources.includes(table), 404, 'Route introuvable.');
+    ensure(id ? ['PUT', 'DELETE'].includes(method) : method === 'POST', 405, 'Méthode non autorisée.');
+    const before = signedIn(req);
+    const body = await readJson(req, table === 'jobs' ? 15 * 1024 * 1024 : undefined);
+    let hash;
+    if (table === 'users') {
+      ensure(before.role === 'admin', 403, 'Accès refusé.');
+      ensure(id !== before.id || !body.password, 403, 'Utilisez le changement de mot de passe du profil.');
+      if (method === 'POST' || (method === 'PUT' && body.password)) hash = await hashPassword(body.password);
+    }
+    const result = database.atomic(() => {
+      const actor = signedIn(req);
+      return mutate(database, actor, table, method, id, body, hash);
+    });
+    json(res, result);
+  }
+
+  async function route(req, res) {
+    headers(res, !!publicOrigin);
+    checkOrigin(req, publicOrigin);
+    const pathname = req.url.split('?', 1)[0];
+    if (!pathname.startsWith('/api/')) {
+      ensure(req.method === 'GET' || req.method === 'HEAD', 405, 'Méthode non autorisée.');
+      if (pathname === '/LICENSE') {
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        return res.end(license());
+      }
+      if (pathname === '/source.tar.gz') {
+        archive ||= sourceArchive();
+        res.setHeader('Content-Type', 'application/gzip');
+        res.setHeader('Content-Disposition', 'attachment; filename="terrain-source.tar.gz"');
+        return res.end(archive);
+      }
+      return serveAsset(res, pathname);
+    }
+    if (req.method === 'GET' && pathname === '/api/state') return json(res, getState(req, res));
+    const photo = /^\/api\/photos\/([\w-]+)$/.exec(pathname);
+    if (req.method === 'GET' && photo) {
+      const jpeg = readPhoto(database.db, signedIn(req), photo[1]);
+      res.setHeader('Content-Type', 'image/jpeg');
+      return res.end(jpeg);
+    }
+    if (
+      req.method === 'POST' &&
+      ['/api/setup', '/api/login', '/api/logout', '/api/demo', '/api/password'].includes(pathname)
+    ) {
+      return sessionRoute(req, res, pathname);
+    }
+    const resource = /^\/api\/([a-z]+)(?:\/([\w-]{1,80}))?$/.exec(pathname);
+    ensure(resource, 404, 'Route introuvable.');
+    await resourceRoute(req, res, resource[1], resource[2]);
+  }
+
+  const server = http.createServer({ requestTimeout: 60_000, headersTimeout: 15_000 }, (req, res) => {
+    route(req, res).catch((error) => {
+      if (!(error instanceof valid.RequestError)) {
+        console.error('Erreur serveur', error.code || error.name);
+        return json(res, { error: 'Erreur interne.' }, 500);
+      }
+      json(res, { error: error.message }, error.status);
+    });
+  });
+  server.once('close', () => database.db.close());
+  return server;
+}
+
+function start() {
+  const demo = process.argv.includes('--demo');
+  const port = Number(process.env.PORT || (demo ? 4318 : 4317));
+  const host = demo ? '127.0.0.1' : process.env.HOST || '127.0.0.1';
+  const publicOrigin = !demo && process.env.PUBLIC_ORIGIN ? new URL(process.env.PUBLIC_ORIGIN) : null;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT invalide.');
+  if (!['127.0.0.1', '::1', 'localhost'].includes(host) && !publicOrigin) {
+    throw new Error('L’écoute réseau requiert PUBLIC_ORIGIN et un proxy HTTPS.');
+  }
+  const directory = path.resolve(process.env.TERRAIN_DATA_DIR || path.join(__dirname, 'data'));
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const filename = path.join(directory, demo ? 'demo.sqlite' : 'terrain.sqlite');
+  const server = createServer({ filename, demo, publicOrigin });
+  server.listen(port, host, () => {
+    const url = publicOrigin?.origin || 'http://' + (host === '::1' ? '[::1]' : host) + ':' + port;
+    console.log('ElectroniSafe Terrain' + (demo ? ' · Démonstration' : '') + ' · ' + url);
+    if (
+      process.platform === 'win32' &&
+      !publicOrigin &&
+      host === '127.0.0.1' &&
+      process.argv.includes('--open')
+    ) {
+      require('node:child_process').execFile('explorer.exe', [url + '/'], { windowsHide: true }, () => {});
+    }
+  });
+  process.once('SIGINT', () => server.close());
+  process.once('SIGTERM', () => server.close());
+}
+
+if (require.main === module) start();
+module.exports = { createServer };
