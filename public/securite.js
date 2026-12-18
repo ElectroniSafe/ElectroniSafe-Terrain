@@ -2,6 +2,9 @@
 
 const terrainSecurity = (() => {
   const events = {
+    'profil-modifie': 'Profil de droits modifié',
+    'profil-cree': 'Profil de droits créé',
+    'affectation-profil': 'Profil du technicien modifié',
     'retention-settings': 'Durées de conservation modifiées',
     'retention-enabled': 'Effacement automatique activé',
     'retention-disabled': 'Effacement automatique désactivé',
@@ -41,7 +44,22 @@ const terrainSecurity = (() => {
     'mfa-renew': 'Nouveaux codes de secours',
     'mfa-invalid': 'Échec du second facteur',
   };
+  function eventTitle(action) {
+    const [kind, name, before, after] = action.split('-');
+    if (!['droit', 'exception'].includes(kind)) return events[action] || action;
+    const label = kind === 'droit' ? 'Droit' : 'Dérogation';
+    const value = {
+      oui: 'oui',
+      non: 'non',
+      herite: 'hérité',
+      ouverts: 'sites affectés',
+      miens: 'mes rapports',
+      tous: 'tous',
+    };
+    return label + ' · ' + name.replaceAll('_', ' ') + ' · ' + value[before] + ' → ' + value[after];
+  }
   const resources = {
+    profils: 'Profil de droits',
     retention: 'Conservation',
     licence: 'Licence Pro',
     users: 'Compte',
@@ -152,7 +170,7 @@ const terrainSecurity = (() => {
         (row) => `<div class="audit-row">
   <div><time datetime="${new Date(row.at).toISOString()}">${esc(time.format(row.at))}</time>
   <b>${esc(row.actor === 'system' ? 'Traitement quotidien' : row.actor === 'service-rapports' ? 'Envoi automatique' : row.name || 'Compte supprimé')}</b><small>${esc(row.actor)}</small></div>
-  <div><b>${esc(events[row.action] || row.action)}</b><small>${esc(resources[row.resource] || row.resource)} · ${esc(row.target)}</small></div>
+  <div><b>${esc(eventTitle(row.action))}</b><small>${esc(resources[row.resource] || row.resource)} · ${row.resource === 'users' && byId('users', row.target) ? esc(byId('users', row.target).name) + ' · ' : ''}${esc(row.target)}</small></div>
   </div>`,
       )
       .join('') || empty('Aucune opération enregistrée')
