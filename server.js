@@ -60,6 +60,7 @@ function createServer({
   const tiles = require('./lib/tuiles').service(cartography);
   const routing = require('./lib/routes').service(cartography);
   const mail = demo ? null : mailTransport || require('./lib/rapports').mailConfig(process.env);
+  const enterpriseExport = require('./lib/export').service({ database, filename, demo, signedIn, security });
   const recovery = require('./lib/recuperation').service({ database, security, mail, publicOrigin });
   const reports = require('./lib/rapports').service({
     database,
@@ -267,6 +268,7 @@ function createServer({
     checkOrigin(req, publicOrigin);
     const pathname = req.url.split('?', 1)[0];
     if (suspended) require('./lib/hebergement').guard(req.method, pathname);
+    if (pathname === '/api/export') return enterpriseExport(req, res);
     if (['/api/forgot', '/api/reset'].includes(pathname)) return recovery.route(req, res, pathname);
     if (pathname.startsWith('/api/tiles/')) return tiles(req, res, pathname);
     if (pathname === '/api/positions/recalculate') return positions.recalculate(cartography, req, res);

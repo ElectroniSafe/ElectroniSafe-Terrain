@@ -846,7 +846,7 @@ function settings() {
   show(
     'Paramètres',
     `<div class="contact">${icon('building-2')}<b>${esc(db.company)}</b></div>${admin ? btn('edit:users:' + db.me.id, 'Modifier mon accès', 'user') + ' ' + btn('page:users', 'Gérer l’équipe', 'users') : btn('profile', 'Mon profil', 'user')}
- <h3>Accès et sécurité</h3>${terrainSecurity.buttons()}${admin ? Droits.settings() : ''}${Conservation.settings()}${Licence.settings()}${TerrainMobile.menu()}
+ <h3>Accès et sécurité</h3>${terrainSecurity.buttons()}${admin ? Droits.settings() : ''}${Conservation.settings()}${ExportEntreprise.settings()}${Licence.settings()}${TerrainMobile.menu()}
  <p>Stockage · ${db.encrypted ? 'Base et fichiers photo chiffrés' : 'Base non chiffrée'}${db.hosted ? ' · Terrain Pro Hébergé' : ''}</p>
  <h3>Affichage</h3><p>Les rendez-vous sont saisis en heure locale. Les alertes signalent les contrats à renouveler sous 30 jours, les piles de plus de deux ans et les remplacements à vérifier. Les seuils de consommation se règlent sur les équipements. Vérifiez la durée recommandée par le fabricant.</p>
  ${hostingNotice()}<h3>Confidentialité</h3><p>${db.hosted ? 'Les dossiers sont conservés dans l’espace dédié à votre entreprise.' : 'Les dossiers restent sur le serveur de votre entreprise.'} L’ouverture d’un itinéraire communique l’adresse au service de cartographie choisi. En production, Terrain transmet l’adresse française du site à l’IGN à sa création, lorsqu’elle change ou lors d’un recalcul demandé. Aucun déplacement du technicien n’est suivi. L’IGN reçoit les coordonnées des trajets français et les références des tuiles à afficher. Pour les autres pays, l’entreprise configure ses propres fournisseurs.</p>
@@ -865,6 +865,7 @@ function help() {
 async function action(key) {
   const [a, k, id, c] = key.split(':');
   if (a === 'droits' && admin) return Droits.action(k, id);
+  if (a === 'export-entreprise' && admin) return ExportEntreprise.open();
   if (a === 'licence' && admin) return Licence.action(k);
   if (a === 'retention' && admin) return Conservation.action(k, id);
   if (a === 'edit-sim') return Materiel.sim(k);

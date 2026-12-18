@@ -74,6 +74,8 @@ terrain.exemple.fr {
 
 ## Sécurité, sauvegardes et RGPD
 
+Le responsable peut [exporter toutes les données de l’entreprise](docs/EXPORT.md) depuis les paramètres avec une phrase de chiffrement, même en cas de suspension.
+
 **Conservation des données.** Une installation neuve active l’effacement automatique avec un préavis de 30 jours. Sur une base existante sans activation antérieure, le responsable peut activer l’effacement ou indiquer son motif de refus. Vérifier la liste des échéances sur le tableau de bord.
 
 Lire le [guide des données](docs/DONNEES.md) pour les commandes d’administration hors ligne, l’export ciblé, l’effacement d’un dossier et la restauration. Les nouveaux clichés des bases sur disque sont externalisés. Les nouvelles bases de production et leurs fichiers photo sont chiffrés. Une ancienne base conserve son mode de stockage jusqu’à conversion. Sécuriser le volume, les appareils et les sauvegardes. Définir les droits, les notices et les durées, vérifier les habilitations, tester la restauration et organiser une revue de sécurité avant toute ouverture externe. Activer la double authentification du responsable et contrôler le [journal des actions](docs/SECURITE.md). Voir le [guide de sécurité de la CNIL](https://www.cnil.fr/fr/guide-de-la-securite-des-donnees-personnelles).
