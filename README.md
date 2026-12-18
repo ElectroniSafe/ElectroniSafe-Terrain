@@ -58,7 +58,7 @@ terrain.exemple.fr {
 }
 ```
 
-4. Sur le téléphone, ouvrir le domaine HTTPS, se connecter et vérifier la tournée. Suivre la [fiche d’essai Android et iPhone](ESSAI-TELEPHONE.md). La liste s’actualise au retour au premier plan et toutes les 45 secondes hors saisie. Dans la visite, ouvrir **Itinéraire** ou **Waze** pour transmettre la destination à l’application de navigation. En usage réel, le tableau de bord affiche les adresses. Le plan IGN de Chambéry est réservé à la démonstration pour éviter le géocodage externe automatique.
+4. Sur le téléphone, ouvrir le domaine HTTPS, se connecter et vérifier la tournée. Suivre la [fiche d’essai Android et iPhone](ESSAI-TELEPHONE.md). La liste s’actualise au retour au premier plan et toutes les 45 secondes hors saisie. Dans la visite, ouvrir **Itinéraire** ou **Waze** pour transmettre la destination à l’application de navigation. En production, Terrain géocode les sites français et calcule les [tournées en voiture](TOURNEES.md) avec l’IGN. Consulter les [données transmises](DONNEES.md) avant de renseigner des adresses.
 5. Avant le pilote, tester sur les téléphones concernés la prise de vue, la récupération après coupure et l’impression. Consulter le [guide mobile](MOBILE.md) pour installer la PWA, scanner une étiquette et préparer la tournée hors ligne chiffrée. Les brouillons se synchronisent volontairement au retour du réseau. Le chronomètre, la création de matériel, la signature et la clôture nécessitent le serveur. Aucune localisation du technicien n’est collectée par Terrain.
 
 ## Sécurité, sauvegardes et RGPD

@@ -526,3 +526,11 @@
 .pos-report .rt-queue small:last-child {
   color: #ffc678;
 }
+.rt-warning {
+  color: #813a04;
+  background: #fff1d6;
+  border-left: 4px solid #e37c13;
+  border-radius: 6px;
+  padding: 12px;
+  font-weight: 600;
+}

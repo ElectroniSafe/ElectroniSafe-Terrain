@@ -47,6 +47,10 @@ const Tournees = (() => {
       box = form.querySelector('.rt-answers'),
       f = form.elements;
     const q = [f.address.value, f.zip?.value, f.city.value].filter(Boolean).join(' ').trim();
+    if (f.country.value.toUpperCase() !== 'FR')
+      throw Error(
+        'La recherche de l’agence par l’IGN est limitée à la France. Saisissez les coordonnées de l’agence.',
+      );
     if (!q) throw Error('Renseignez d’abord l’adresse.');
     if (!confirm(`Envoyer cette adresse à l’IGN pour la localiser ?\n${q}`)) return;
     box.textContent = 'Recherche…';
@@ -75,18 +79,19 @@ const Tournees = (() => {
     }
   }
   function setup() {
-    const { base, mode, version } = db.routing;
+    const { base, version } = db.routing;
     show(
       'Réglages des tournées',
       `<form id="rt-settings">
    <h3>Départ et retour à l’agence</h3>
    <p>Facultatif. Sans point de départ, seuls les trajets entre sites sont comptés.</p>
    <div class="grid">${field('address', 'Adresse pour la recherche (non enregistrée)', '', 'text', '', true)}${field('city', 'Ville de départ', base?.city ?? '', 'text', '', true)}</div>
+   ${field('country', 'Pays de l’agence · code à 2 lettres', base?.country || 'FR', 'text', 'required maxlength="2" pattern="[A-Za-z]{2}"')}
    ${geoFields(base || {})}
    ${task('clear', 'Retirer le point de départ')}
    <h3>Calcul des trajets</h3>
-   <label class="rt-radio"><input type="radio" name="mode" value="local" ${mode === 'local' ? 'checked' : ''}><span><b>Estimation locale</b>Les coordonnées restent dans Terrain. Distances et durées approximatives.</span></label>
-   <label class="rt-radio"><input type="radio" name="mode" value="ign" ${mode === 'ign' ? 'checked' : ''}><span><b>Réseau routier IGN · France</b>Autorise l’envoi à l’IGN des positions GPS des sites et de l’agence lors du calcul ou de l’affichage d’une tournée. Aucun nom de client ou de technicien n’est transmis. Sans GPS, estimation locale.</span></label>
+   <p>${db.demo ? 'Démonstration hors ligne. Les trajets sont estimés localement.' : 'Trajet automobile le plus rapide sur le réseau routier IGN en France. Seules les coordonnées sont transmises pour les trajets. Une estimation de secours est signalée si le service ne répond pas.'}</p>
+   <p>${!db.demo && !db.maps?.foreignRoutes ? 'Hors de France, configurez le serveur de calcul routier pour obtenir les trajets.' : ''}</p>
    <div class="error"></div><div class="actions">${btn('close', 'Annuler')}${submit('Enregistrer')}</div></form>
    <section id="position-review"><h3>Positions des sites</h3>
     <p>Contrôlez les adresses existantes. Les repères placés à la main seront conservés.</p>
@@ -103,8 +108,9 @@ const Tournees = (() => {
       const position = coords(form);
       if (position.lat === null && (data.city || data.address))
         throw Error('Sélectionnez une adresse ou retirez le point de départ.');
-      const next = position.lat === null ? null : { ...position, city: data.city };
-      await request('routes/settings', { version, mode: data.mode, base: next });
+      const next =
+        position.lat === null ? null : { ...position, city: data.city, country: data.country.toUpperCase() };
+      await request('routes/settings', { version, base: next });
       hide();
       await load();
       render();
@@ -136,21 +142,24 @@ const Tournees = (() => {
     const { stops, base, legs } = r;
     if (!stops.length) return '<p>Aucune intervention attribuée ce jour-là.</p>';
     const work = (type) => stops.filter((j) => j.type === type).reduce((sum, j) => sum + j.duration, 0);
-    const hint = stops.some((j) => j.precision !== 'gps');
+    const hint = stops.some((j) => ['street', 'city', 'unknown'].includes(j.precision));
     const road = legs.some((l) => l.path);
+    const estimated = legs.some((l) => l.estimated);
     const trip = (l) =>
       l
         ? `<div class="rt-leg${l.conflict ? ' warning' : ''}">${icon('navigation', 13)} ${l.km == null ? 'Trajet inconnu' : `${km(l.km)} · ${dur(l.minutes)}${l.path ? '' : ' estimés'}`}${l.conflict ? ' · Délai trop court' : ''}</div>`
         : '';
-    return `<div class="rt-metrics">${metric('Distance', km(r.km))}${metric('Route', time(r.minutes))}${metric('Sur site', dur(r.work))}${metric('Route + visites', r.incomplete ? 'Incomplet' : dur(r.work + r.minutes))}</div>
+    return `${estimated ? '<p class="rt-warning" role="alert">trajet estimé, service d’itinéraire indisponible</p>' : ''}
+    ${r.foreignWarning ? '<p class="rt-warning" role="alert">Aucun calcul routier configuré pour ce pays. Contactez le responsable.</p>' : ''}
+    <div class="rt-metrics">${metric('Distance', km(r.km))}${metric('Route', time(r.minutes))}${metric('Sur site', dur(r.work))}${metric('Route + visites', r.incomplete ? 'Incomplet' : dur(r.work + r.minutes))}</div>
    <div class="rt-summary">${['Maintenance', 'Installation', 'Dépannage']
      .filter((k) => work(k))
      .map((k) => `${k} ${dur(work(k))}`)
      .join(' · ')} · Hors temps d’attente</div>
    <div class="rt-overview"><div>
-     ${CarteTournee.render(r)}
-     <p class="rt-caption">${road ? 'Réseau routier IGN · sans trafic en direct.' : 'Estimation locale · sans calcul routier.'} ${base ? 'Aller-retour à l’agence inclus.' : 'Trajets entre sites uniquement.'}
-     ${hint ? 'Certains sites sont localisés à la commune ou sans position connue.' : ''}
+     ${CarteTournee.render({ ...r, demo: db.demo, maps: db.maps })}
+     <p class="rt-caption">${road ? 'Itinéraire en voiture · sans trafic en direct.' : db.demo ? 'Démonstration · estimation locale.' : estimated ? 'Les tronçons estimés sont en pointillés.' : ''} ${base ? 'Aller-retour à l’agence inclus.' : 'Trajets entre sites uniquement.'}
+     ${hint ? 'Vérifiez les adresses imprécises ou sans position.' : ''}
      ${legs.some((l) => l.urban) ? 'Trajet dans une même commune estimé à 3 km et 10 min.' : ''}
      ${r.incomplete ? 'Total indisponible. Complétez les positions GPS manquantes.' : ''}</p></div>
      <div class="rt-steps">${base ? `<b>Départ · Agence ${esc(base.city)}</b>` : ''}
@@ -188,7 +197,7 @@ const Tournees = (() => {
      <small>Par défaut, échéances à 7 jours près. Ajustez la sélection selon les accords clients. Une visite par site.</small>
      <div class="rt-buttons">${task('near', 'À 7 jours près')}${task('all', 'Tout sélectionner')}${task('none', 'Tout décocher')}</div>
      <div id="rt-choices"></div>
-     <div class="rt-note">${db.routing.mode === 'ign' ? 'Calcul IGN entre positions GPS, jusqu’à 10 points précis.' : 'Calcul local approximatif.'} ${db.routing.base ? 'Départ et retour à l’agence.' : 'Départ au premier site et fin au dernier.'}</div>
+     <div class="rt-note">${db.demo ? 'Estimation locale en démonstration.' : 'Trajets en voiture entre positions vérifiées. Jusqu’à 90 trajets non mémorisés.'} ${db.routing.base ? 'Départ et retour à l’agence.' : 'Départ au premier site et fin au dernier.'}</div>
      <div class="error"></div><div class="actions">${btn('close', 'Annuler')}${submit('Calculer la proposition')}</div></form>`,
       null,
       'wide',
@@ -213,11 +222,16 @@ const Tournees = (() => {
         .map((j) => {
           const c = site(j),
             k = byId('contracts', j.contractId);
-          const disabled = occupied.has(j.clientId)
-            ? 'Déjà prévu ce jour'
-            : k && !inForce(k, day)
-              ? 'Hors contrat'
-              : '';
+          const disabled =
+            !db.demo && c?.lat == null
+              ? 'Position à vérifier'
+              : !db.demo && c?.country && c.country !== 'FR' && !db.maps?.foreignRoutes
+                ? 'Service routier non configuré'
+                : occupied.has(j.clientId)
+                  ? 'Déjà prévu ce jour'
+                  : k && !inForce(k, day)
+                    ? 'Hors contrat'
+                    : '';
           const chosen =
             !disabled &&
             (mode === 'restore'
@@ -230,7 +244,7 @@ const Tournees = (() => {
             n++;
           }
           return `<label class="rt-choice"><input type="checkbox" value="${esc(j.id)}" ${chosen ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
-       <span><b>${siteName(j)}</b><small>${esc(c?.city)} · ${format(j.date)} ${disabled ? ' · ' + disabled : c?.lat == null ? ' · Commune' : ' · GPS'}</small></span>
+       <span><b>${siteName(j)}</b><small>${esc(c?.city)} · ${format(j.date)} ${disabled ? ' · ' + disabled : c?.lat == null || c.precision === 'city' ? ' · Commune' : c.precision === 'street' ? ' · Rue' : ' · GPS'}</small></span>
        <b>${dur(j.duration)}</b></label>`;
         })
         .join('');

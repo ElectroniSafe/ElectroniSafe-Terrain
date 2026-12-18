@@ -38,6 +38,55 @@
   filter: invert(1) hue-rotate(180deg) saturate(0.75);
   opacity: 0.31;
 }
+.ct-map image.ct-tile {
+  opacity: 0.84;
+}
+.ct-tiles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background-color: #edf6fa;
+  background-image:
+    linear-gradient(#51829820 1px, transparent 1px), linear-gradient(90deg, #51829820 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.ct-tiles img.ct-tile {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  max-width: none;
+}
+.ct-credit {
+  display: block;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: right;
+  overflow-wrap: anywhere;
+  color: var(--sub);
+  margin-top: 4px;
+}
+.ct-credit.ct-warning {
+  color: #ffba68;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 720;
+}
+.ct-tiles .ct-credit {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  z-index: 1;
+  padding: 3px 7px;
+  background: #fffffff2;
+  border-radius: 6px 0 0;
+  color: #152943;
+}
+.ct-tiles .ct-warning {
+  color: #8c3709;
+  background: #fff3d4;
+}
 .ct-grid {
   stroke: #518298;
   stroke-opacity: 0.13;

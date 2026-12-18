@@ -16,6 +16,7 @@ Terrain fonctionne sans abonnement avec **un responsable et trois techniciens ac
 |---|---|
 | `envoi_auto` | Permet l’envoi automatique d’un rapport à la clôture si le [relais SMTP](RAPPORTS.md) est configuré, le site autorisé et le destinataire vérifié. |
 | `techniciens_illimites` | Lève le plafond de techniciens actifs. Le compte du responsable reste unique. |
+| `cartographie_europe` | Emplacement réservé pour les services ElectroniSafe dans l’Union européenne. L’adresse de l’éditeur est vide. Même activée, l’option laisse les [fournisseurs de l’installateur](TOURNEES.md) en place. |
 | `multi_agences` | Réservée à une évolution, sans effet. |
 | `export_compta` | Réservée à une évolution, sans effet. |
 | `espace_client` | Réservée à une évolution, sans effet. |

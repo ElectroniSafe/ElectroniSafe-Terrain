@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { Script } = require('node:vm');
+const CarteTournee = require('../public/carte');
 
 const source = new Script(readFileSync(require.resolve('../public/positions'), 'utf8') + '\nPositions;');
 function ui(options = {}) {
@@ -10,6 +11,7 @@ function ui(options = {}) {
     admin: true,
     editing: false,
     db: { demo: true },
+    CarteTournee,
     icon: () => '',
     esc: (s) => String(s).replaceAll('<', '&lt;'),
     join: (...values) => values.filter(Boolean).join(' · '),
@@ -45,7 +47,7 @@ test('pays, précision, origine, date et alerte selon la qualité de l’adresse
   assert.doesNotMatch(ui({ admin: false }).fields(site), /name="lat"|tabindex="0"/);
 });
 
-function fixture() {
+function fixture(options = {}) {
   const controls = Object.fromEntries(
     ['lat', 'lng', 'country', 'address', 'city', 'zip'].map((k) => [
       k,
@@ -77,7 +79,7 @@ function fixture() {
     dataset: {},
     querySelector: () => ({ querySelector: (k) => nodes[k], querySelectorAll: () => [{}, {}] }),
   };
-  const api = ui();
+  const api = ui(options);
   const read = () => {
     const body = { ...site };
     api.read(body, host);
@@ -92,6 +94,45 @@ test('la carte indicative ne devient jamais une position enregistrée implicitem
   assert.equal(pin.hidden, true);
   assert.match(nodes['.pos-value'].textContent, /indicative/);
   assert.deepEqual(read(), { id: 's', country: 'FR' });
+});
+
+test('mini-carte locale en démo et tuiles françaises via Terrain en service normal', () => {
+  const demo = fixture();
+  demo.mount({ ...site, lat: 45.57, lng: 5.92 });
+  const local = demo.nodes['.pos-ground'].innerHTML;
+  assert.match(local, /savoie\.svg/);
+  assert.doesNotMatch(local, /api\/tiles|https?:/);
+  const production = fixture({ db: { demo: false } });
+  production.mount(site);
+  const plan = production.nodes['.pos-ground'].innerHTML;
+  assert.match(plan, /src="\/api\/tiles\/FR\/15\//);
+  assert.doesNotMatch(plan, /savoie\.svg|https?:/);
+  assert.equal(production.nodes['.pos-marker'].style.left, '180px');
+});
+
+test('hors France, avertissement sans configuration et fournisseurs déclarés par le serveur', () => {
+  const form = fixture({ db: { demo: false, maps: {} } });
+  form.mount(site);
+  form.controls.country.value = 'it';
+  form.controls.country.change();
+  assert.match(form.nodes['.pos-info'].innerHTML, /Aucun service d’adresses.*Placez le repère/);
+  assert.doesNotMatch(form.nodes['.pos-ground'].innerHTML, /api\/tiles|https?:/);
+  const options = {
+    db: {
+      demo: false,
+      maps: { foreignSearch: true, foreignTiles: true, foreignAttribution: 'Fond de test' },
+    },
+  };
+  const ready = fixture(options);
+  ready.controls.country.value = 'IT';
+  ready.mount({ ...site, country: 'IT' });
+  const ground = ready.nodes['.pos-ground'].innerHTML;
+  assert.match(ground, /src="\/api\/tiles\/IT\/15\//);
+  assert.match(ground, /Fond de test/);
+  for (const name of ['Photon', 'Nominatim']) {
+    const markup = ui(options).panel({ ...site, country: 'IT', geoSource: name.toLowerCase() });
+    assert.ok(markup.includes(name));
+  }
 });
 
 test('déplacement du repère à la souris ou au clavier, correction et changement d’adresse', () => {

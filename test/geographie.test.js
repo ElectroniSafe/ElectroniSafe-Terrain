@@ -56,7 +56,7 @@ test('géocodage ponctuel, aucune propriété supplémentaire transmise à l’�
   });
   assert.deepEqual(result, [{ label: 'Place de la Mairie', lat: a.lat, lng: a.lng }]);
 });
-test('calcul routier dans chaque sens, coordonnées seules et estimation des tronçons sans GPS', async () => {
+test('calcul routier dans chaque sens, coordonnées seules et précision à la commune', async () => {
   const calls = [];
   const city = geo.position({ city: 'Chambéry' });
   const leg = await geo.network(
@@ -85,26 +85,25 @@ test('calcul routier dans chaque sens, coordonnées seules et estimation des tro
       });
     },
   );
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 6);
   assert.equal(leg(a, b).minutes, 45);
   assert.equal(leg(b, a).minutes, 49);
-  assert.equal(leg(b, city).path, undefined);
+  assert.equal(leg(b, city).path.length, 2);
   const trip = describe([b], a, leg);
   assert.equal(trip.minutes, 94);
   assert.equal(trip.km, 104.5);
   assert.equal(trip.legs[0].path.length, 2);
 });
 test('les erreurs de service ne se transforment pas en distances routières fictives', async () => {
-  await assert.rejects(
-    geo.network(
-      [a, b],
-      'ign',
-      false,
-      () => {},
-      async () => ok({ distance: 0, duration: 0 }),
-    ),
-    { status: 503 },
+  const fallback = await geo.network(
+    [a, b],
+    'ign',
+    false,
+    () => {},
+    async () => ok({ distance: 0, duration: 0 }),
   );
+  assert.equal(fallback(a, b).estimated, true);
+  assert.equal(fallback(a, b).path, undefined);
   await assert.rejects(
     geo.network(
       [a, b],

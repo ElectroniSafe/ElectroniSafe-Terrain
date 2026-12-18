@@ -7,7 +7,13 @@ const Positions = (() => {
     manual: 'Repère manuel',
     unknown: 'Position inconnue',
   };
-  const sources = { ign: 'IGN', manual: 'Saisie manuelle', none: 'Aucun résultat' };
+  const sources = {
+    ign: 'IGN',
+    photon: 'Photon',
+    nominatim: 'Nominatim',
+    manual: 'Saisie manuelle',
+    none: 'Aucun résultat',
+  };
   const valid = (p) =>
     Number.isFinite(p?.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p?.lng) && Math.abs(p.lng) <= 180;
   const precision = (o) =>
@@ -35,6 +41,21 @@ const Positions = (() => {
   }
   function info(o, writing, pending = false, manual = false) {
     const level = manual ? 'manual' : precision(o);
+    if (
+      !db.demo &&
+      o.country &&
+      o.country !== 'FR' &&
+      !db.maps?.foreignSearch &&
+      !manual &&
+      (pending || level === 'unknown')
+    ) {
+      const help = !admin
+        ? 'Demandez au responsable de placer le repère.'
+        : writing
+          ? 'Placez le repère sur la carte ou saisissez les coordonnées.'
+          : 'Ouvrez « Modifier » pour placer le repère ou saisir les coordonnées.';
+      return `<div class="pos-quality pos-caution"><b>Aucun service d’adresses configuré pour ce pays.</b><small>${help}</small></div>`;
+    }
     if (pending && !manual)
       return '<small>La position sera calculée à l’enregistrement de cette adresse.</small>';
     const when = Date.parse(o.geoDate);
@@ -50,7 +71,7 @@ const Positions = (() => {
       message =
         level === 'unknown'
           ? o.country && o.country !== 'FR'
-            ? 'Aucune position disponible pour ce pays.'
+            ? 'Adresse non localisée dans ce pays.'
             : 'Adresse non localisée au numéro.'
           : 'La position est approximative.';
     if (message) {
@@ -103,20 +124,8 @@ const Positions = (() => {
     Object.assign(obj, point, { manualPosition: true });
   }
 
-  // Coordonnées en pixels de la carte mondiale au niveau de zoom choisi.
+  const { project, unproject } = CarteTournee;
   const clip = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  function project({ lat, lng }, zoom) {
-    const size = 256 * 2 ** zoom;
-    const rad = (clip(lat, -85.05112878, 85.05112878) * Math.PI) / 180;
-    return { x: ((lng + 180) / 360) * size, y: ((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * size };
-  }
-  function unproject({ x, y }, zoom) {
-    const size = 256 * 2 ** zoom;
-    return {
-      lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * clip(y / size, 0, 1)))) * 180) / Math.PI,
-      lng: clip(x / size, 0, 1) * 360 - 180,
-    };
-  }
   function localPlan({ lat, lng, zoom, width, height }) {
     const center = project({ lat, lng }, zoom);
     const a = project({ lat: 45.67175, lng: 5.7735 }, zoom);
@@ -146,6 +155,7 @@ const Positions = (() => {
     const [plus, minus] = panel.querySelectorAll('.pos-zoom button');
     const f = host.elements;
     const editable = f && admin;
+    const country = () => (f ? countryCode(f.country.value) : o.country || 'FR');
     const address = () =>
       f &&
       ['address', 'zip', 'city', 'country']
@@ -164,7 +174,9 @@ const Positions = (() => {
       marker.hidden = !point;
       if (point) {
         const p = project(point, zoom);
-        marker.style.left = map.clientWidth / 2 + p.x - c.x + 'px';
+        const world = 256 * 2 ** zoom;
+        const dx = p.x - c.x;
+        marker.style.left = map.clientWidth / 2 + dx - world * Math.round(dx / world) + 'px';
         marker.style.top = map.clientHeight / 2 + p.y - c.y + 'px';
       }
       value.textContent = point
@@ -173,18 +185,28 @@ const Positions = (() => {
           ? 'Vue indicative de la commune · aucun repère enregistré.'
           : 'Vue indicative · aucun repère sélectionné.';
     }
+    let previous;
     function draw() {
       const width = map.clientWidth,
         height = map.clientHeight;
       if (!width) return;
-      ground.innerHTML = localPlan({ ...center, zoom, width, height });
+      const frame = { ...center, zoom, width, height, country: country() };
+      const key = JSON.stringify(frame);
+      if (previous !== key) {
+        previous = key;
+        ground.innerHTML = db.demo
+          ? localPlan(frame)
+          : /^[A-Z]{2}$/.test(frame.country)
+            ? CarteTournee.tuiles({ ...frame, demo: db.demo, maps: db.maps })
+            : '';
+      }
       plus.disabled = zoom >= 18;
-      minus.disabled = zoom <= 2;
+      minus.disabled = zoom <= 0;
       place();
     }
     function refreshStatus() {
       panel.querySelector('.pos-info').innerHTML = info(
-        o,
+        { ...o, country: country() },
         !!f,
         !!f && (!o.id || last !== initial),
         host.dataset.position === 'manual',
@@ -201,7 +223,7 @@ const Positions = (() => {
       delete host.dataset.position;
       point = last === initial && valid(o) ? { lat: o.lat, lng: o.lng } : null;
       const hint = last === initial && valid(o.geoHint) ? o.geoHint : null;
-      const france = (f ? countryCode(f.country.value) : o.country || 'FR') === 'FR';
+      const france = country() === 'FR';
       center = point || hint || (france ? { lat: 46.5, lng: 2.5 } : { lat: 25, lng: 0 });
       zoom = point ? initialZoom() : hint ? 13 : france ? 5 : 2;
       inputs();
@@ -210,7 +232,7 @@ const Positions = (() => {
     }
     function changeZoom(n) {
       center = point || center;
-      zoom = clip(zoom + n, 2, 18);
+      zoom = clip(zoom + n, 0, 18);
       draw();
     }
     plus.onclick = () => changeZoom(1);
@@ -247,7 +269,8 @@ const Positions = (() => {
       }
       draw();
     }
-    f.lat.oninput = f.lng.oninput = numeric;
+    f.lat.oninput = f.lng.oninput = changed;
+    f.lat.onchange = f.lng.onchange = numeric;
     function move(p) {
       point = { lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) };
       inputs();

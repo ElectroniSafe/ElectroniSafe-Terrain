@@ -1,6 +1,6 @@
 'use strict';
 
-// Le rendu est autonome et ne demande aucune tuile à un service distant.
+// Les seules images demandées par le navigateur proviennent du serveur Terrain.
 const CarteTournee = (() => {
   const valid = (p) =>
     Number.isFinite(p?.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p?.lng) && Math.abs(p.lng) <= 180;
@@ -15,9 +15,115 @@ const CarteTournee = (() => {
   const xy = (p) => `${round(p.x)},${round(p.y)}`;
   const key = (name) => name.trim().toLocaleLowerCase('fr');
 
-  // Projection locale nord en haut. On ajuste le cadre aux arrêts et aux tracés
-  // routiers connus, indépendamment des communes voisines proposées en repères.
-  function frame(points, width, height) {
+  // Pixels du fond Web Mercator, origine au nord-ouest de la matrice de tuiles.
+  const world = (zoom) => 256 * 2 ** zoom;
+  const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
+  const wrap = (n, length) => ((n % length) + length) % length;
+  function project({ lat, lng }, zoom) {
+    const size = world(zoom);
+    const phi = (clamp(lat, -85.05112878, 85.05112878) * Math.PI) / 180;
+    return {
+      x: ((lng + 180) * size) / 360,
+      y: clamp(((1 - Math.asinh(Math.tan(phi)) / Math.PI) * size) / 2, 0, size),
+    };
+  }
+  function unproject({ x, y }, zoom) {
+    const size = world(zoom);
+    return {
+      lng: (wrap(x, size) * 360) / size - 180,
+      lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * clamp(y / size, 0, 1)))) * 180) / Math.PI,
+    };
+  }
+  function source(country, demo, maps) {
+    if (demo) return { demo: true };
+    const code = String(country || 'FR').toUpperCase();
+    if (code === 'FR') return { code, credit: 'Plan IGN · © IGN' };
+    if (maps?.foreignTiles !== true || !/^[A-Z]{2}$/.test(code))
+      return { warning: 'Aucun fond routier configuré hors de France.' };
+    return { code, credit: maps.foreignAttribution || 'Fond cartographique configuré par l’entreprise' };
+  }
+  function attribution(provider) {
+    if (provider.demo) return '';
+    return `<span class="ct-credit${provider.warning ? ' ct-warning' : ''}">${esc(provider.warning || provider.credit)}</span>`;
+  }
+  function tiles({ center, zoom, factor = 1, width, height }, provider, svg) {
+    if (!provider.code) return '';
+    const count = 2 ** zoom,
+      side = 256 * factor;
+    const left = center.x * factor - width / 2,
+      top = center.y * factor - height / 2;
+    const right = Math.ceil((left + width) / side),
+      bottom = Math.min(count, Math.ceil((top + height) / side));
+    let result = '';
+    for (let i = Math.floor(left / side); i < right; i++) {
+      for (let j = Math.max(0, Math.floor(top / side)); j < bottom; j++) {
+        const src = `/api/tiles/${provider.code}/${zoom}/${wrap(i, count)}/${j}.png`;
+        const x = i * side - left,
+          y = j * side - top;
+        result += svg
+          ? `<image class="ct-tile" href="${src}" x="${x}" y="${y}" width="${side}" height="${side}" preserveAspectRatio="none"/>`
+          : `<img class="ct-tile" alt="" draggable="false" referrerpolicy="no-referrer" src="${src}" width="256" height="256" style="left:${x}px;top:${y}px">`;
+      }
+    }
+    return result;
+  }
+
+  // Mini-carte de fiche : même origine et même zoom que le repère déplaçable.
+  function tuiles({ lat, lng, zoom, width, height, country, demo, maps }) {
+    if (
+      !valid({ lat, lng }) ||
+      !Number.isInteger(zoom) ||
+      zoom < 0 ||
+      zoom > 18 ||
+      ![width, height].every((n) => Number.isFinite(n) && n > 0 && n <= 4096)
+    )
+      return '';
+    const provider = source(country, demo, maps);
+    const center = project({ lat, lng }, zoom);
+    return `<div class="ct-tiles">${tiles({ center, zoom, width, height }, provider, false)}${attribution(provider)}</div>`;
+  }
+
+  // Le cadre inclut tous les sommets des trajets, y compris les détours entre
+  // deux sites proches. Le zoom de tuile reste entier, l'échelle SVG est continue.
+  function roadFrame(points, width, height) {
+    const origin = project(points[0], 0).x;
+    const unwrap = (x) => origin + wrap(x - origin + 128, 256) - 128;
+    let left = Infinity,
+      top = Infinity,
+      right = -Infinity,
+      bottom = -Infinity;
+    for (const point of points) {
+      const { x, y } = project(point, 0);
+      left = Math.min(left, unwrap(x));
+      right = Math.max(right, unwrap(x));
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+    const pixels = Math.min((width - 144) / (right - left), (height - 138) / (bottom - top), 2 ** 18);
+    const zoom = clamp(Math.round(Math.log2(pixels)), 0, 18);
+    const factor = pixels / 2 ** zoom;
+    const center = { x: ((left + right) / 2) * 2 ** zoom, y: ((top + bottom) / 2) * 2 ** zoom };
+    const latitude = (unproject(center, zoom).lat * Math.PI) / 180;
+    const scale = (pixels * 256) / (2 * Math.PI * 6378.137 * Math.cos(latitude));
+    return {
+      center,
+      zoom,
+      factor,
+      width,
+      height,
+      scale,
+      project(point) {
+        const { x, y } = project(point, 0);
+        return {
+          x: width / 2 + (unwrap(x) - (left + right) / 2) * pixels,
+          y: height / 2 + (y - (top + bottom) / 2) * pixels,
+        };
+      },
+    };
+  }
+
+  // La démonstration conserve sa projection locale sans requêtes de tuiles.
+  function localFrame(points, width, height) {
     const origin = points[0].lng;
     const longitude = (lng) => ((lng - origin + 540) % 360) - 180;
     let south = 90,
@@ -45,15 +151,18 @@ const CarteTournee = (() => {
     return { project, scale, width, height };
   }
 
-  function backdrop({ project, scale, width, height }) {
+  function demoImage({ project, width, height }) {
     // Recadrage du fond local IGN selon CARTE.md, uniquement en zone couverte.
     const nw = project({ lng: 5.7735, lat: 45.67175 });
     const se = project({ lng: 6.0465, lat: 45.53525 });
     const local = nw.x <= 0 && nw.y <= 0 && se.x >= width && se.y >= height && se.x <= width * 5;
-    const image = local
+    return local
       ? `<image class="ct-relief" href="/savoie.svg#tournee" x="${round(nw.x)}" y="${round(nw.y)}" width="${round(se.x - nw.x)}" height="${round(se.y - nw.y)}" preserveAspectRatio="none"/>`
       : '';
-
+  }
+  function backdrop(bounds, provider) {
+    const { scale, width, height } = bounds;
+    const image = provider.demo ? demoImage(bounds) : tiles(bounds, provider, true);
     // Une maille correspond à la longueur indiquée par la barre d'échelle.
     const ideal = 88 / scale;
     const unit = 10 ** Math.floor(Math.log10(ideal));
@@ -63,7 +172,7 @@ const CarteTournee = (() => {
     let grid = '';
     for (let x = (width / 2) % interval; x < width; x += interval) grid += `M${round(x)} 0V${height}`;
     for (let y = (height / 2) % interval; y < height; y += interval) grid += `M0 ${round(y)}H${width}`;
-    return `${image}<path class="ct-grid" d="${grid}"/>
+    return `<path class="ct-grid" d="${grid}"/>${image}
       <g class="ct-compass" transform="translate(${width - 27} 25)">
         <text y="0">N</text><path d="M0 5 8 26 0 21 -8 26Z"/><path fill="#5593ad" d="M0 5 8 26 0 21Z"/>
       </g>
@@ -181,7 +290,8 @@ const CarteTournee = (() => {
     return result;
   }
 
-  function view(sites, routes, towns, points, compact) {
+  function view(sites, routes, towns, points, compact, provider) {
+    const frame = provider.demo ? localFrame : roadFrame;
     const bounds = frame(points, compact ? 348 : 720, compact ? 306 : 330);
     const { width, height, project } = bounds;
     const reserved = [
@@ -196,11 +306,11 @@ const CarteTournee = (() => {
       })
       .join('');
     return `<svg class="${compact ? 'ct-compact' : 'ct-wide'}" viewBox="0 0 ${width} ${height}" aria-hidden="true">
-      ${backdrop(bounds)}${roads}${places(sites, towns, bounds, reserved)}${pins}
+      ${backdrop(bounds, provider)}${roads}${places(sites, provider.code ? [] : towns, bounds, reserved)}${pins}
     </svg>`;
   }
 
-  function render({ stops = [], base, legs = [], towns = [] }) {
+  function render({ stops = [], base, legs = [], towns = [], demo = false, maps }) {
     const sites = [];
     const lookup = new Map();
     for (const [i, s] of stops.entries()) {
@@ -224,15 +334,20 @@ const CarteTournee = (() => {
       sites.unshift(depot);
       lookup.set('base', depot);
     }
+    // Une tournée transfrontalière requiert aussi le fond hors France.
+    const foreign = sites.find((s) => s.country && String(s.country).toUpperCase() !== 'FR');
+    const provider = source(foreign?.country, demo, maps);
     const routes = [];
     const points = [...sites];
-    for (const { from, to, path } of legs) {
+    for (const { from, to, path, km, estimated: fallback } of legs) {
+      if (km === null) continue;
       const a = lookup.get(from),
         b = lookup.get(to);
       if (!a || !b) continue;
       const shape = Array.isArray(path) ? path.map((pair) => ({ lng: pair?.[0], lat: pair?.[1] })) : [];
-      const estimated = shape.length < 2 || !shape.every(valid);
-      const line = estimated ? [a, b] : shape;
+      const hasPath = shape.length >= 2 && shape.every(valid);
+      const estimated = !!fallback || !hasPath;
+      const line = hasPath ? shape : [a, b];
       for (const p of line) points.push(p);
       routes.push({ line, estimated, proposed: a.proposed || b.proposed });
     }
@@ -241,10 +356,26 @@ const CarteTournee = (() => {
       ? `<figcaption>${missing === 1 ? 'Un arrêt sans position n’est pas représenté.' : `${missing} arrêts sans position ne sont pas représentés.`}</figcaption>`
       : '';
     return `<figure class="ct-frame"><div class="ct-map" role="img" aria-label="${esc('Tournée · ' + title)}">
-      ${view(sites, routes, towns, points, false)}${view(sites, routes, towns, points, true)}
-    </div>${notice}</figure>`;
+      ${view(sites, routes, towns, points, false, provider)}${view(sites, routes, towns, points, true, provider)}
+    </div>${attribution(provider)}${notice}</figure>`;
   }
 
-  return { render };
+  // Une panne de fond de carte ne masque ni le tracé ni les repères.
+  if (typeof document !== 'undefined')
+    document.addEventListener(
+      'error',
+      ({ target }) => {
+        if (!target.classList?.contains('ct-tile')) return;
+        const label = target.closest('.ct-frame,.ct-tiles')?.querySelector('.ct-credit');
+        if (label && !label.classList.contains('ct-warning')) {
+          label.classList.add('ct-warning');
+          label.append(' · Fond routier incomplet ou indisponible.');
+        }
+        target.remove();
+      },
+      true,
+    );
+
+  return { render, project, unproject, tuiles };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = CarteTournee;

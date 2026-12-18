@@ -223,3 +223,63 @@ for (const demo of [true, false])
     const { add } = await setup(t, undefined, demo);
     assert.equal((await add()).precision, 'unknown');
   });
+
+test('production : le mode routier est automatique, les trajets sont réutilisés et une sélection invalide ne sort pas', async (t) => {
+  let count = 0;
+  const { boss, add } = await setup(
+    t,
+    async () => {
+      count++;
+      return {
+        ok: true,
+        json: async () => ({
+          distanceUnit: 'kilometer',
+          timeUnit: 'minute',
+          distance: 15,
+          duration: 20,
+          geometry: {
+            coordinates: [
+              [5.7, 45.55],
+              [5.8, 45.56],
+              [5.9, 45.57],
+            ],
+          },
+        }),
+      };
+    },
+    false,
+  );
+  const { me, routing } = await boss('state');
+  assert.equal(routing.mode, 'road');
+  const day = { userId: me.id, date: '2099-02-04' };
+  const pending = [];
+  for (const [i, lng] of [5.7, 5.9, 6.1].entries()) {
+    const site = await add({
+      name: 'Test ' + i,
+      country: i === 2 ? 'CH' : 'FR',
+      manualPosition: true,
+      lat: 45.55 + i * 0.01,
+      lng,
+    });
+    const result = await boss('jobs', {
+      ...day,
+      userId: i === 2 ? null : day.userId,
+      clientId: site.id,
+      time: ['08:30', '10:00', '13:00'][i],
+      duration: 45,
+      type: 'Maintenance',
+      status: 'planned',
+    });
+    if (i === 2) pending.push(result.id);
+  }
+  await boss('routes/preview', { ...day, ids: pending, start: '08:00', end: '17:00', limit: 4 }, 409);
+  assert.equal(count, 0);
+  for (let i = 0; i < 2; i++) {
+    const route = await boss('routes/day', day);
+    assert.equal(route.km, 15);
+    assert.equal(route.minutes, 20);
+    assert.equal(route.legs[0].path.length, 3);
+    assert.equal(route.foreignWarning, false);
+  }
+  assert.equal(count, 1);
+});

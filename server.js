@@ -28,6 +28,7 @@ function createServer({
   publicOrigin = null,
   mailTransport = null,
   automation = null,
+  mapEnv = process.env,
   mapFetch = demo ||
   process.env.NODE_TEST_CONTEXT ||
   process.env.NODE_ENV === 'test' ||
@@ -48,7 +49,11 @@ function createServer({
   }
   const auth = sessions(database.db, demo, !!publicOrigin, !!automation);
   const security = require('./lib/securite').security({ database, auth, demo, signedIn });
-  const cartography = { database, signedIn, security, fetcher: mapFetch };
+  const services = () =>
+    require('./lib/europe').configure(mapEnv, database.licence?.has('cartographie_europe'));
+  const cache = require('./lib/cache-trajets').cache(database.db);
+  const cartography = { database, signedIn, security, fetcher: mapFetch, services, cache };
+  const tiles = require('./lib/tuiles').service(cartography);
   const routing = require('./lib/routes').service(cartography);
   const reports = require('./lib/rapports').service({ database, demo, signedIn, security, mailTransport });
   const retention = require('./lib/conservation').conservation({ database, security, signedIn, reports });
@@ -100,6 +105,7 @@ function createServer({
     }
     return {
       ...view,
+      maps: me ? services().public : undefined,
       routing: me?.role === 'admin' ? require('./lib/routes').settings(database) : undefined,
       permissions: me?.role === 'admin' ? rights.config(database) : undefined,
       retention: me?.role === 'admin' ? retention.plan() : undefined,
@@ -209,7 +215,7 @@ function createServer({
       const actor = signedIn(req);
       ensure(actor.id === before.id, 403, 'Le compte actif a changé.');
       const address = siteAddress(database, actor, method, id, body);
-      if (address) position = await positions.locate(address, mapFetch);
+      if (address) position = await positions.locate(address, mapFetch, services().search);
     }
     if (table === 'users') {
       ensure(before.role === 'admin', 403, 'Accès refusé.');
@@ -248,6 +254,7 @@ function createServer({
     headers(res, !!publicOrigin);
     checkOrigin(req, publicOrigin);
     const pathname = req.url.split('?', 1)[0];
+    if (pathname.startsWith('/api/tiles/')) return tiles(req, res, pathname);
     if (pathname === '/api/positions/recalculate') return positions.recalculate(cartography, req, res);
     if (pathname.startsWith('/api/routes/')) return routing(req, res, pathname);
     if (pathname.startsWith('/api/droits/'))
@@ -348,6 +355,7 @@ function createServer({
     });
   });
   server.once('close', () => {
+    cache.stop();
     retention.stop();
     licence.stop();
     automation?.stop();

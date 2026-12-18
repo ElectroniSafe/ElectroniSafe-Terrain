@@ -175,7 +175,8 @@ test('trois techniciens libres, places payantes, illimité et aucune désactivat
   assert.throws(() => seat({ role: 'admin' }), { status: 403 });
   const dormant = seat({ active: false });
   assert.throws(() => seat({}, dormant), /Limite/);
-  activate(issuer.file({ technicians: 4, options: ['multi_agences'] }));
+  activate(issuer.file({ technicians: 4, options: ['multi_agences', 'cartographie_europe'] }));
+  assert(licence.has('cartographie_europe'));
   assert(!licence.has('envoi_auto'));
   seat({}, dormant);
   assert.throws(() => seat(), /Limite/);

@@ -523,6 +523,14 @@ function siteMap(jobs, expanded = false) {
         ),
       )
       .join('');
+  if (!db.demo && jobs.length)
+    return (
+      CarteTournee.render({
+        stops: jobs.map((j) => ({ ...customer(j), id: j.id })),
+        maps: db.maps,
+        demo: false,
+      }) + routes()
+    );
   if (!mapped.length) return routes() || empty('Pas de déplacement prévu');
   return `<div class="map"><div class="mapbg"></div>${mapped.map((j) => act('job:' + j.id, `<svg viewBox="0 0 32 40" width="31" height="39"><path d="M16 39C12 34 1 23 1 16a15 15 0 1 1 30 0c0 7-11 18-15 23Z" fill="currentColor" stroke="#071823" stroke-width="1.2"/><circle cx="16" cy="16" r="6.1" fill="#0b1c2a"/></svg>`, `pin ${color[j.status]} ${j.clientId}`, `${customer(j).name} · ${j.time}`)).join('')}
  <a class="credit" target="_blank" rel="noreferrer" href="https://www.data.gouv.fr/datasets/bd-carto-r-1">© IGN · BD CARTO</a></div>${legend}${expanded ? routes() : mapped.length < jobs.length ? btn('map', 'Tous les sites', 'list', 'link') : ''}`;
@@ -835,7 +843,7 @@ function settings() {
  <h3>Accès et sécurité</h3>${terrainSecurity.buttons()}${admin ? Droits.settings() : ''}${Conservation.settings()}${Licence.settings()}${TerrainMobile.menu()}
  <p>Stockage · ${db.encrypted ? 'Base et fichiers photo chiffrés' : 'Base non chiffrée'}${db.hosted ? ' · Terrain Pro Hébergé' : ''}</p>
  <h3>Affichage</h3><p>Les rendez-vous sont saisis en heure locale. Les alertes signalent les contrats à renouveler sous 30 jours, les piles de plus de deux ans et les remplacements à vérifier. Les seuils de consommation se règlent sur les équipements. Vérifiez la durée recommandée par le fabricant.</p>
- <h3>Confidentialité</h3><p>Les dossiers restent sur le serveur de votre entreprise. L’ouverture d’un itinéraire communique l’adresse au service de cartographie choisi. En production, Terrain transmet l’adresse française du site à l’IGN à sa création, lorsqu’elle change ou lors d’un recalcul demandé. Aucun déplacement du technicien n’est suivi. Si le responsable active le calcul routier IGN, les positions GPS concernées sont transmises à l’IGN pour les tournées.</p>
+ <h3>Confidentialité</h3><p>Les dossiers restent sur le serveur de votre entreprise. L’ouverture d’un itinéraire communique l’adresse au service de cartographie choisi. En production, Terrain transmet l’adresse française du site à l’IGN à sa création, lorsqu’elle change ou lors d’un recalcul demandé. Aucun déplacement du technicien n’est suivi. L’IGN reçoit les coordonnées des trajets français et les références des tuiles à afficher. Pour les autres pays, l’entreprise configure ses propres fournisseurs.</p>
  <h3>${db.hosted ? 'Terrain Pro Hébergé' : db.licence?.state === 'active' ? 'Terrain Pro' : 'Terrain Libre'}</h3>${db.hosted ? '<p>Envoi automatique · ' + (db.automaticReports ? 'Disponible pour les sites autorisés' : 'Licence ou messagerie à vérifier') + '</p>' : ''}<p>Version 0.3 · <a href="/LICENSE" target="_blank" rel="noreferrer">Licence AGPL-3.0</a>${db.sourceUrl === '/source.tar.gz' ? ` · <a href="${esc(db.sourceUrl)}" rel="noreferrer" target="_blank">Code source</a>` : ''}</p>`,
   );
 }
