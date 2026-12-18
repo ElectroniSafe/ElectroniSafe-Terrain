@@ -67,7 +67,25 @@
   margin-top: -3px;
 }
 .serial-scan .link {
-  min-height: 40px;
+  min-height: 44px;
+}
+.serial-live {
+  display: grid;
+  flex: 1 1 100%;
+  justify-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.serial-live video {
+  width: min(100%, 42vh, 330px);
+  aspect-ratio: 1;
+  border: 2px solid var(--mint);
+  border-radius: 14px;
+  object-fit: cover;
+  background: #04101e;
+}
+.serial-live button {
+  min-height: 42px;
 }
 .serial-scan span {
   font-size: 12px;
@@ -76,6 +94,10 @@
 }
 .serial-scan span:empty {
   display: none;
+}
+.serial-scan [role='status']:not(:empty) {
+  margin-top: 6px;
+  color: var(--mint);
 }
 label.field:has([name='serial']) {
   grid-column: 1/-1;

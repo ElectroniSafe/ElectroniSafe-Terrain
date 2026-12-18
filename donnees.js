@@ -44,7 +44,7 @@ function fingerprint(db) {
     sha.update(table);
     const order = table === 'settings' ? 'key' : 'id';
     for (const row of db.prepare(`SELECT * FROM ${table} ORDER BY ${order}`).iterate()) {
-      if (table === 'photos')
+      if (transfer.isImage(table))
         row.jpeg = createHash('sha256')
           .update(vault.photoBytes(db, row.id, row.jpeg))
           .digest('hex');

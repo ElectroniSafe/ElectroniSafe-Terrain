@@ -1,0 +1,119 @@
+.repl-editor [hidden],
+.repl-badge:empty,
+.repl-more:not(:has(button:not([hidden]))) {
+  display: none;
+}
+.repl-head {
+  padding: 14px;
+  margin: 14px 0;
+  border: 1px solid #255566;
+  border-radius: 12px;
+  background: #0c2536;
+}
+.repl-head > b,
+.repl-bulk,
+.repl-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.repl-head svg,
+.workline .info .repl-badge,
+[data-repl-live] {
+  color: var(--mint);
+}
+.repl-bulk,
+.repl-more {
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.repl-head > small,
+.repl-preset {
+  color: #b7c9dc;
+}
+.repl-head > small {
+  display: block;
+}
+[data-repl-live] {
+  margin-top: 6px;
+  font-weight: 720;
+  font-size: 13px;
+}
+.repl-head .checkbox,
+.repl-row .checkbox {
+  cursor: pointer;
+  font-size: 13px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.repl-head input[type='checkbox'],
+.repl-row input[type='checkbox'] {
+  margin: 0;
+  width: 19px;
+  height: 19px;
+}
+.repl-last {
+  display: inline-block;
+  margin-right: 14px;
+}
+.repl-warning {
+  display: block;
+  color: #ffda92;
+  margin: 8px 0;
+  font-weight: 650;
+}
+.repl-row + .repl-row {
+  border-top: 1px solid #253b54;
+}
+.repl-fields {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 76px) minmax(0, 1fr);
+  margin: 0 0 13px;
+}
+#work .repl-fields .field,
+#terrain-mobile .repl-fields .field {
+  margin: 0;
+}
+.repl-fields input {
+  padding-inline: 9px;
+  min-height: 44px;
+}
+.repl-more .link {
+  min-height: 40px;
+}
+.repl-text,
+.repl-report,
+.recap {
+  overflow-wrap: anywhere;
+}
+.repl-text {
+  display: block;
+  margin: 4px 0;
+}
+.repl-report {
+  margin: 18px 0;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  padding: 12px 15px 6px;
+}
+.repl-report > b {
+  color: var(--mint);
+  font-size: 15px;
+}
+.repl-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid var(--stroke);
+  margin-top: 6px;
+  padding: 6px 0 2px;
+  break-inside: avoid;
+}
+.repl-total strong {
+  white-space: nowrap;
+}
+.report .repl-report {
+  --stroke: #d3dee9;
+  --mint: #06765a;
+}

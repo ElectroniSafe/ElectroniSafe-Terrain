@@ -1,5 +1,9 @@
 # Clôture et remise des rapports
 
+## Consommables et matériel
+
+La version 0.3 imprime les quantités déclarées sur chaque appareil et un total par type et référence. Une ancienne case cochée sans quantité n’entre pas dans le calcul. La ligne de [remplacement d’un appareil](MATERIEL.md) reprend automatiquement les deux références, les numéros de série, le lieu et le motif. Un changement de SIM renseigné sur l’appareil en place ajoute uniquement la fin du numéro à la note automatique.
+
 ## Sur le téléphone
 
 1. Démarrer l’intervention depuis le planning. Remplir le détail des travaux et sélectionner les photographies. Réserver les clichés aux équipements, sans personne, code, identifiant ni écran de surveillance. Après vérification des lignes, rédiger la conclusion.

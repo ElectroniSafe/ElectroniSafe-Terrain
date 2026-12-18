@@ -21,7 +21,7 @@ function mission(id) {
        }`
      : `${Temps.timer(j)}<form id="work"><div class="panelHead"><h3>Travaux par équipement</h3>${btn('install', 'Ajouter', 'plus', 'link')}</div>
  <p>Ne photographiez que le matériel, sans visage, écran ni code d’accès. Les photos seront jointes au rapport.</p>
- <div id="lines">${
+ <div id="lines">${Remplacements.heading(forSite('equipment', j.clientId), j.lines)}${
    forSite('equipment', j.clientId)
      .map((e) => lineForm(e))
      .join('') || empty('Ajoutez un équipement pour détailler les travaux.')
@@ -37,6 +37,7 @@ function mission(id) {
   );
   if (j.status === 'active') {
     Temps.bind(j);
+    Remplacements.bind($('#lines'));
     onSubmit($('#work'), async () => saveWork(true));
     for (const input of $$('#work input[type=file]')) input.onchange = () => addPhotos(input);
   }
@@ -51,10 +52,11 @@ function lineFor(id) {
 }
 function lineForm(e) {
   const line = lineFor(e.id);
-  return `<details class="workline" data-equip="${e.id}"${line.action || line.battery || line.photos.length ? ' open' : ''}>
- <summary><span class="tile blue">${icon(e.kind === 'Vidéo' ? 'cctv' : 'siren')}</span><span class="info"><b>${esc(e.name)}</b><small>${join(e.brand, e.model, e.serial, e.location)}</small></span>${icon('chevron-down')}</summary>
- ${e.battery ? `<small>Dernières piles · ${format(e.battery)}</small>` : ''}
- ${field('action-' + e.id, 'Travail effectué', line.action, 'area', 'maxlength="5000"')}${check('battery-' + e.id, 'Piles remplacées', line.battery)}
+  return `<details class="workline" data-equip="${e.id}"${line.action || line.replacement || line.battery || line.changes?.length || line.photos.length ? ' open' : ''}>
+ <summary><span class="tile blue">${icon(e.kind === 'Vidéo' ? 'cctv' : 'siren')}</span><span class="info"><b>${esc(e.name)}</b><small>${join(e.brand, e.model, e.serial, e.location)}</small><small class="repl-badge"></small></span>${icon('chevron-down')}</summary>
+ ${Remplacements.dates(e)}
+ ${Materiel.remplacer(e, line)}
+ ${field('action-' + e.id, 'Travail effectué', line.action, 'area', 'maxlength="5000"')}${Remplacements.controls(e, line, 'battery-' + e.id)}
  <div class="photos" id="photos-${e.id}">${previews(line)}</div>
  <div class="directions"><label class="btn slim">${icon('camera')}Prendre une photo<input type="file" data-id="${e.id}" accept="image/*" capture="environment" hidden></label>
  <label class="btn slim">${icon('image')}Galerie<input type="file" data-id="${e.id}" accept="image/*" multiple hidden></label></div>
@@ -110,6 +112,7 @@ async function addPhotos(input) {
 async function saveWork(done = false, adding = false, sign = false) {
   if (processing) throw Error('Une photo est en cours de traitement.');
   const form = $('#work');
+  const { records } = Remplacements.collect(form);
   if (!form.reportValidity()) return;
   if (done && !form.elements.summary.value.trim()) {
     form.elements.summary.focus();
@@ -125,9 +128,9 @@ async function saveWork(done = false, adding = false, sign = false) {
     .map((l) => ({
       ...l,
       action: form.elements['action-' + l.equipmentId].value.trim(),
-      battery: form.elements['battery-' + l.equipmentId].checked,
+      ...records.get(l.equipmentId),
     }))
-    .filter((l) => l.action || l.battery || l.photos.length);
+    .filter((l) => l.action || l.replacement || l.changes.length || l.photos.length);
   if (done && form.elements.autoSend?.checked) record.autoRecipient = customer(record).email;
   if (done && sign) return Rapports.review(record);
   if (
@@ -140,8 +143,9 @@ async function saveWork(done = false, adding = false, sign = false) {
     return;
   await mutate('jobs', record, record.id);
   editing = false;
+  if (typeof adding === 'function') return adding();
   if (adding) {
-    edit('equipment', '', record.clientId, {}, () => mission(record.id));
+    edit('equipment', '', record.clientId, { installJobId: record.id }, () => mission(record.id));
   } else {
     mission(record.id);
     if (!done) toast('Intervention enregistrée');
@@ -163,11 +167,14 @@ function report(j) {
    .map((l) => {
      const e = snap.equipment.find((e) => e.id === l.equipmentId);
      return `<div class="reportLine"><b>${esc(e?.name)}</b><p>${join(e?.brand, e?.model, e?.serial && 'N° ' + e.serial, e?.location)}</p>
-  <div class="preserve">${esc(l.action)}</div>${l.battery ? `<b>Piles remplacées le ${format(j.date)}</b>` : ''}
+  ${Materiel.rapport(l)}
+  <div class="preserve">${esc(l.action)}</div>${Remplacements.details(l, format(j.date))
+    .map((s) => `<b class="repl-text">${esc(s)}</b>`)
+    .join('')}
   <div class="proof">${l.photos.map((src, i) => `<img alt="Photo du matériel ${i + 1}" src="${esc(src)}">`).join('')}</div></div>`;
    })
    .join('')}
- ${Temps.report(j)}<h2>Conclusion</h2><div class="preserve">${esc(j.summary)}</div>
+ ${Remplacements.summary(j.lines)}${Temps.report(j)}<h2>Conclusion</h2><div class="preserve">${esc(j.summary)}</div>
  ${j.next ? `<p><b>Prochaine visite recommandée le ${format(j.next)}</b></p>` : ''}
  <div id="ink"></div><div class="reportFoot">ElectroniSafe Terrain · ${db.demo ? 'Démonstration · ' : ''}Document destiné au client</div></div>
  <div id="dispatch" class="noprint"></div>

@@ -85,14 +85,14 @@ test('licence et archive limitée aux sources distribuables', async (t) => {
   while (buffer[offset]) {
     const name = buffer.toString('utf8', offset, offset + 100).split('\0')[0];
     const size = parseInt(buffer.toString('ascii', offset + 124, offset + 136), 8);
-      if (name === 'terrain/.npmrc') {
-        assert.equal(buffer.toString('utf8', offset + 512, offset + 512 + size), 'ignore-scripts=true\n');
-      }
+    if (name === 'terrain/.npmrc') {
+      assert.equal(buffer.toString('utf8', offset + 512, offset + 512 + size), 'ignore-scripts=true\n');
+    }
     entries.push(name);
     offset += 512 + Math.ceil(size / 512) * 512;
   }
   assert.ok(entries.includes('terrain/server.js'));
-    assert.ok(entries.includes('terrain/.npmrc'));
+  assert.ok(entries.includes('terrain/.npmrc'));
   assert.ok(entries.includes('terrain/lib/auth.js'));
   assert.ok(entries.includes('terrain/public/index.html'));
   assert.ok(

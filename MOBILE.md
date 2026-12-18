@@ -9,6 +9,10 @@ Utiliser l’adresse **HTTPS** du serveur de l’entreprise sur le téléphone. 
 
 Le manifeste déclare une fenêtre indépendante et des icônes de 192 et 512 pixels. Le navigateur décide de proposer l’installation. Voir les [prérequis des applications web installables](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
 
+## Piles, batteries, matériel en panne et SIM
+
+Le [guide du matériel](MATERIEL.md) détaille les cases individuelles et groupées, les écarts de consommation, les deux numéros de carte SIM et la préparation d’un remplacement. La tournée emporte les références et quantités configurées. Les numéros complets des cartes SIM et les photos du catalogue restent sur le serveur.
+
 ## Préparer une intervention sans réseau
 
 1. **Avant de quitter la zone couverte**, ouvrir **Mon planning → Tournée hors ligne** avec le profil technicien. Choisir le jour. Créer sur le téléphone une phrase secrète unique, différente du mot de passe professionnel, d’au moins 14 caractères. La confirmer et toucher **Enregistrer la tournée**.
@@ -17,17 +21,24 @@ Le manifeste déclare une fenêtre indépendante et des icônes de 192 et 512 pi
 4. **Au retour du réseau**, se reconnecter au même compte si besoin. Rouvrir la tournée, puis choisir **Synchroniser le brouillon** sur chaque visite et confirmer le destinataire. Une visite transmise quitte le coffre. Après le dernier envoi, la copie locale est supprimée. Aucune transmission en arrière-plan.
 5. Ouvrir la visite en ligne pour vérifier et terminer le dossier. L’envoi conserve le statut initial du rendez-vous. Pour un rendez-vous encore planifié, le démarrer afin de reprendre les lignes saisies.
 
-**Périmètre.** Le mode hors connexion sert à consulter la journée préparée et à saisir les travaux sur les équipements existants. La création de matériel, le chronomètre, la signature, la clôture, le rapport final et son envoi se font en ligne. Un chronomètre déjà en marche continue jusqu’à la pause ou l’arrêt sur le serveur. Une saisie hors ligne ne démarre aucun décompte rétroactif. La navigation dépend du service de guidage et de ses cartes. Une tournée par adresse d’application et par espace de navigateur. Les limites sont de six photos par ligne et de 14 Mio pour le brouillon d’une visite, afin de laisser une marge pour le transfert.
+**Périmètre.** Le mode hors connexion sert à consulter la journée préparée et à saisir les travaux sur les équipements existants. L’ajout et le remplacement de matériel, la modification des cartes SIM, le chronomètre, la signature, la clôture, le rapport final et son envoi se font en ligne. Un chronomètre déjà en marche continue jusqu’à la pause ou l’arrêt sur le serveur. Une saisie hors ligne ne démarre aucun décompte rétroactif. La navigation dépend du service de guidage et de ses cartes. Une tournée par adresse d’application et par espace de navigateur. Les limites sont de six photos par ligne et de 14 Mio pour le brouillon d’une visite, afin de laisser une marge pour le transfert.
 
 **En cas de conflit.** Le téléphone vérifie le compte, l’affectation, la version de la visite, du site et du matériel concerné avant l’envoi. Le serveur recontrôle le compte, la version et le statut de la visite. En cas de conflit, les données restent sur le téléphone. Vérifier la dernière version en ligne, transmettre manuellement les changements utiles au responsable et contrôler le résultat avant d’effacer la copie. Si le réseau se coupe pendant l’envoi, vérifier le dossier en ligne avant tout nouvel essai. Ne pas modifier le même brouillon dans plusieurs fenêtres.
 
-## Scanner un numéro de série
+## Scanner le QR ou le code-barres d’un élément
 
-Dans une tournée hors ligne, **Trouver par code-barres** ouvre la ligne du matériel qui porte le numéro lu, à condition que ce numéro soit unique dans l’inventaire de la visite. La photo de l’étiquette ne rejoint pas les pièces du rapport.
+1. Dans la fiche du site ou pendant l’installation, choisir le modèle du catalogue. Renseigner une fiche pour chaque appareil physique.
+2. Près du champ **N° de série**, toucher **Scanner un QR** et autoriser la caméra. Centrer un seul QR avec une marge autour. Le lecteur en direct est disponible sur les navigateurs compatibles en HTTPS ou en boucle locale. Il coupe la caméra dès la détection, à la fermeture de la fiche, en quittant l’écran ou après 45 secondes.
+3. Pour un code-barres classique ou si la caméra en direct est indisponible, utiliser **Photo** ou **Galerie**. Les deux acceptent les QR et les codes-barres. Éviter les reflets. Le navigateur peut proposer un sélecteur de fichiers.
+4. Comparer le résultat à l’étiquette de l’appareil, puis confirmer ou refuser. Un code EAN peut désigner le modèle commun à plusieurs exemplaires. Le numéro proposé reste modifiable. Saisir aussi le **lieu d’installation** puis enregistrer.
 
-Dans la fiche d’un équipement modifiable, près du champ **N° de série**, toucher **Scanner** pour prendre une photo ou **Photo existante** pour en choisir une. Cadrer un seul code-barres net et entier, avec une marge de chaque côté. Le navigateur ouvre l’appareil photo ou son sélecteur de fichiers selon le téléphone. Vérifier le résultat avant de l’accepter, notamment si l’étiquette porte aussi un code produit. Une saisie manuelle reste toujours possible.
+**Pour Ajax**, viser le QR de l’appareil. Sur le [MotionProtect Jeweller](https://alarmeajax.fr/wp-content/uploads/2021/02/Manuel-utilisateur-MotionProtect-Jeweller-Assistance-Ajax-Systems.pdf#page=20), le QR donne l’identifiant du détecteur. Sur certaines centrales comme la [Hub BP Jeweller](https://www.espace-domotique.fr/fr/index.php?controller=attachment&id_attachment=5788#page=25), l’ID reprend les huit premiers caractères du numéro de série. Terrain conserve la valeur confirmée, zéros initiaux compris, sans raccourcir automatiquement une série longue. Vérifier le marquage et recopier la série complète au besoin. Cette lecture sert à l’inventaire et ne réalise aucun appairage avec la centrale.
 
-La lecture d’image s’effectue localement, sans service externe, avec le module navigateur [ZXing JS](https://github.com/zxing-js/library). Le fichier de l’étiquette n’est pas envoyé à Terrain. Seule la valeur acceptée est enregistrée avec la fiche. Le scanner ne lit pas le texte imprimé sans code-barres. Les photos d’intervention ajoutées dans les lignes de travaux sont des pièces jointes distinctes.
+Le lecteur reconnaît un identifiant simple, éventuellement précédé d’une mention comme `S/N:`, `ID:` ou `Device ID:`. Un lien, un code composé de plusieurs champs ou un format non reconnu laisse le numéro inchangé. Saisir alors le numéro à la main. Le scanner ne lit pas les lettres imprimées seules.
+
+Dans une tournée hors ligne, **Trouver par QR ou code-barres** ouvre la ligne correspondant exactement au numéro lu, sans distinction de casse, si elle est unique pour la visite. Un ID court et une série longue sont deux valeurs différentes.
+
+Le module [ZXing JS](https://github.com/zxing-js/library) lit les images localement dans le navigateur. Les images du scanner ne sont ni envoyées à Terrain ni jointes au rapport. Seul le numéro validé est enregistré avec la fiche. Les photos d’intervention ajoutées aux lignes de travaux sont des pièces jointes distinctes.
 
 ## Protection de la copie
 

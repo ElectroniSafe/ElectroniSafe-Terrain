@@ -55,22 +55,41 @@ const TerrainTour = (() => {
         const equipment = state.equipment
           .filter((e) => e.clientId === job.clientId)
           .map((e) =>
-            select(e, ['id', 'version', 'name', 'brand', 'location', 'model', 'kind', 'serial', 'battery']),
+            select(e, [
+              'id',
+              'version',
+              'name',
+              'brand',
+              'location',
+              'model',
+              'kind',
+              'serial',
+              'battery',
+              'accumulator',
+              'power',
+            ]),
           );
         return {
-          job: select(job, [
-            'id',
-            'version',
-            'type',
-            'date',
-            'time',
-            'duration',
-            'status',
-            'summary',
-            'next',
-            'notes',
-            'lines',
-          ]),
+          job: {
+            ...select(job, [
+              'id',
+              'version',
+              'type',
+              'date',
+              'time',
+              'duration',
+              'status',
+              'summary',
+              'next',
+              'notes',
+            ]),
+            // Le serveur préserve le remplacement prévu. Ne pas emporter ses SIM.
+            lines: job.lines.map((line) => {
+              const copy = select(line, ['equipmentId', 'action', 'photos', 'battery', 'changes']);
+              if (line.replacement) copy.replacement = select(line.replacement, ['description']);
+              return copy;
+            }),
+          },
           site: select(site, [
             'id',
             'version',
@@ -95,6 +114,7 @@ const TerrainTour = (() => {
   function upload(data, item, state) {
     checkOwner(data, state);
     if (!item.dirty) throw Error('Ce brouillon n’a pas encore été enregistré.');
+    if (item.pendingPower) throw Error('Complétez les remplacements sur ce téléphone avant l’envoi.');
     const current = candidates(state).find((j) => j.id === item.job.id);
     if (!current || current.clientId !== item.site.id)
       throw Error('Cette visite ne vous est plus attribuée ou a été clôturée. Aucun envoi.');
@@ -129,12 +149,46 @@ const TerrainTour = (() => {
     return payload;
   }
   function cleanSerial(raw) {
-    const text = raw.trim().replace(/^(?:sn|s\/n|serial):\s*/i, '');
-    if (!text || text.length > 180 || /[\u0000-\u001f\u007f]/.test(text) || /^(?:\w+:|\/\/)/i.test(text))
-      return '';
+    // Un QR peut aussi contenir un lien d’activation, un mot de passe Wi-Fi ou
+    // plusieurs champs. Accepter uniquement un identifiant simple et explicite.
+    if (typeof raw !== 'string' || /[\p{Cc}\p{Cf}]/u.test(raw)) return '';
+    const text = raw
+      .trim()
+      .replace(
+        /^(?:sn|s\/n|serial(?:[ _-]?(?:no\.?|number))?|(?:ajax[ _-]?)?(?:device[ _-]?)?id)\s*[:=]\s*/i,
+        '',
+      );
+    if (!/^[a-z0-9][a-z0-9_.\/-]{0,179}$/i.test(text)) return '';
+    if (/\/\/|\.\.|^www\.|^[a-z0-9.-]+\.[a-z]{2,}(?:\/|$)/i.test(text)) return '';
     return text;
   }
-  return { random, prepare, derive, seal, open, candidates, checkOwner, upload, cleanSerial };
+  function readLabel(z, luminance, qrOnly = false) {
+    // Priorité au QR. La caméra en direct ignore les codes produit voisins.
+    const hints = new Map([[z.DecodeHintType.TRY_HARDER, true]]);
+    const bitmap = (source, mode) => new z.BinaryBitmap(new mode(source));
+    const attempts = [
+      [z.QRCodeReader, luminance, z.HybridBinarizer],
+      [z.QRCodeReader, new z.InvertedLuminanceSource(luminance), z.HybridBinarizer],
+    ];
+    if (!qrOnly) {
+      attempts.push([z.MultiFormatReader, luminance, z.HybridBinarizer]);
+      attempts.push([z.MultiFormatReader, luminance, z.GlobalHistogramBinarizer]);
+    }
+    for (const [Reader, source, mode] of attempts) {
+      const reader = new Reader();
+      try {
+        const result = reader.decode(bitmap(source, mode), hints);
+        const format = z.BarcodeFormat[result.getBarcodeFormat()];
+        return { code: cleanSerial(result.getText()), format };
+      } catch {
+        // Réessayer avec l’autre contraste ou le lecteur de codes-barres.
+      } finally {
+        reader.reset();
+      }
+    }
+    return null;
+  }
+  return { random, prepare, derive, seal, open, candidates, checkOwner, upload, cleanSerial, readLabel };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = TerrainTour;
 
@@ -385,7 +439,7 @@ if (typeof window !== 'undefined')
         (item, i) => `<section class="tour-row">
     <button type="button" class="row" data-tour="edit" data-n="${i}"><strong>${esc(item.job.time)}</strong>
     <span class="info"><b>${esc(item.site.name)}</b><small>${join(item.job.type, item.site.city)}</small></span>${icon('chevron-right')}</button>
-    ${item.dirty ? `<button type="button" class="btn slim" data-tour="sync" data-n="${i}">${icon('arrow-up-right', 16)} Synchroniser le brouillon</button>` : ''}</section>`,
+    ${item.pendingPower ? '<p>Rouvrez la visite pour compléter les remplacements.</p>' : item.dirty ? `<button type="button" class="btn slim" data-tour="sync" data-n="${i}">${icon('arrow-up-right', 16)} Synchroniser le brouillon</button>` : ''}</section>`,
       )
       .join('')}
     <p>Seuls les brouillons choisis seront envoyés. Terminez et signez l’intervention en ligne. Le chronomètre se commande en ligne et continue de tourner s’il a déjà été lancé.</p>
@@ -424,18 +478,20 @@ if (typeof window !== 'undefined')
     <h3>Travaux par équipement</h3>
     ${
       equipment.some((e) => e.serial)
-        ? `<label class="btn slim">${icon('camera', 16)} Trouver par code-barres<input type="file" accept="image/*" capture="environment" data-find hidden></label>
+        ? `<label class="btn slim">${icon('camera', 16)} Trouver par QR ou code-barres<input type="file" accept="image/*" capture="environment" data-find hidden></label>
     <p id="tour-search-status" role="status"></p>`
         : ''
     }
     <p>Ne photographiez que les pièces. Les photos restent protégées avec le brouillon.</p>
+    ${Remplacements.heading(equipment, job.lines)}
     ${equipment
       .map((e, i) => {
         const l = job.lines[i];
-        return `<details class="workline" ${l.action || l.photos.length || l.battery ? 'open' : ''}>
-        <summary><span class="info"><b>${esc(e.name)}</b><small>${join(e.brand, e.model, e.serial, e.location)}</small></span>${icon('chevron-down')}</summary>
-        ${e.battery ? `<small>Dernières piles · ${format(e.battery)}</small>` : ''}
-        ${field('offline-' + i, 'Travail effectué', l.action, 'area', 'maxlength="5000"')}${check('cell-' + i, 'Piles remplacées', l.battery)}
+        return `<details class="workline" ${l.action || l.replacement || l.photos.length || l.battery || l.changes?.length ? 'open' : ''}>
+        <summary><span class="info"><b>${esc(e.name)}</b><small>${join(e.brand, e.model, e.serial, e.location)}</small><small class="repl-badge"></small></span>${icon('chevron-down')}</summary>
+        ${Remplacements.dates(e)}
+        ${Materiel.rapport(l)}
+        ${field('offline-' + i, 'Travail effectué', l.action, 'area', 'maxlength="5000"')}${Remplacements.controls(e, l, 'cell-' + i)}
         <div class="photos" id="localphotos-${i}">${previewsFor(i)}</div>
         <div class="directions"><label class="btn slim">${icon('camera')}Photo<input type="file" accept="image/*" capture="environment" data-n="${i}" hidden></label>
         <label class="btn slim">${icon('image')}Galerie<input type="file" accept="image/*" multiple data-n="${i}" hidden></label></div></details>`;
@@ -446,6 +502,7 @@ if (typeof window !== 'undefined')
     <div class="actions sticky">${button('save', 'Enregistrer sur ce téléphone', 'btn primary')}</div>`,
         true,
       );
+      Remplacements.bind(el('.inside'));
     }
     async function findEquipment(input) {
       if (!input.files.length) return;
@@ -453,7 +510,7 @@ if (typeof window !== 'undefined')
       notice.textContent = 'Lecture locale…';
       photosInProgress++;
       try {
-        const code = await decodePhoto(input.files[0]);
+        const code = (await decodePhoto(input.files[0]))?.code;
         if (!input.isConnected) return;
         const matches = selected.equipment
           .map((e, i) => ({ e, i }))
@@ -509,13 +566,16 @@ if (typeof window !== 'undefined')
       if (!next.checkValidity()) throw Error('La prochaine date doit suivre celle de la visite.');
       item.job.summary = el('[name=local-summary]').value;
       item.job.next = next.value;
+      // Lors du verrouillage, préserver même une saisie partielle dans le coffre.
+      const { records, incomplete } = Remplacements.collect(dialog, !render);
+      item.pendingPower = incomplete;
       item.job.lines = item.job.lines
         .map((l, i) => ({
           ...l,
           action: el(`[name=offline-${i}]`).value.trim(),
-          battery: el(`[name=cell-${i}]`).checked,
+          ...records.get(l.equipmentId),
         }))
-        .filter((l) => l.action || l.battery || l.photos.length);
+        .filter((l) => l.action || l.replacement || l.changes.length || l.photos.length);
       if (new TextEncoder().encode(JSON.stringify(item.job)).length > 14 * 1024 * 1024)
         throw Error('Ce brouillon dépasse 14 Mio. Retirez quelques photos.');
       item.dirty = true;
@@ -697,22 +757,87 @@ if (typeof window !== 'undefined')
         cv.width = Math.max(1, Math.round(bitmap.width * scale));
         cv.height = Math.max(1, Math.round(bitmap.height * scale));
         cv.getContext('2d', { willReadFrequently: true }).drawImage(bitmap, 0, 0, cv.width, cv.height);
-        const hints = new Map([[z.DecodeHintType.TRY_HARDER, true]]);
-        const luminance = new z.HTMLCanvasElementLuminanceSource(cv);
-        for (const mode of [z.HybridBinarizer, z.GlobalHistogramBinarizer]) {
-          const reader = new z.MultiFormatReader();
-          try {
-            const result = reader.decode(new z.BinaryBitmap(new mode(luminance)), hints);
-            return TerrainTour.cleanSerial(result.getText());
-          } catch {
-            /* Une seconde binarisation aide quand le contraste est faible. */
-          } finally {
-            reader.reset();
-          }
-        }
-        return '';
+        return TerrainTour.readLabel(z, new z.HTMLCanvasElementLuminanceSource(cv));
       } finally {
         bitmap.close();
+      }
+    }
+    async function liveQR(box, finish) {
+      const panel = box.querySelector('.serial-live');
+      const status = box.querySelector('[role=status]');
+      const video = panel.querySelector('video');
+      const stop = panel.querySelector('button');
+      const listener = new AbortController();
+      const { signal } = listener;
+      const cancel = () => close('Lecture arrêtée.');
+      const watch = new MutationObserver(() => {
+        if (!box.isConnected) cancel();
+      });
+      let stream, timer;
+      const deadline = setTimeout(() => close('Aucun QR lu. Essayez une photo bien éclairée.'), 45000);
+      function close(message, result) {
+        if (signal.aborted) return;
+        listener.abort();
+        watch.disconnect();
+        clearTimeout(deadline);
+        clearTimeout(timer);
+        stream?.getTracks().forEach((track) => track.stop());
+        video.srcObject = null;
+        panel.hidden = true;
+        status.textContent = message;
+        finish(result);
+      }
+      panel.hidden = false;
+      status.textContent = 'Autorisez la caméra pour scanner le QR sur cet appareil.';
+      watch.observe(document.body, { childList: true, subtree: true });
+      stop.addEventListener('click', cancel, { signal });
+      box.closest('form').addEventListener('submit', cancel, { signal });
+      box.closest('dialog')?.addEventListener('close', cancel, { signal });
+      window.addEventListener('pagehide', cancel, { signal });
+      document.addEventListener(
+        'visibilitychange',
+        () => {
+          if (document.hidden) cancel();
+        },
+        { signal },
+      );
+      stop.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: 'center' });
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false,
+        });
+        if (signal.aborted) return stream.getTracks().forEach((track) => track.stop());
+        stream.getVideoTracks()[0].addEventListener('ended', cancel, { signal });
+        video.srcObject = stream;
+        await video.play();
+        const z = await scanner();
+        if (signal.aborted) return;
+        status.textContent = 'Centrez un seul QR dans le cadre. Le numéro sera proposé avant validation.';
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        function scanFrame() {
+          if (signal.aborted) return;
+          try {
+            const w = video.videoWidth,
+              h = video.videoHeight;
+            const side = Math.min(w, h);
+            if (video.readyState >= 2 && side > 0) {
+              const size = Math.min(side, 800);
+              if (canvas.width !== size || canvas.height !== size) canvas.width = canvas.height = size;
+              ctx.drawImage(video, (w - side) / 2, (h - side) / 2, side, side, 0, 0, size, size);
+              const result = TerrainTour.readLabel(z, new z.HTMLCanvasElementLuminanceSource(canvas), true);
+              if (result) return close('', result);
+            }
+            timer = setTimeout(scanFrame, 250);
+          } catch {
+            close('Lecture interrompue. Prenez une photo ou saisissez le numéro.');
+          }
+        }
+        scanFrame();
+      } catch {
+        close('Caméra indisponible. Prenez une photo ou saisissez le numéro.');
       }
     }
     function serial(form) {
@@ -720,40 +845,131 @@ if (typeof window !== 'undefined')
       if (!input || input.disabled || form.querySelector('.serial-scan')) return;
       const box = document.createElement('div');
       box.className = 'serial-scan';
-      box.innerHTML = `<button type="button" class="link">${icon('camera', 16)} Scanner</button>
-    <button type="button" class="link">Photo existante</button>
-    <input type="file" accept="image/*" capture="environment" hidden aria-label="Photographier le code-barres">
-    <input type="file" accept="image/*" hidden aria-label="Choisir la photo du code-barres">
+      box.innerHTML = `<button type="button" class="link">${icon('camera', 16)} Scanner un QR</button>
+    <button type="button" class="link">Photo</button>
+    <button type="button" class="link">Galerie</button>
+    <input type="file" accept="image/*" capture="environment" hidden aria-label="Photographier le QR ou le code-barres">
+    <input type="file" accept="image/*" hidden aria-label="Choisir une photo du QR ou du code-barres">
+    <div class="serial-live" hidden>
+      <video muted playsinline aria-label="Aperçu de la caméra"></video>
+      <button type="button" class="btn slim">Arrêter la caméra</button>
+    </div>
+    <span class="serial-guide"></span>
     <span role="status"></span>`;
       input.closest('label').insertAdjacentElement('afterend', box);
-      const target = box.querySelector('span');
-      const triggers = Array.from(box.querySelectorAll('button'));
+      const target = box.querySelector('[role=status]');
+      const triggers = Array.from(box.querySelectorAll('.link'));
+      const isAjax = () => /\bajax\b/i.test(form.elements.brand?.value || '');
+      function guide() {
+        box.querySelector('.serial-guide').textContent = isAjax()
+          ? 'Ajax · Visez le QR de l’appareil. Vérifiez l’ID imprimé sous le QR.'
+          : 'Photo et galerie acceptent les QR et codes-barres.';
+      }
+      guide();
+      form.elements.brand?.addEventListener('input', guide);
+      input.addEventListener('focus', guide);
+      const busy = (value) => triggers.forEach((b) => (b.disabled = value));
+      function offer(result) {
+        if (!input.isConnected || input.disabled) return;
+        if (!result) {
+          target.textContent = 'Aucun numéro lisible. Cadrez un seul QR ou code-barres bien éclairé.';
+          return;
+        }
+        const { code, format } = result;
+        if (!code) {
+          target.textContent =
+            'Ce code ne contient pas de numéro simple reconnu. Recopiez le numéro de l’étiquette.';
+          return;
+        }
+        const label = /^(EAN_|UPC_)/.test(format)
+          ? 'Attention, ce code identifie généralement un produit. Vérifiez le numéro de série.'
+          : isAjax()
+            ? 'Ajax · Comparez avec l’ID ou la série imprimés sur l’appareil.'
+            : 'Numéro lu sur l’étiquette';
+        if (confirm(`${label}\n${code}\nUtiliser ce numéro dans la fiche ?`)) {
+          input.value = code;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          target.textContent = 'Numéro repris. Vous pouvez encore le corriger avant d’enregistrer.';
+          input.scrollIntoView({ block: 'nearest' });
+        } else target.textContent = 'Numéro inchangé.';
+      }
+      triggers[0].hidden = !window.isSecureContext || !navigator.mediaDevices?.getUserMedia;
+      triggers[0].onclick = () => {
+        busy(true);
+        liveQR(box, (result) => {
+          busy(false);
+          if (result) offer(result);
+        });
+      };
       box.querySelectorAll('input').forEach((picker, i) => {
-        triggers[i].onclick = () => picker.click();
+        triggers[i + 1].onclick = () => picker.click();
         picker.addEventListener('change', async () => {
           if (!picker.files.length) return;
-          triggers.forEach((b) => (b.disabled = true));
+          busy(true);
           target.textContent = 'Lecture sur cet appareil…';
           try {
-            const code = await decodePhoto(picker.files[0]);
-            if (!input.isConnected) return;
-            if (!code) {
-              target.textContent = 'Aucun numéro lisible. Cadrez un seul code-barres bien éclairé.';
-              return;
-            }
-            if (confirm(`Numéro lu sur l’étiquette\n${code}\nUtiliser ce numéro de série ?`)) {
-              input.value = code;
-              input.dispatchEvent(new Event('input', { bubbles: true }));
-              target.textContent = 'Vérifiez le numéro avant d’enregistrer.';
-            } else target.textContent = 'Numéro inchangé.';
+            offer(await decodePhoto(picker.files[0]));
           } catch {
             target.textContent = 'Photo non lisible. Réessayez ou saisissez le numéro.';
           } finally {
             picker.value = '';
-            triggers.forEach((b) => (b.disabled = false));
+            busy(false);
           }
         });
       });
     }
-    return { menu, tourButton, unavailable, serial };
+    function simCards(form) {
+      for (const [name, n] of [
+        ['sim', 1],
+        ['sim2', 2],
+      ]) {
+        const input = form.elements[name];
+        if (!input || input.disabled) continue;
+        const wrap = document.createElement('div');
+        wrap.className = 'sim-input';
+        input.closest('label').before(wrap);
+        wrap.append(input.closest('label'));
+        wrap.insertAdjacentHTML(
+          'beforeend',
+          `<button type="button" class="btn" aria-label="Scanner le code de la SIM ${n}" title="Scanner le code de la SIM ${n}">${icon('camera')}</button>
+          <input type="file" accept="image/*" capture="environment" hidden aria-label="Photographier le code SIM ${n}">
+          <small role="status"></small>`,
+        );
+        const button = wrap.querySelector('button'),
+          picker = wrap.querySelector('[type=file]'),
+          status = wrap.querySelector('[role=status]');
+        button.onclick = () => picker.click();
+        picker.onchange = async () => {
+          if (!picker.files.length) return;
+          button.disabled = true;
+          status.textContent = 'Lecture locale…';
+          try {
+            const result = await decodePhoto(picker.files[0]);
+            if (!wrap.isConnected) return;
+            if (!result || /^(EAN_|UPC_)/.test(result.format) || !/^\d{10,22}$/.test(result.code)) {
+              status.textContent = 'Aucun ICCID reconnu. Recopiez le numéro au dos de la carte.';
+              return;
+            }
+            if (
+              confirm(
+                'Vérifiez le numéro imprimé sur la carte SIM ' +
+                  n +
+                  ' avant de le reprendre.\n' +
+                  result.code,
+              )
+            ) {
+              input.value = result.code;
+              input.dispatchEvent(new Event('input', { bubbles: true }));
+              status.textContent = 'Vérifiez le numéro avant d’enregistrer.';
+            } else status.textContent = 'Numéro inchangé.';
+          } catch {
+            status.textContent = 'Image illisible. Saisissez le numéro de la SIM.';
+          } finally {
+            button.disabled = false;
+            picker.value = '';
+          }
+        };
+      }
+    }
+    return { menu, tourButton, unavailable, serial, simCards };
   })();

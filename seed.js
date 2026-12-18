@@ -69,6 +69,39 @@ module.exports = () => {
           kind === 'Alarme' ? day(-[188, 325, 193, 201, 356, 384, 755, 211, 780, 211, 157, 301][i] - n) : '',
       })),
   );
+  // Configurations fictives pour la démonstration. Les seuils restent réglables par entreprise.
+  const powers = [
+    [{ kind: 'batterie', ref: 'BAT-37-DEMO', qty: 1, months: 36 }],
+    [{ kind: 'pile', ref: 'CR123A', qty: 1, months: 24 }],
+    [],
+    [],
+    [{ kind: 'pile', ref: 'CR123A', qty: 4, months: 24 }],
+    [{ kind: 'pile', ref: 'CR2032', qty: 1, months: 18 }],
+    [{ kind: 'pile', ref: 'AA LR6', qty: 2, months: 12 }],
+  ];
+  const catalog = [
+    ...equipment.filter((e) => e.clientId === 'c2'),
+    { kind: 'Alarme', name: 'Contact d’ouverture', brand: 'Alpes', model: 'CO-20' },
+    { kind: 'Alarme', name: 'Détecteur de fumée', brand: 'Alpes', model: 'DF-10' },
+  ].map(({ kind, name, brand, model }, i) => ({
+    id: 'm' + i,
+    kind,
+    name,
+    brand,
+    model,
+    power: powers[i],
+    photo: '',
+  }));
+  for (const item of equipment) {
+    const model = catalog.find((c) => c.model === item.model);
+    item.power = model.power;
+    item.catalogId = model.id;
+    item.accumulator = '';
+    if (model.id === 'm0') {
+      item.accumulator = item.battery;
+      item.battery = '';
+    }
+  }
   const contracts = clients
     .filter((_, i) => ![2, 6].includes(i))
     .map(({ id: clientId }, i) => {
@@ -213,5 +246,23 @@ module.exports = () => {
     },
   ];
   for (const i of [2, 9]) clients[i].customerId = 'groupe1';
-  return { company, users, customers, clients, equipment, contracts, jobs };
+  const done = jobs.filter((j) => j.status === 'done').sort((a, b) => a.date.localeCompare(b.date));
+  const history = new Set();
+  for (const [i, j] of done.entries()) {
+    if (i % 3 === 0 && i !== 0) continue;
+    const pick = i % 4 === 0 ? 0 : 1;
+    const device = equipment.find((e) => e.id === j.lines[pick].equipmentId);
+    if (history.has(device.id)) continue;
+    history.add(device.id);
+    const line = j.lines[pick],
+      plan = device.power[0],
+      column = pick ? 'battery' : 'accumulator';
+    const before = day(-(i === 1 || i === 4 ? 265 : 1200));
+    line.previousDates = { [plan.kind]: before };
+    line.changes = [{ kind: plan.kind, qty: plan.qty, ref: plan.ref }];
+    line.battery = !!pick;
+    device[column] = j.date;
+    j.snapshot.equipment = structuredClone(j.snapshot.equipment);
+  }
+  return { company, users, customers, clients, catalog, equipment, contracts, jobs };
 };

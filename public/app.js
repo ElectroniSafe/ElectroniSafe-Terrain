@@ -92,6 +92,8 @@ const pages = {
   reports: ['file-text', 'Rapports'],
   clients: ['users', 'Clients & sites'],
   equipment: ['cctv', 'Équipements'],
+  catalog: ['box', 'Catalogue'],
+  consumption: ['battery', 'Piles & batteries'],
   contracts: ['file-check-2', 'Contrats'],
   users: ['hard-hat', 'Techniciens'],
 };
@@ -221,6 +223,7 @@ function alarms() {
         ),
       );
   }
+  if (admin) Consommation.alerts(warn);
   db.equipment
     .filter((e) => e.battery && e.battery <= shift(now(), -730))
     .forEach((e) =>
@@ -250,10 +253,11 @@ function warnings(all = false) {
 }
 function render() {
   if (!db.me) return login();
-  if (!page || (!admin && ['home', 'contracts', 'users'].includes(page))) page = admin ? 'home' : 'planning';
+  if (!page || (!admin && ['home', 'contracts', 'users', 'catalog', 'consumption'].includes(page)))
+    page = admin ? 'home' : 'planning';
   const nav = (keys) =>
     keys
-      .filter((k) => admin || !['home', 'contracts', 'users'].includes(k))
+      .filter((k) => admin || !['home', 'contracts', 'users', 'catalog', 'consumption'].includes(k))
       .map((k) => btn('page:' + k, pages[k][1], pages[k][0], 'navlink' + (page === k ? ' chosen' : '')))
       .join('');
   const who = db.me;
@@ -261,7 +265,7 @@ function render() {
  <aside>
  ${wordmark()}
  <nav><h4>Activité</h4>${nav(['home', 'planning', 'jobs', 'reports'])}
- <h4>Gestion</h4>${nav(['clients', 'equipment', 'contracts', 'users'])}</nav>
+ <h4>Gestion</h4>${nav(['clients', 'equipment', 'catalog', 'consumption', 'contracts', 'users'])}</nav>
  <div class="sidefoot">
  ${db.demo ? act('profile', `${icon('repeat-2', 17)} Mode démo ${icon('chevrons-up-down', 14)}`, 'demo', 'Changer de profil en démonstration') : ''}
  ${btn('settings', 'Paramètres', 'settings-2', 'navlink')}
@@ -294,7 +298,18 @@ function titlebar(title, sub, actions = '') {
 }
 const newJob = () => (admin ? btn('edit:jobs', 'Nouvelle intervention', 'plus', 'btn primary') : '');
 function paint() {
-  $('main').innerHTML = page === 'home' ? dashboard() : page === 'planning' ? planning() : directory();
+  $('main').innerHTML =
+    page === 'home'
+      ? dashboard()
+      : page === 'planning'
+        ? planning()
+        : page === 'catalog'
+          ? Catalogue.page()
+          : page === 'consumption'
+            ? Consommation.page()
+            : directory();
+  if (page === 'catalog') Catalogue.bind();
+  if (page === 'consumption') Consommation.bind();
   if (page === 'home') positionPins();
 }
 function stats() {
@@ -503,6 +518,9 @@ const matches = (obj, term) =>
     obj.zip,
     obj.model,
     obj.serial,
+    obj.sim,
+    obj.sim2,
+    ...(obj.power || []).map((p) => p.ref),
     obj.brand,
     obj.number,
     obj.location,
@@ -528,6 +546,8 @@ function directory() {
       ['Vidéo', 'Vidéo'],
       ['Autre', 'Autre'],
       ['battery', 'Piles de plus de 2 ans'],
+      ['accumulator', 'Batteries de plus de 2 ans'],
+      ...(admin ? [['retired', 'Équipements remplacés']] : []),
     ],
     contracts: [
       ['', 'Tous les contrats'],
@@ -544,7 +564,7 @@ function directory() {
   const descriptions = {
     clients: 'Un client peut regrouper plusieurs sites et leurs interventions.',
     jobs: 'Suivez les visites et complétez les fiches d’intervention.',
-    equipment: 'Parc installé et derniers changements de piles.',
+    equipment: 'Parc installé, emplacements et historique des remplacements.',
     users: 'Gérez les comptes et les affectations de votre équipe.',
     contracts: 'Couverture, règlements et échéances.',
     reports: 'Retrouvez et imprimez les rapports de clôture.',
@@ -556,7 +576,8 @@ function directory() {
 function results() {
   const table = page === 'reports' ? 'jobs' : page;
   if (page === 'clients' && admin) return Sites.list();
-  const items = db[table].filter((o) => {
+  const source = page === 'equipment' && admin && filter === 'retired' ? db.retired : db[table];
+  const items = source.filter((o) => {
     if (query && !matches(o, query)) return false;
     if (tech && tech !== o.userId) return false;
     if (page === 'reports' && o.status !== 'done') return false;
@@ -565,6 +586,10 @@ function results() {
         return o.date.startsWith(now().slice(0, 7));
       case 'week':
         return o.date > now() && o.date <= shift(now(), 7) && o.status !== 'done';
+      case 'accumulator':
+        return o.accumulator && o.accumulator <= shift(now(), -730);
+      case 'retired':
+        return !!o.retiredOn;
       case 'battery':
         return o.battery && o.battery <= shift(now(), -730);
       case 'valid':
@@ -640,8 +665,11 @@ function entry(table, o) {
       i = o.kind === 'Vidéo' ? 'cctv' : o.kind === 'Alarme' ? 'siren' : 'box';
       cls = o.kind === 'Vidéo' ? 'blue' : 'violet';
       b = esc(o.name);
-      sub = join(customer(o).name, o.brand, o.model, o.serial);
-      end = o.battery ? `<small>${icon('battery', 16)} ${format(o.battery)}</small>` : '';
+      sub = join(customer(o).name, o.location, o.brand, o.model, o.serial);
+      if (o.retiredOn) {
+        key = 'job:' + o.retiredJob;
+        end = badge('Remplacé le ' + format(o.retiredOn), 'amber');
+      } else end = Materiel.dates(o);
       break;
     case 'contracts':
       i = 'file-check-2';
@@ -704,22 +732,25 @@ function settings() {
     `<div class="contact">${icon('building-2')}<b>${esc(db.company)}</b></div>${admin ? btn('edit:users:' + db.me.id, 'Modifier mon accès', 'user') + ' ' + btn('page:users', 'Gérer l’équipe', 'users') : btn('profile', 'Mon profil', 'user')}
  <h3>Accès et sécurité</h3>${terrainSecurity.buttons()}${TerrainMobile.menu()}
  <p>Stockage · ${db.encrypted ? 'Base et fichiers photo chiffrés' : 'Base non chiffrée'}${db.hosted ? ' · Terrain Pro Hébergé' : ''}</p>
- <h3>Affichage</h3><p>Les rendez-vous sont saisis en heure locale. Les alertes signalent les contrats à renouveler sous 30 jours et les piles de plus de deux ans. Vérifiez la durée recommandée par le fabricant.</p>
+ <h3>Affichage</h3><p>Les rendez-vous sont saisis en heure locale. Les alertes signalent les contrats à renouveler sous 30 jours, les piles de plus de deux ans et les remplacements à vérifier. Les seuils de consommation se règlent sur les équipements. Vérifiez la durée recommandée par le fabricant.</p>
  <h3>Confidentialité</h3><p>Les dossiers restent sur le serveur de votre entreprise. L’ouverture d’un itinéraire communique l’adresse au service de cartographie choisi.</p>
- <h3>${db.hosted ? 'Terrain Pro Hébergé' : 'Terrain Libre'}</h3>${db.hosted ? '<p>Envoi automatique · ' + (db.automaticReports ? 'Disponible pour les sites autorisés' : 'Licence ou messagerie à vérifier') + '</p>' : ''}<p>Version 0.2 · <a href="/LICENSE" target="_blank" rel="noreferrer">Licence AGPL-3.0</a>${db.sourceUrl === '/source.tar.gz' ? ` · <a href="${esc(db.sourceUrl)}" rel="noreferrer" target="_blank">Code source</a>` : ''}</p>`,
+ <h3>${db.hosted ? 'Terrain Pro Hébergé' : 'Terrain Libre'}</h3>${db.hosted ? '<p>Envoi automatique · ' + (db.automaticReports ? 'Disponible pour les sites autorisés' : 'Licence ou messagerie à vérifier') + '</p>' : ''}<p>Version 0.3 · <a href="/LICENSE" target="_blank" rel="noreferrer">Licence AGPL-3.0</a>${db.sourceUrl === '/source.tar.gz' ? ` · <a href="${esc(db.sourceUrl)}" rel="noreferrer" target="_blank">Code source</a>` : ''}</p>`,
   );
 }
 function help() {
   show(
     'Aide & support',
     `<h3>Préparer une visite</h3><p>Dans Clients & sites, choisissez un client puis ouvrez le site pour ajouter les équipements et le contrat. Dans Planning, choisissez le jour, l’heure et le technicien. Pour une demande ponctuelle, sélectionnez « Hors contrat ».</p>
- <h3>Sur place</h3><p>Ouvrez le rendez-vous, puis démarrez l’intervention. Pour chaque référence, saisissez l’action, ajoutez les photos utiles et indiquez si les piles ont été changées. Enregistrez avant de quitter la page.</p>
+ <h3>Sur place</h3><p>Ouvrez le rendez-vous, puis démarrez l’intervention. Pour chaque référence, saisissez l’action, ajoutez les photos utiles et indiquez les références et quantités de piles ou batteries changées. Pour un équipement hors service, choisissez « Remplacer » puis indiquez le nouveau modèle et son numéro de série. Enregistrez avant de quitter la page.</p>
  <h3>Remettre le rapport</h3><p>Vérifiez les travaux et les photos. « Signer » met le chronomètre en pause et présente le rapport au client. La clôture sans signature reste possible. Le rapport est archivé dans Rapports. Téléchargez le PDF ou utilisez l’envoi au destinataire vérifié si la messagerie est configurée.</p>
  <h3>Accès et assistance</h3><p>Contactez la personne responsable de l’application chez ${esc(db.company)}. Ne communiquez ni codes d’alarme ni photos sensibles.</p>`,
   );
 }
 async function action(key) {
   const [a, k, id, c] = key.split(':');
+  if (a === 'edit-sim') return Materiel.sim(k);
+  if (a === 'usage' && admin) return navigate('consumption', k);
+  if (a === 'replace-device' || a === 'cancel-device') return Materiel.preparer(k, a === 'cancel-device');
   if (a === 'security') return terrainSecurity.open(k);
   if (a === 'account' && admin) return Sites.view(k);
   if (a === 'new-site' && admin) return edit('clients', '', '', { customerId: k });
@@ -739,7 +770,7 @@ async function action(key) {
       show(
         'Menu',
         Object.entries(pages)
-          .filter(([p]) => admin || !['home', 'contracts', 'users'].includes(p))
+          .filter(([p]) => admin || !['home', 'contracts', 'users', 'catalog', 'consumption'].includes(p))
           .map(([p, [i, t]]) => btn('page:' + p, t, i, 'navlink'))
           .join('') +
           btn('settings', 'Paramètres', 'settings-2', 'navlink') +

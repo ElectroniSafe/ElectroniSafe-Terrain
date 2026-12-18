@@ -20,7 +20,20 @@ const Rapports = (() => {
     view.innerHTML = `<div class="dialogHead"><h2>Validation du rapport</h2><button class="ib" aria-label="Retour" id="cancelSig">${icon('x')}</button></div>
    <div class="inside">
     <div class="site"><b>${esc(site.name)}</b><p>${esc(fullAddress(site))}</p>${join(saved.type, format(saved.date), worker(saved).name)}</div>
-    ${saved.lines.map((l) => `<div class="recap"><b>${esc(byId('equipment', l.equipmentId)?.name)}</b><p class="preserve">${esc(l.action)}</p>${l.battery ? 'Piles remplacées' : ''}<div class="proof">${l.photos.map((p) => `<img alt="Photo jointe" src="${esc(p)}">`).join('')}</div></div>`).join('')}
+    ${saved.lines
+      .map((l) => {
+        const e = byId('equipment', l.equipmentId);
+        return `<div class="recap"><b>${esc(e?.name)}</b>
+        <p>${join(e?.brand, e?.model, e?.serial && 'N° ' + e.serial, e?.location)}</p>
+        ${Materiel.rapport(l)}
+        <p class="preserve">${esc(l.action)}</p>
+        ${Remplacements.details(l, format(saved.date))
+          .map((s) => `<b class="repl-text">${esc(s)}</b>`)
+          .join('')}
+        <div class="proof">${l.photos.map((p) => `<img alt="Photo jointe" src="${esc(p)}">`).join('')}</div></div>`;
+      })
+      .join('')}
+    ${Remplacements.summary(saved.lines)}
     <h3>Conclusion</h3><div class="preserve">${esc(saved.summary)}</div>
     ${saved.next ? `<p>Prochaine visite recommandée le ${format(saved.next)}</p>` : ''}
     ${time ? `<p>Temps hors pauses · ${Math.floor(time.elapsedMs / 60000)} min ${Math.floor(time.elapsedMs / 1000) % 60} s ${time.billedMinutes ? ' · ' + many(time.billedMinutes, 'minute facturable', 'minutes facturables') : ''}</p>` : ''}

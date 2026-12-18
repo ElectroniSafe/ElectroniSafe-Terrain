@@ -166,7 +166,10 @@ function createServer({
     ensure(resources.includes(table), 404, 'Route introuvable.');
     ensure(id ? ['PUT', 'DELETE'].includes(method) : method === 'POST', 405, 'Méthode non autorisée.');
     const before = signedIn(req);
-    const body = await readJson(req, table === 'jobs' ? 15 * 1024 * 1024 : undefined);
+    const body = await readJson(
+      req,
+      table === 'jobs' ? 15 * 1024 * 1024 : table === 'catalog' ? 350 * 1024 : undefined,
+    );
     let hash;
     if (table === 'users') {
       ensure(before.role === 'admin', 403, 'Accès refusé.');
@@ -177,7 +180,13 @@ function createServer({
       const actor = signedIn(req);
       ensure(actor.id === before.id, 403, 'Le compte actif a changé.');
       const result = mutate(database, actor, table, method, id, body, hash);
-      security.log(actor, method, table, result.id);
+      if (result.prepared) security.log(actor, 'PUT', 'jobs', result.prepared);
+      else security.log(actor, method, table, result.id);
+      for (const swap of result.swaps || []) {
+        security.log(actor, 'replace', 'equipment', swap.old);
+        security.log(actor, 'POST', 'equipment', swap.next);
+      }
+      if (result.installed) security.log(actor, 'PUT', 'jobs', result.installed);
       if (table === 'clients' && method === 'POST' && !body.customerId)
         security.log(actor, 'POST', 'customers', result.customerId);
       if (table === 'jobs') {
@@ -212,6 +221,26 @@ function createServer({
       return serveAsset(res, pathname);
     }
     if (req.method === 'GET' && pathname === '/api/state') return json(res, getState(req, res));
+    const sim = /^\/api\/equipment\/([\w-]{1,80})\/sim$/.exec(pathname);
+    if (req.method === 'POST' && sim) {
+      const before = signedIn(req);
+      const body = await readJson(req);
+      database.atomic(() => {
+        const actor = signedIn(req);
+        ensure(actor.id === before.id, 403, 'Le compte actif a changé.');
+        require('./lib/materiel').changeSim(database, actor, sim[1], body);
+        security.log(actor, 'sim', 'equipment', sim[1]);
+        security.log(actor, 'PUT', 'jobs', body.jobId);
+      });
+      return json(res, { ok: true });
+    }
+    const thumbnail = /^\/api\/catalog\/([\w-]{1,80})\/photo$/.exec(pathname);
+    if (req.method === 'GET' && thumbnail) {
+      signedIn(req);
+      const jpeg = require('./lib/materiel').readImage(database.db, thumbnail[1]);
+      res.setHeader('Content-Type', 'image/jpeg');
+      return res.end(jpeg);
+    }
     const photo = /^\/api\/photos\/([\w-]+)$/.exec(pathname);
     if (req.method === 'GET' && photo) {
       const reader = signedIn(req);

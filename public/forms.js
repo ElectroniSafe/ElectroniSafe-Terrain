@@ -53,13 +53,6 @@ function login() {
     navigate(admin ? 'home' : 'planning');
   });
 }
-const equipmentFields = (
-  o,
-) => `${select('kind', 'Famille', ['Alarme', 'Vidéo', 'Autre'].map((k) => option(k, k, o.kind)).join(''))}
- ${field('name', 'Équipement', o.name, 'text', 'required placeholder="Ex. Détecteur de mouvement"')}
- ${field('brand', 'Marque', o.brand)}${field('model', 'Modèle / référence', o.model)}
- ${field('serial', 'N° de série', o.serial)}${field('location', 'Emplacement', o.location)}
- ${field('installed', 'Installation', o.installed, 'date')}${field('battery', 'Dernier changement de piles', o.battery, 'date', `max="${now()}"`)}`;
 function contractOpts(id, date, value) {
   return (
     option('', 'Hors contrat · à la demande', value) +
@@ -112,7 +105,7 @@ function fields(table, o, site) {
         (o.role !== 'admin' ? check('active', 'Compte actif', o.active) : '')
       );
     case 'equipment':
-      return sites + equipmentFields(o);
+      return sites + Catalogue.equipment(o);
     case 'contracts':
       return (
         sites +
@@ -193,20 +186,36 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
   const allowDelete = id && admin && o.role !== 'admin' && o.status !== 'active';
   const parent = back || (site ? () => clientDetails(site) : null);
   const linked = table === 'contracts' && id ? db.jobs.filter((j) => j.contractId === id) : [];
+  const replacement = table === 'equipment' && !!o.replaceJobId;
+  const more = table === 'equipment' && canEdit && !id && !replacement;
+  const saveLabel = replacement ? 'Préparer le remplacement' : id ? 'Enregistrer' : 'Créer';
   show(
-    id ? editLabels[table] : table === 'clients' && o.customerId ? 'Nouveau site' : addLabels[table],
+    replacement
+      ? 'Remplacer un équipement'
+      : id
+        ? editLabels[table]
+        : table === 'clients' && o.customerId
+          ? 'Nouveau site'
+          : addLabels[table],
     `
  ${linked.length ? `<p>${many(linked.filter((j) => j.status === 'done').length, 'visite effectuée', 'visites effectuées')} · ${many(linked.filter((j) => j.status !== 'done').length, 'visite prévue', 'visites prévues')}</p>` : ''}
  <form id="record"><fieldset class="grid" ${canEdit ? '' : 'disabled'}>${fields(table, o, site)}${Temps.fields(table, o)}</fieldset>${errorBox}
- <div class="actions">${allowDelete ? ib('remove', 'trash-2', 'Supprimer') : ''}${btn('close', canEdit ? 'Annuler' : 'Fermer')}${canEdit ? submit(id ? 'Enregistrer' : 'Créer') : ''}</div></form>`,
+ <div class="actions${table === 'equipment' ? ' sticky' : ''}">${allowDelete ? ib('remove', 'trash-2', 'Supprimer') : ''}${btn('close', canEdit ? 'Annuler' : 'Fermer')}${more ? Catalogue.more() : ''}${canEdit ? submit(saveLabel) : ''}</div></form>`,
     parent,
+    table === 'equipment' ? 'wide' : '',
   );
   const form = $('#record');
   if (table === 'clients' && !id)
     form.elements.customerId.onchange = () => {
       $('#newCustomer').hidden = !!form.elements.customerId.value;
     };
-  if (table === 'equipment' && canEdit) TerrainMobile.serial(form);
+  if (table === 'equipment') {
+    Catalogue.mount(form, o);
+    if (canEdit) {
+      TerrainMobile.serial(form);
+      TerrainMobile.simCards(form);
+    }
+  }
   Temps.mount(form, table, o);
   if (allowDelete)
     form.querySelector('[data-action="remove"]').onclick = async (ev) => {
@@ -229,16 +238,30 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
   }
   onSubmit(form, async (data, f) => {
     if (!canEdit) return;
-    for (const input of f.querySelectorAll('input[type="number"]')) data[input.name] = Number(input.value);
+    for (const input of f.querySelectorAll('input[type="number"][name]'))
+      data[input.name] = Number(input.value);
     for (const input of f.querySelectorAll('input[type="checkbox"]')) data[input.name] = input.checked;
     if (!data.password) delete data.password;
     const obj = { ...(id ? o : {}), ...data };
     if (table === 'jobs' && o.status === 'active' && obj.date > now())
       throw Error('Une intervention en cours ne peut pas être déplacée à une date future.');
     if (['jobs', 'equipment', 'contracts'].includes(table)) obj.clientId = o.clientId || data.clientId;
+    if (table === 'equipment') {
+      obj.power = Catalogue.readPower(f);
+      if (o.installJobId) obj.installJobId = o.installJobId;
+      if (replacement)
+        for (const key of ['replaceJobId', 'replaceEquipmentId', 'replaceVersion', 'jobVersion'])
+          obj[key] = o[key];
+    }
     if (table === 'jobs' && !id) Object.assign(obj, { status: 'planned', next: '', summary: '', lines: [] });
+    const another = more && f.dataset.another === 'true';
     const ref = await mutate(table, obj, id);
     hide();
+    if (another) {
+      edit('equipment', '', obj.clientId, Catalogue.next(obj), back);
+      toast('Équipement ajouté. Saisissez le suivant.');
+      return;
+    }
     if (back) back();
     else if (table === 'clients') clientDetails(ref);
     else if (table === 'customers') Sites.view(ref);
@@ -248,7 +271,7 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
       paint();
       mission(ref);
     } else if (site) clientDetails(site);
-    toast('Enregistrement effectué');
+    toast(replacement ? 'Remplacement prévu à la clôture' : 'Enregistrement effectué');
   });
 }
 function directions(c) {
