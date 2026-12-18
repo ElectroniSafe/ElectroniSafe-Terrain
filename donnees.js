@@ -1,7 +1,8 @@
 'use strict';
 
 // Administration locale. Aucune commande de ce fichier n’est accessible par HTTP.
-const { DatabaseSync } = require('node:sqlite');
+const vault = require('./lib/coffre');
+const transfer = require('./lib/transfert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
@@ -22,14 +23,15 @@ function verify(db, mode) {
 
 function exclusive(file, mode) {
   check(fs.existsSync(file), 'Aucune base trouvée. Vérifiez TERRAIN_DATA_DIR.');
-  const db = new DatabaseSync(file);
+  const db = vault.open(file, { secure: vault.encrypted(file) });
   try {
     db.exec('PRAGMA locking_mode=EXCLUSIVE; PRAGMA foreign_keys=ON; BEGIN EXCLUSIVE; COMMIT;');
     verify(db, mode);
     return db;
   } catch (error) {
     db.close();
-    if (error.errcode === 5) throw new Error('Base utilisée. Arrêtez le serveur et les autres accès.');
+    if (error.errcode === 5 || error.code === 'SQLITE_BUSY')
+      throw new Error('Base utilisée. Arrêtez le serveur et les autres accès.');
     throw error;
   }
 }
@@ -38,11 +40,14 @@ function exclusive(file, mode) {
 // Les sessions ne sont jamais restaurées. Les images sont parcourues une par une.
 function fingerprint(db) {
   const sha = createHash('sha256');
-  for (const table of ['settings', 'users', 'clients', 'equipment', 'contracts', 'jobs', 'photos']) {
+  for (const table of transfer.tableNames(db)) {
     sha.update(table);
     const order = table === 'settings' ? 'key' : 'id';
     for (const row of db.prepare(`SELECT * FROM ${table} ORDER BY ${order}`).iterate()) {
-      if (table === 'photos') row.jpeg = createHash('sha256').update(row.jpeg).digest('hex');
+      if (table === 'photos')
+        row.jpeg = createHash('sha256')
+          .update(vault.photoBytes(db, row.id, row.jpeg))
+          .digest('hex');
       sha.update(JSON.stringify(row));
     }
   }
@@ -51,11 +56,13 @@ function fingerprint(db) {
 
 function snapshot(db, file, mode) {
   check(path.extname(file) === '.sqlite', 'Utilisez un nouveau fichier .sqlite.');
+  check(!fs.existsSync(file + '.photos'), 'EEXIST · Dossier de photos déjà présent.');
   const fd = fs.openSync(file, 'wx', 0o600);
   fs.closeSync(fd);
   db.prepare('VACUUM INTO ?').run(file);
-  const copy = new DatabaseSync(file);
+  const copy = vault.open(file, { secure: !!vault.storage(db).photoKey });
   try {
+    transfer.files(db, copy);
     copy.exec('PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON; DELETE FROM sessions;');
     verify(copy, mode);
     check(fingerprint(db) === fingerprint(copy), 'La sauvegarde diffère de la base.');
@@ -83,6 +90,10 @@ function getClient(db, id) {
 function exportSite(db, id, folder) {
   const client = getClient(db, id);
   const data = { client };
+  if (client.customerId) {
+    const row = db.prepare('SELECT data FROM customers WHERE id=?').get(client.customerId);
+    if (row) data.customer = JSON.parse(row.data);
+  }
   for (const table of ['equipment', 'contracts', 'jobs']) {
     data[table] = db
       .prepare(`SELECT id,data FROM ${table} WHERE clientId=? ORDER BY id`)
@@ -91,7 +102,12 @@ function exportSite(db, id, folder) {
   }
   fs.mkdirSync(folder, { mode: 0o700 });
   const options = { flag: 'wx', mode: 0o600 };
+  const receipts = transfer.tableNames(db).includes('receipts');
   for (const job of data.jobs) {
+    if (receipts) {
+      const r = db.prepare('SELECT * FROM receipts WHERE id=?').get(job.id);
+      if (r) job.remise = { ...r, ink: r.ink ? JSON.parse(r.ink) : null };
+    }
     for (const line of job.lines) {
       line.photos = line.photos.map((url) => {
         const match = /^\/api\/photos\/([a-f0-9-]+)$/.exec(url);
@@ -101,7 +117,7 @@ function exportSite(db, id, folder) {
           .get(match[1], job.id, line.equipmentId);
         check(photo, 'Photo manquante.');
         const filename = match[1] + '.jpg';
-        fs.writeFileSync(path.join(folder, filename), photo.jpeg, options);
+        fs.writeFileSync(path.join(folder, filename), vault.photoBytes(db, match[1], photo.jpeg), options);
         return filename;
       });
     }
@@ -117,7 +133,7 @@ function purge(db, id, name, backup, mode) {
   const a = fs.statSync(source, { bigint: true });
   const b = fs.statSync(saved, { bigint: true });
   check(a.dev !== b.dev || a.ino !== b.ino, 'Une sauvegarde distincte est requise.');
-  const copy = new DatabaseSync(saved, { readOnly: true });
+  const copy = vault.open(saved, { readOnly: true, secure: vault.encrypted(saved) });
   try {
     verify(copy, mode);
     check(fingerprint(db) === fingerprint(copy), 'Sauvegarde différente. Refaites une sauvegarde.');
@@ -126,13 +142,19 @@ function purge(db, id, name, backup, mode) {
   }
   db.exec('PRAGMA secure_delete=ON; BEGIN IMMEDIATE;');
   try {
+    for (const row of db
+      .prepare('SELECT id FROM photos WHERE jobId IN (SELECT id FROM jobs WHERE clientId=?)')
+      .all(id))
+      vault.markRemoved(db, row.id);
     for (const table of ['jobs', 'contracts', 'equipment']) {
       db.prepare(`DELETE FROM ${table} WHERE clientId=?`).run(id);
     }
     check(db.prepare('DELETE FROM clients WHERE id=?').run(id).changes === 1, 'Site introuvable.');
     db.exec('COMMIT');
+    vault.finish(db, true);
   } catch (error) {
     db.exec('ROLLBACK');
+    vault.finish(db, false);
     throw error;
   }
   db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
@@ -158,7 +180,15 @@ async function main(args) {
   const [command, first, second, extra] = args.filter((arg) => arg !== '--demo');
   const directory = process.env.TERRAIN_DATA_DIR || path.join(__dirname, 'data');
   const file = path.resolve(directory, mode === 'demo' ? 'demo.sqlite' : 'terrain.sqlite');
-  const count = { sites: 0, sauvegarder: 1, restaurer: 2, exporter: 2, purger: 2 };
+  const count = {
+    chiffrer: 1,
+    externaliser: 1,
+    sites: 0,
+    sauvegarder: 1,
+    restaurer: 2,
+    exporter: 2,
+    purger: 2,
+  };
   check(
     !extra && Object.hasOwn(count, command) && count[command] === [first, second].filter(Boolean).length,
     'Consultez DONNEES.md pour les commandes sites, sauvegarder, restaurer, exporter et purger.',
@@ -171,6 +201,33 @@ async function main(args) {
   const db = exclusive(file, mode);
   try {
     switch (command) {
+      case 'chiffrer': {
+        check(!vault.storage(db).photoKey, 'Base déjà chiffrée.');
+        fs.mkdirSync(first, { mode: 0o700 });
+        if (!fs.existsSync(vault.keyPath())) vault.generateKey(vault.keyPath());
+        const target = vault.open(path.join(first, path.basename(file)), { secure: true });
+        try {
+          transfer.copyInto(db, target);
+          verify(target, mode);
+          check(fingerprint(db) === fingerprint(target), 'Échec de la vérification des données.');
+        } finally {
+          target.close();
+        }
+        console.log('Copie chiffrée et vérifiée. Sauvegardez séparément la clé', vault.keyPath());
+        break;
+      }
+      case 'externaliser': {
+        check(fs.realpathSync(file) !== fs.realpathSync(first), 'Sauvegarde distincte requise.');
+        const bak = vault.open(first, { readOnly: true, secure: vault.encrypted(first) });
+        try {
+          verify(bak, mode);
+          check(fingerprint(db) === fingerprint(bak), 'Sauvegarde différente.');
+        } finally {
+          bak.close();
+        }
+        console.log('Photos transférées sur disque', transfer.separate(db));
+        break;
+      }
       case 'sites':
         for (const { id, data } of db.prepare('SELECT id,data FROM clients ORDER BY id').iterate()) {
           const { name, city } = JSON.parse(data);

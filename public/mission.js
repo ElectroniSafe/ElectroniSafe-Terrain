@@ -19,7 +19,7 @@ function mission(id) {
            .map((e) => entry('equipment', e))
            .join('') || empty('Aucun équipement sur le site')
        }`
-     : `<form id="work"><div class="panelHead"><h3>Travaux par équipement</h3>${btn('install', 'Ajouter', 'plus', 'link')}</div>
+     : `${Temps.timer(j)}<form id="work"><div class="panelHead"><h3>Travaux par équipement</h3>${btn('install', 'Ajouter', 'plus', 'link')}</div>
  <p>Ne photographiez que le matériel, sans visage, écran ni code d’accès. Les photos seront jointes au rapport.</p>
  <div id="lines">${
    forSite('equipment', j.clientId)
@@ -29,13 +29,14 @@ function mission(id) {
  ${field('summary', 'Conclusion du rapport', j.summary, 'area', 'maxlength="10000" placeholder="Tests effectués, résultat et recommandations…"')}
  ${field('next', 'Prochaine maintenance souhaitée', j.next, 'date', `min="${shift(j.date, 1)}"`)}
  <p>La date suggérée crée un rappel. Le responsable confirme le rendez-vous au planning.</p>
- ${errorBox}
- <div class="actions sticky">${btn('save', 'Enregistrer', 'save')}${submit('Clôturer', 'circle-check')}</div></form>`
+ ${db.automaticReports && c.autoReport ? check('autoSend', 'Envoyer le rapport à ' + c.email + ' après clôture', true) : ''}${errorBox}
+ <div class="actions sticky">${btn('save', 'Enregistrer', 'save')}${btn('review', 'Signer', 'pencil', 'btn')}${submit('Clôturer', 'circle-check')}</div></form>`
  }`,
     null,
     'wide',
   );
   if (j.status === 'active') {
+    Temps.bind(j);
     onSubmit($('#work'), async () => saveWork(true));
     for (const input of $$('#work input[type=file]')) input.onchange = () => addPhotos(input);
   }
@@ -106,7 +107,7 @@ async function addPhotos(input) {
     input.value = '';
   }
 }
-async function saveWork(done = false, adding = false) {
+async function saveWork(done = false, adding = false, sign = false) {
   if (processing) throw Error('Une photo est en cours de traitement.');
   const form = $('#work');
   if (!form.reportValidity()) return;
@@ -127,7 +128,16 @@ async function saveWork(done = false, adding = false) {
       battery: form.elements['battery-' + l.equipmentId].checked,
     }))
     .filter((l) => l.action || l.battery || l.photos.length);
-  if (done && !confirm('Clôturer et archiver le rapport ? Il sera ensuite en lecture seule.')) return;
+  if (done && form.elements.autoSend?.checked) record.autoRecipient = customer(record).email;
+  if (done && sign) return Rapports.review(record);
+  if (
+    done &&
+    !confirm(
+      'Clôturer sans signature ? Le rapport sera en lecture seule.' +
+        (record.autoRecipient ? ' Il sera envoyé à ' + record.autoRecipient + '.' : ''),
+    )
+  )
+    return;
   await mutate('jobs', record, record.id);
   editing = false;
   if (adding) {
@@ -146,7 +156,7 @@ function report(j) {
     `<div class="report">
  <div class="reportHeader"><strong>${esc(snap.company)}</strong><small>Réf. ${esc(j.id.slice(0, 8).toUpperCase())} · ${format(j.date)}</small></div>
  <h1>${title}</h1>
- <div class="reportMeta"><div><small>Client et site</small><h3>${esc(c.name)}</h3>${esc(fullAddress(c))}</div>
+ <div class="reportMeta"><div><small>Client et site</small><h3>${join(snap.customerName !== c.name ? snap.customerName : null, c.name)}</h3>${esc(fullAddress(c))}</div>
  <div><small>Intervenant</small><h3>${esc(snap.user.name)}</h3>${esc(j.time)} · Durée prévue ${dur(j.duration)}<br>${j.contractId ? 'Sous contrat ' + esc(snap.contractNumber) : 'À la demande'}</div></div>
  ${j.lines.length ? '<h2>Travaux réalisés</h2>' : ''}
  ${j.lines
@@ -157,14 +167,15 @@ function report(j) {
   <div class="proof">${l.photos.map((src, i) => `<img alt="Photo du matériel ${i + 1}" src="${esc(src)}">`).join('')}</div></div>`;
    })
    .join('')}
- <h2>Conclusion</h2><div class="preserve">${esc(j.summary)}</div>
+ ${Temps.report(j)}<h2>Conclusion</h2><div class="preserve">${esc(j.summary)}</div>
  ${j.next ? `<p><b>Prochaine visite recommandée le ${format(j.next)}</b></p>` : ''}
- <div class="reportFoot">ElectroniSafe Terrain · ${db.demo ? 'Démonstration · ' : ''}Document destiné au client</div></div>
- <p class="noprint">Pour remettre le rapport au client, imprimez-le ou choisissez « Enregistrer au format PDF » dans la fenêtre d’impression.</p>
- <div class="actions">${j.next && admin && !hasFollowup(j) ? btn('follow:' + j.id, 'Planifier la suite', 'calendar-plus') : ''}${btn('print', 'Imprimer / PDF', 'printer', 'btn primary')}</div>`,
+ <div id="ink"></div><div class="reportFoot">ElectroniSafe Terrain · ${db.demo ? 'Démonstration · ' : ''}Document destiné au client</div></div>
+ <div id="dispatch" class="noprint"></div>
+ <div class="actions">${j.next && admin && !hasFollowup(j) ? btn('follow:' + j.id, 'Planifier la suite', 'calendar-plus') : ''}${btn('print', 'Imprimer', 'printer')}<a class="btn primary" download href="/api/reports/${j.id}/pdf">Télécharger le PDF</a></div>`,
     null,
     'wide',
   );
+  Rapports.loadReceipt(j);
 }
 async function missionAction(a, k, id) {
   switch (a) {

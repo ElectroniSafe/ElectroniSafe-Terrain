@@ -2,7 +2,7 @@
   "name": "terrain",
   "description": "ElectroniSafe Terrain · Suivi des installations et maintenances de sûreté",
   "license": "AGPL-3.0-only",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "engines": {
     "node": ">=22.17"
@@ -12,5 +12,12 @@
     "start": "node server.js",
     "demo": "node server.js --demo",
     "test": "node --test"
+  },
+  "dependencies": {
+    "nodemailer": "10.6.7",
+    "pdfkit": "0.21.0"
+  },
+  "optionalDependencies": {
+    "better-sqlite3-multiple-ciphers": "13.2.0"
   }
 }

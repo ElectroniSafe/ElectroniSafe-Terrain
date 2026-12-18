@@ -1,0 +1,156 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const fs = require('node:fs');
+const { join } = require('node:path');
+const vm = require('node:vm');
+const tour = require('../public/mobile');
+function sample() {
+  const job = {
+    id: 'j1',
+    status: 'planned',
+    date: '2026-01-03',
+    time: '09:00',
+    clientId: 'c1',
+    userId: 't1',
+    type: 'Installation',
+    lines: [],
+    minuteRate: 5,
+    version: 2,
+    summary: '',
+    next: '',
+  };
+  return {
+    me: { role: 'tech', id: 't1' },
+    demo: false,
+    jobs: [
+      job,
+      { ...job, id: 'j2', userId: 't2' },
+      { ...job, id: 'j3', date: '2026-01-02' },
+      { ...job, id: 'j4', status: 'done' },
+    ],
+    clients: [{ id: 'c1', name: 'Site test', version: 3, email: 'foo@example.org' }],
+    equipment: [
+      { id: 'e1', clientId: 'c1', name: 'Sirène', version: 1 },
+      { id: 'e2', clientId: 'c2', version: 1 },
+    ],
+  };
+}
+test('tournée du jour limitée aux visites ouvertes du technicien', () => {
+  const state = sample();
+  const copy = tour.prepare(state, '2026-01-03');
+  assert.equal(copy.items.length, 1);
+  assert.equal(copy.items[0].job.id, 'j1');
+  assert.equal(copy.items[0].job.minuteRate, undefined);
+  assert.equal(copy.items[0].site.email, undefined);
+  assert.deepEqual(
+    copy.items[0].equipment.map((e) => e.id),
+    ['e1'],
+  );
+  state.me.role = 'admin';
+  assert.throws(() => tour.prepare(state, '2026-01-03'));
+});
+test('coffre local authentifié, sans adresse ou photo en clair', async () => {
+  const data = tour.prepare(sample(), '2026-01-03');
+  data.items[0].job.lines.push({ equipmentId: 'e1', photos: ['photo-fictive'] });
+  const pass = randomUUID(),
+    salt = tour.random(16),
+    key = await tour.derive(pass, salt);
+  const record = await tour.seal(data, key, salt),
+    next = await tour.seal(data, key, salt);
+  assert(!key.extractable);
+  assert.notDeepEqual(record.iv, next.iv);
+  assert.notDeepEqual(record.encrypted, next.encrypted);
+  assert.deepEqual(Object.keys(record).sort(), ['encrypted', 'iv', 'rev', 'salt']);
+  assert.deepEqual((await tour.open(record, pass)).data, data);
+  await assert.rejects(tour.open(record, randomUUID()));
+  new Uint8Array(record.encrypted)[1] ^= 1;
+  await assert.rejects(tour.open(record, pass));
+});
+test('envoi explicite, sans changement de statut, sans fusion à l’aveugle', () => {
+  const state = sample(),
+    data = tour.prepare(state, '2026-01-03'),
+    item = data.items[0];
+  assert.throws(() => tour.upload(data, item, state));
+  item.job.summary = 'Essai';
+  item.job.lines.push({ equipmentId: 'e1', action: 'Essai', battery: false, photos: [] });
+  item.dirty = true;
+  const payload = tour.upload(data, item, state);
+  assert.equal(payload.status, 'planned');
+  assert.equal(payload.offlineActor, 't1');
+  assert.equal(payload.version, 2);
+  assert.equal(payload.summary, 'Essai');
+  for (const change of [
+    (s) => (s.me = null),
+    (s) => (s.me.id = 't2'),
+    (s) => (s.me.role = 'admin'),
+    (s) => (s.demo = true),
+    (s) => (s.jobs[0].userId = 't2'),
+    (s) => (s.jobs[0].status = 'done'),
+    (s) => s.jobs[0].version++,
+    (s) => s.clients[0].version++,
+    (s) => s.equipment[0].version++,
+    (s) => (s.equipment = []),
+  ]) {
+    const different = structuredClone(state);
+    change(different);
+    assert.throws(() => tour.upload(data, item, different));
+  }
+});
+test('service worker limité aux fichiers statiques publiés, sans requêtes ni URL signées', () => {
+  const source = fs.readFileSync(join(__dirname, '../public/sw.js'), 'utf8');
+  const origin = 'https://terrain.example.org';
+  const accepts = vm.runInNewContext(source + '\n(request)=>isStatic(request)', {
+    self: { location: { origin }, addEventListener() {} },
+    URL,
+  });
+  for (const path of [
+    '/',
+    '/index.html',
+    '/mobile.js',
+    '/mobile.css',
+    '/manifest.webmanifest',
+    '/scanner.js',
+    '/temps.js',
+  ]) {
+    assert(accepts({ method: 'GET', url: origin + path }));
+    assert(!accepts({ method: 'POST', url: origin + path }));
+  }
+  for (const path of [
+    '/api/state',
+    '/api/photos/1',
+    '/api/state.json',
+    '/facture.pdf',
+    '/rapport.html',
+    '/?secret=abc',
+    '/index.html?token=123',
+    '/source.tar.gz',
+    '/photos/client.jpg',
+    '/public/secret.key',
+  ]) {
+    assert(!accepts({ method: 'GET', url: origin + path }));
+  }
+  assert(!accepts({ method: 'GET', url: 'https://example.net/mobile.js' }));
+});
+test('manifeste installable et images déclarées aux bonnes dimensions', () => {
+  const dir = join(__dirname, '../public/');
+  const manifest = JSON.parse(fs.readFileSync(join(dir, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.start_url, '/');
+  for (const size of [192, 512]) {
+    const icon = manifest.icons.find((i) => i.sizes === `${size}x${size}` && i.purpose === 'any');
+    const bytes = fs.readFileSync(join(dir, icon.src));
+    assert.equal(bytes.readUInt32BE(16), size);
+    assert.equal(bytes.readUInt32BE(20), size);
+  }
+});
+test('lecteur local, extraction du numéro, rejet des liens et caractères de contrôle', () => {
+  const z = require('../public/scanner');
+  assert.equal(typeof z.MultiFormatReader, 'function');
+  assert.equal(tour.cleanSerial('S/N: 109-7A'), '109-7A');
+  assert.equal(tour.cleanSerial('0000007'), '0000007');
+  assert.equal(tour.cleanSerial('https://example.org'), '');
+  assert.equal(tour.cleanSerial('SN-00\nSN-11'), '');
+  assert.equal(tour.cleanSerial('a'.repeat(181)), '');
+});

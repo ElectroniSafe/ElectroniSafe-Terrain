@@ -1,0 +1,44 @@
+# Terrain sur téléphone
+
+## Installer l’application
+
+Utiliser l’adresse **HTTPS** du serveur de l’entreprise sur le téléphone. Pour un essai sur le poste du développeur, la boucle locale fonctionne aussi. Installer d’abord, puis se connecter au compte technicien depuis l’icône installée. Une application ajoutée à l’écran d’accueil peut avoir un espace de stockage distinct de l’onglet du navigateur.
+
+- **Android ou ordinateur** — ouvrir le profil, puis **Application mobile**. Utiliser **Installer l’application** si ce bouton est disponible, ou la commande d’installation du navigateur.
+- **iPhone ou iPad** — ouvrir le site dans Safari, choisir **Partager**, puis **Sur l’écran d’accueil**. Selon la version, activer l’ouverture comme application web.
+
+Le manifeste déclare une fenêtre indépendante et des icônes de 192 et 512 pixels. Le navigateur décide de proposer l’installation. Voir les [prérequis des applications web installables](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
+
+## Préparer une intervention sans réseau
+
+1. **Avant de quitter la zone couverte**, ouvrir **Mon planning → Tournée hors ligne** avec le profil technicien. Choisir le jour. Créer sur le téléphone une phrase secrète unique, différente du mot de passe professionnel, d’au moins 14 caractères. La confirmer et toucher **Enregistrer la tournée**.
+2. Attendre la confirmation. Seules les interventions ouvertes de ce jour attribuées au technicien sont retenues, avec les informations de site utiles, les consignes, le matériel et le texte déjà enregistré. Les photos existantes restent sur le serveur. Tester l’ouverture en mode avion avant le premier déplacement.
+3. **Sur place**, ouvrir la tournée avec cette phrase. Choisir la visite, déplier les équipements et noter les travaux, les changements de piles et les photos. Renseigner la conclusion et éventuellement une prochaine date. Utiliser **Enregistrer sur ce téléphone** avant de quitter. Une coche de remplacement de piles sera reportée dans la fiche d’équipement à la clôture en ligne.
+4. **Au retour du réseau**, se reconnecter au même compte si besoin. Rouvrir la tournée, puis choisir **Synchroniser le brouillon** sur chaque visite et confirmer le destinataire. Une visite transmise quitte le coffre. Après le dernier envoi, la copie locale est supprimée. Aucune transmission en arrière-plan.
+5. Ouvrir la visite en ligne pour vérifier et terminer le dossier. L’envoi conserve le statut initial du rendez-vous. Pour un rendez-vous encore planifié, le démarrer afin de reprendre les lignes saisies.
+
+**Périmètre.** Le mode hors connexion sert à consulter la journée préparée et à saisir les travaux sur les équipements existants. La création de matériel, le chronomètre, la signature, la clôture, le rapport final et son envoi se font en ligne. Un chronomètre déjà en marche continue jusqu’à la pause ou l’arrêt sur le serveur. Une saisie hors ligne ne démarre aucun décompte rétroactif. La navigation dépend du service de guidage et de ses cartes. Une tournée par adresse d’application et par espace de navigateur. Les limites sont de six photos par ligne et de 14 Mio pour le brouillon d’une visite, afin de laisser une marge pour le transfert.
+
+**En cas de conflit.** Le téléphone vérifie le compte, l’affectation, la version de la visite, du site et du matériel concerné avant l’envoi. Le serveur recontrôle le compte, la version et le statut de la visite. En cas de conflit, les données restent sur le téléphone. Vérifier la dernière version en ligne, transmettre manuellement les changements utiles au responsable et contrôler le résultat avant d’effacer la copie. Si le réseau se coupe pendant l’envoi, vérifier le dossier en ligne avant tout nouvel essai. Ne pas modifier le même brouillon dans plusieurs fenêtres.
+
+## Scanner un numéro de série
+
+Dans une tournée hors ligne, **Trouver par code-barres** ouvre la ligne du matériel qui porte le numéro lu, à condition que ce numéro soit unique dans l’inventaire de la visite. La photo de l’étiquette ne rejoint pas les pièces du rapport.
+
+Dans la fiche d’un équipement modifiable, près du champ **N° de série**, toucher **Scanner** pour prendre une photo ou **Photo existante** pour en choisir une. Cadrer un seul code-barres net et entier, avec une marge de chaque côté. Le navigateur ouvre l’appareil photo ou son sélecteur de fichiers selon le téléphone. Vérifier le résultat avant de l’accepter, notamment si l’étiquette porte aussi un code produit. Une saisie manuelle reste toujours possible.
+
+La lecture d’image s’effectue localement, sans service externe, avec le module navigateur [ZXing JS](https://github.com/zxing-js/library). Le fichier de l’étiquette n’est pas envoyé à Terrain. Seule la valeur acceptée est enregistrée avec la fiche. Le scanner ne lit pas le texte imprimé sans code-barres. Les photos d’intervention ajoutées dans les lignes de travaux sont des pièces jointes distinctes.
+
+## Protection de la copie
+
+- Le service worker limite son cache à une liste fermée de fichiers statiques. Les API, PDF, photos d’intervention, URL avec paramètres et réponses métier restent hors du cache HTTP de l’application.
+- La tournée est volontaire et chiffrée dans IndexedDB. La dérivation utilise PBKDF2-HMAC-SHA-256 avec 600 000 itérations et un sel aléatoire de 16 octets. La clé AES-GCM de 256 bits reste en mémoire. Chaque écriture utilise un nouvel IV aléatoire de 12 octets. La phrase secrète n’est ni envoyée au serveur ni stockée par l’application. Le [guide OWASP sur la dérivation de mots de passe](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) explique ces paramètres.
+- Fermer ou verrouiller la tournée après usage. Le verrouillage intervient après cinq minutes d’inactivité, ou au retour à l’écran si les minuteries ont été suspendues. Une sauvegarde de précaution est alors tentée. Un navigateur fermé de force peut perdre une saisie non enregistrée. Toujours enregistrer explicitement.
+- Protéger le téléphone par chiffrement et verrouillage système. Une désactivation du compte sur le serveur ne peut pas révoquer à distance une copie déjà téléchargée sur un appareil déconnecté. Le titulaire de la phrase peut la consulter sans réseau. Les copies restent sur l’appareil jusqu’à transmission, effacement ou éviction par le navigateur. **Effacer cette tournée** supprime aussi les brouillons non transmis. Prévoir un contrôle de fin de journée, la conduite à tenir en cas de perte du téléphone et une procédure de retrait de l’appareil.
+- En cas d’oubli de la phrase, la copie locale n’est pas récupérable. Effacer les données du site dans les paramètres du navigateur la détruit, y compris les brouillons non envoyés. La copie locale ne remplace jamais une sauvegarde.
+
+## Maintenance
+
+Lors d’une modification des ressources de l’interface, vérifier les listes fermées dans `public/sw.js`, puis changer le nom de version du cache. Fermer puis rouvrir les fenêtres de l’application pour activer la nouvelle version. Tester une nouvelle préparation en ligne. Les tests de cohérence s’exécutent avec `node --test test/mobile.test.js`.
+
+Le module `public/scanner.js` est une copie inchangée de `umd/index.min.js` du paquet navigateur `@zxing/library@0.23.0`. L’exécution côté serveur ne requiert aucune installation de dépendance npm. Les licences sont fournies dans [LICENSE-Scanner.txt](LICENSE-Scanner.txt).

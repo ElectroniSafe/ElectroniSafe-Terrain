@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "ElectroniSafe Terrain",
+  "short_name": "Terrain",
+  "description": "Planning et interventions des techniciens de sûreté.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#081325",
+  "background_color": "#050d1c",
+  "icons": [
+    {
+      "src": "/terrain192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/terrain512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/terrain512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -27,3 +27,10 @@ site.json
 *.jpeg
 *.jpg
 *.csv
+
+*.photo
+*.photos/
+*.eml
+*.licence.json
+*.p8
+*.local

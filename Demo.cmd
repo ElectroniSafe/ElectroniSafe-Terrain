@@ -8,6 +8,11 @@ if errorlevel 1 (
  pause
  exit /b 1
 )
+call "%~dp0Installer.cmd"
+if errorlevel 1 (
+ pause
+ exit /b 1
+)
 set "HOST=127.0.0.1"
 set "PORT=4318"
 set "PUBLIC_ORIGIN="

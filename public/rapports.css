@@ -1,0 +1,65 @@
+.signature #approve {
+  margin-top: 18px;
+}
+.signature .checkbox {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.signature .panelHead {
+  padding-inline: 0;
+}
+#pad {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: linear-gradient(to bottom, #fff 0 80%, #cad6e5 80% 81%, #fff 81%);
+  border-radius: 8px;
+  touch-action: none;
+  cursor: crosshair;
+  margin-bottom: 10px;
+}
+.recap {
+  margin: 12px 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--stroke);
+}
+.signed {
+  break-inside: avoid;
+}
+.signed svg {
+  width: min(270px, 100%);
+  height: auto;
+}
+#dispatch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 18px 0;
+}
+#dispatch p {
+  margin: 3px 0 0;
+}
+.signature .inside {
+  padding-bottom: 28px;
+}
+@media print {
+  #dispatch {
+    display: none !important;
+  }
+}
+@media (max-width: 465px) {
+  #work .sticky {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+  #work .sticky .btn {
+    font-size: 12px;
+    padding: 8px 10px;
+    flex: auto;
+  }
+  #work .sticky svg {
+    display: none;
+  }
+}

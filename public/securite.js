@@ -1,0 +1,149 @@
+'use strict';
+
+const terrainSecurity = (() => {
+  const events = {
+    setup: 'Création du responsable',
+    login: 'Connexion',
+    logout: 'Déconnexion',
+    password: 'Mot de passe modifié',
+    POST: 'Création',
+    PUT: 'Modification',
+    DELETE: 'Suppression',
+    signature: 'Signature',
+    send: 'Envoi du rapport',
+    'send-failed': 'Envoi non confirmé',
+    pdf: 'Téléchargement PDF',
+    timer: 'Chronomètre',
+    close: 'Clôture',
+    plan: 'Planification',
+    photo: 'Consultation de photo',
+    recovery: 'Code de secours utilisé',
+    'mfa-enable': 'Double authentification activée',
+    'mfa-disable': 'Double authentification désactivée',
+    'mfa-renew': 'Nouveaux codes de secours',
+    'mfa-invalid': 'Échec du second facteur',
+  };
+  const resources = {
+    users: 'Compte',
+    clients: 'Site',
+    jobs: 'Intervention',
+    contracts: 'Contrat',
+    equipment: 'Équipement',
+    accounts: 'Client',
+    customers: 'Client',
+    photos: 'Photo',
+  };
+  const codeField = (required) =>
+    field(
+      'code',
+      required ? 'Code à 6 chiffres ou code de secours' : 'Code de double authentification, si activée',
+      '',
+      'text',
+      `${required ? 'required' : ''} autocomplete="one-time-code" maxlength="64" spellcheck="false" autocapitalize="off"`,
+      true,
+    );
+  const loginField = () =>
+    `${codeField(false)}<small>Les connexions et les modifications sont inscrites au journal de sécurité.</small>`;
+  const buttons = () =>
+    `<div class="security-options">${db.demo ? '' : btn('security:mfa', 'Double authentification', 'user')}${admin ? btn('security:audit', 'Journal des actions', 'clipboard-list') : ''}</div>`;
+  const passwordField = () =>
+    field(
+      'password',
+      'Mot de passe actuel',
+      '',
+      'password',
+      'required autocomplete="current-password"',
+      true,
+    );
+
+  function showCodes(codes) {
+    show(
+      'Codes de secours',
+      `<div class="security-panel">
+  <p>La double authentification est active. Conservez ces huit codes dans un gestionnaire de mots de passe ou dans un coffre distinct du téléphone. Ils ne seront plus affichés.</p>
+  <div class="security-codes">${codes.map((s) => `<code>${esc(s)}</code>`).join('')}</div>
+  <p>Chaque code remplace un seul code à six chiffres. Si vous perdez le téléphone, utilisez un code pour vous connecter et un autre pour désactiver ce second facteur. Réactivez-le sur le nouvel appareil.</p>
+  <div class="actions">${btn('dismiss', 'Codes enregistrés', 'check', 'btn primary')}</div></div>`,
+    );
+  }
+
+  function confirmEnrollment({ secret, token }) {
+    show(
+      'Configurer le second facteur',
+      `<form class="security-panel" id="security-form">
+  <p>Dans votre application d’authentification, ajoutez un compte manuellement sous le nom Terrain · ${esc(db.me.email)}. Choisissez une clé basée sur l’heure et saisissez cette clé privée.</p>
+  <code class="security-secret">${esc(secret.match(/.{4}/g).join(' '))}</code>
+  <small>6 chiffres · 30 secondes · SHA-1. Ne communiquez jamais cette clé. L’activation expire dans 10 minutes.</small>
+  ${field('code', 'Code affiché par l’application', '', 'text', 'required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"')}
+  ${errorBox}<div class="actions">${btn('close', 'Annuler')}${submit('Activer')}</div></form>`,
+      settings,
+    );
+    const form = $('#security-form');
+    onSubmit(form, async ({ code }) => {
+      const answer = await request('security/enable', { code, token });
+      if (form.isConnected) showCodes(answer.codes);
+    });
+  }
+
+  async function mfa() {
+    const { enabled, remaining } = await request('security/status');
+    show(
+      'Double authentification',
+      `<form class="security-panel" id="security-form">
+   <div>${badge(enabled ? 'Activée' : 'Désactivée', enabled ? 'green' : 'amber')}</div>
+   ${
+     enabled
+       ? `<p>Il vous reste ${remaining} code${remaining !== 1 ? 's' : ''} de secours. Leur renouvellement invalide immédiatement la liste précédente.</p>
+    <label class="field"><span>Opération</span><select name="operation"><option value="renew">Renouveler les codes de secours</option><option value="disable">Désactiver la double authentification</option></select></label>`
+       : `<p>Protégez votre compte avec un code temporaire en plus de votre mot de passe. Préparez une application d’authentification prenant en charge les codes TOTP.</p>`
+   }
+   ${passwordField()}${enabled ? codeField(true) : ''}
+   <small>Après un changement, les autres appareils seront déconnectés.</small>
+   ${errorBox}<div class="actions">${btn('close', 'Annuler')}${submit(enabled ? 'Confirmer' : 'Configurer')}</div></form>`,
+      settings,
+    );
+    const form = $('#security-form');
+    onSubmit(form, async ({ operation = 'begin', password, code }) => {
+      if (
+        operation === 'disable' &&
+        !confirm('Désactiver la double authentification et invalider les codes de secours ?')
+      )
+        return;
+      const answer = await request('security/' + operation, { password, code });
+      if (!form.isConnected) return;
+      if (operation === 'begin') return confirmEnrollment(answer);
+      if (operation === 'renew') return showCodes(answer.codes);
+      hide();
+      toast('Double authentification désactivée');
+    });
+  }
+
+  async function audit(before = 0, previous = []) {
+    const { items, next, retention } = await request('security/audit' + (before ? '?before=' + before : ''));
+    const time = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium' });
+    show(
+      'Journal des actions',
+      `
+  <p>Opérations les plus récentes en premier. Durée de conservation configurée de ${retention} jours.</p>
+  <div class="audit-log">${
+    items
+      .map(
+        (row) => `<div class="audit-row">
+  <div><time datetime="${new Date(row.at).toISOString()}">${esc(time.format(row.at))}</time>
+  <b>${esc(row.actor === 'service-rapports' ? 'Envoi automatique' : row.name || 'Compte supprimé')}</b><small>${esc(row.actor)}</small></div>
+  <div><b>${esc(events[row.action] || row.action)}</b><small>${esc(resources[row.resource] || row.resource)} · ${esc(row.target)}</small></div>
+  </div>`,
+      )
+      .join('') || empty('Aucune opération enregistrée')
+  }</div>
+  <div class="actions">${previous.length ? '<button type="button" class="btn" id="audit-back">Précédent</button>' : ''}<small>Page ${previous.length + 1}</small>
+  ${next ? '<button type="button" class="btn" id="audit-next">Suivant</button>' : ''}</div>`,
+      settings,
+      'wide',
+    );
+    if (previous.length)
+      $('#audit-back').onclick = () => audit(previous.at(-1), previous.slice(0, -1)).catch(failure);
+    if (next) $('#audit-next').onclick = () => audit(next, [...previous, before]).catch(failure);
+  }
+  return { loginField, buttons, open: (key) => (key === 'audit' ? audit() : mfa()) };
+})();

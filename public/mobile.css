@@ -1,0 +1,99 @@
+.mobile-entry {
+  margin: 18px 0;
+}
+.mobile-entry.offline {
+  text-align: center;
+}
+.mobile-plan {
+  display: flex;
+  justify-content: flex-end;
+  margin: -5px 0 15px;
+}
+.mobile-plan button {
+  color: var(--mint);
+}
+#terrain-mobile [hidden],
+.serial-scan [hidden] {
+  display: none;
+}
+#terrain-mobile .vault {
+  padding: 15px 16px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: #102038;
+}
+#terrain-mobile .vault h3 {
+  margin: 0 0 8px;
+}
+#terrain-mobile .field {
+  margin: 13px 0;
+}
+#terrain-mobile .done {
+  font-weight: 680;
+  color: var(--mint);
+}
+.tour-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tour-heading h3 {
+  margin: 0;
+}
+.tour-row {
+  border: 1px solid var(--stroke);
+  background: #102038;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.tour-row .row {
+  border: 0;
+  border-radius: 12px;
+  padding: 13px !important;
+}
+.tour-row .btn {
+  margin: 0 12px 12px;
+  color: var(--mint);
+}
+.tour-remove {
+  color: #ffabb2;
+}
+.serial-scan {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+  margin-top: -3px;
+}
+.serial-scan .link {
+  min-height: 40px;
+}
+.serial-scan span {
+  font-size: 12px;
+  color: var(--sub);
+  flex-basis: 100%;
+}
+.serial-scan span:empty {
+  display: none;
+}
+label.field:has([name='serial']) {
+  grid-column: 1/-1;
+}
+@media (max-width: 700px) {
+  .mobile-plan {
+    justify-content: flex-start;
+  }
+  .mobile-plan button,
+  .mobile-entry button {
+    min-height: 42px;
+  }
+}
+@media print {
+  #terrain-mobile,
+  .mobile-entry,
+  .mobile-plan,
+  .serial-scan {
+    display: none !important;
+  }
+}

@@ -42,11 +42,11 @@ function onSubmit(form, fn) {
 }
 function login() {
   const s = db.setup;
-  app.innerHTML = `<div class="login"><div class="panel">${brand}<h1>${s ? 'Bienvenue sur Terrain' : 'Connexion'}</h1>
+  app.innerHTML = `<div class="login"><div class="panel">${wordmark()}<h1>${s ? 'Bienvenue sur Terrain' : 'Connexion'}</h1>
  <p>${s ? 'Configurez le compte responsable de votre entreprise.' : 'Retrouvez votre espace de travail.'}</p>
  <form>${s ? field('company', 'Entreprise', '', 'text', 'required autocomplete="organization"') + field('name', 'Prénom et nom', '', 'text', 'required autocomplete="name"') : ''}
  ${field('email', 'Adresse e-mail', '', 'email', 'required autocomplete="username"')}${s ? password() : field('password', 'Mot de passe', '', 'password', 'required autocomplete="current-password"')}
- ${errorBox}${submit(s ? 'Créer mon espace' : 'Se connecter', 'arrow-right')}</form></div></div>`;
+ ${s ? '' : terrainSecurity.loginField()}${errorBox}${submit(s ? 'Créer mon espace' : 'Se connecter', 'arrow-right')}</form></div></div>`;
   onSubmit($('form'), async (data) => {
     await request(s ? 'setup' : 'login', data);
     await load();
@@ -74,21 +74,34 @@ function fields(table, o, site) {
     'clientId',
     'Client et site',
     option('', 'Choisir un site…') +
-      db.clients.map((c) => option(c.id, join(c.name, c.city), o.clientId)).join(''),
+      db.clients
+        .map((c) => {
+          const parent = byId('customers', c.customerId)?.name;
+          return option(
+            c.id,
+            [parent !== c.name ? parent : '', c.name, c.city].filter(Boolean).join(' · '),
+            o.clientId,
+          );
+        })
+        .join(''),
     true,
     !!(o.id || site),
   );
   switch (table) {
+    case 'customers':
+      return Sites.fields(o);
     case 'clients':
       return (
-        field('name', 'Nom du client ou du site', o.name, 'text', 'required autofocus', true) +
+        Sites.parent(o) +
+        field('name', 'Nom du site', o.name, 'text', 'required autofocus', true) +
         field('contact', 'Personne à contacter', o.contact) +
         field('phone', 'Téléphone', o.phone, 'tel') +
         field('email', 'Adresse e-mail', o.email, 'email', '', true) +
         field('address', 'Numéro et rue', o.address, 'text', 'required', true) +
         field('zip', 'Code postal', o.zip) +
         field('city', 'Ville', o.city, 'text', 'required') +
-        notes(o, 'Consignes visibles par les techniciens affectés')
+        notes(o, 'Consignes visibles par les techniciens affectés') +
+        Sites.notice(o)
       );
     case 'users':
       return (
@@ -138,7 +151,8 @@ function fields(table, o, site) {
   }
 }
 const editLabels = {
-  clients: 'Modifier le client',
+  clients: 'Modifier le site',
+  customers: 'Modifier le client',
   equipment: 'Fiche équipement',
   users: 'Compte utilisateur',
   contracts: 'Contrat de maintenance',
@@ -180,14 +194,20 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
   const parent = back || (site ? () => clientDetails(site) : null);
   const linked = table === 'contracts' && id ? db.jobs.filter((j) => j.contractId === id) : [];
   show(
-    id ? editLabels[table] : addLabels[table],
+    id ? editLabels[table] : table === 'clients' && o.customerId ? 'Nouveau site' : addLabels[table],
     `
  ${linked.length ? `<p>${many(linked.filter((j) => j.status === 'done').length, 'visite effectuée', 'visites effectuées')} · ${many(linked.filter((j) => j.status !== 'done').length, 'visite prévue', 'visites prévues')}</p>` : ''}
- <form id="record"><fieldset class="grid" ${canEdit ? '' : 'disabled'}>${fields(table, o, site)}</fieldset>${errorBox}
+ <form id="record"><fieldset class="grid" ${canEdit ? '' : 'disabled'}>${fields(table, o, site)}${Temps.fields(table, o)}</fieldset>${errorBox}
  <div class="actions">${allowDelete ? ib('remove', 'trash-2', 'Supprimer') : ''}${btn('close', canEdit ? 'Annuler' : 'Fermer')}${canEdit ? submit(id ? 'Enregistrer' : 'Créer') : ''}</div></form>`,
     parent,
   );
   const form = $('#record');
+  if (table === 'clients' && !id)
+    form.elements.customerId.onchange = () => {
+      $('#newCustomer').hidden = !!form.elements.customerId.value;
+    };
+  if (table === 'equipment' && canEdit) TerrainMobile.serial(form);
+  Temps.mount(form, table, o);
   if (allowDelete)
     form.querySelector('[data-action="remove"]').onclick = async (ev) => {
       ev.stopPropagation();
@@ -221,6 +241,7 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
     hide();
     if (back) back();
     else if (table === 'clients') clientDetails(ref);
+    else if (table === 'customers') Sites.view(ref);
     else if (table === 'jobs') {
       day = obj.date;
       if (tech) tech = obj.userId;
@@ -246,7 +267,7 @@ function clientDetails(id) {
   };
   show(
     c.name,
-    `<div class="site"><b>${esc(fullAddress(c))}</b><p>${join(c.contact, c.email)}</p>${directions(c)}
+    `${Sites.badge(c)}<div class="site"><b>${esc(fullAddress(c))}</b><p>${join(c.contact, c.email)}</p>${c.autoReport && db.automaticReports ? '<p>Envoi du rapport à la clôture activé</p>' : ''}${directions(c)}
  ${c.notes ? `<p class="preserve">${esc(c.notes)}</p>` : ''}</div>
  ${admin ? `<div class="directions">${btn('edit:clients:' + id, 'Modifier', 'pencil')}${btn('edit:jobs::' + id, 'Planifier une visite', 'calendar-plus', 'btn primary')}</div>` : ''}
  ${block('equipment', 'Équipements')}${admin ? block('contracts', 'Contrats') : ''}${block('jobs', 'Interventions et rapports')}`,

@@ -1,0 +1,31 @@
+.site-parent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.site-parent .link {
+  white-space: normal;
+  text-align: left;
+}
+.grid > .span {
+  grid-column: 1/-1;
+}
+.site-count {
+  display: inline-flex !important;
+  padding: 4px 10px;
+  min-height: 26px;
+  white-space: nowrap;
+  color: #97f0cf;
+  background: #103831;
+}
+.auto-site {
+  background: #10273a;
+  padding: 12px 15px;
+  border-radius: 12px;
+}
+#results > .row .info {
+  overflow-wrap: anywhere;
+}

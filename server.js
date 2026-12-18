@@ -20,7 +20,13 @@ function demoData() {
   return data;
 }
 
-function createServer({ filename, demo = false, publicOrigin = null }) {
+function createServer({
+  filename,
+  demo = false,
+  publicOrigin = null,
+  mailTransport = null,
+  automation = null,
+}) {
   if (
     publicOrigin &&
     (demo || publicOrigin.protocol !== 'https:' || publicOrigin.href !== publicOrigin.origin + '/')
@@ -32,7 +38,17 @@ function createServer({ filename, demo = false, publicOrigin = null }) {
     database.db.close();
     throw new Error('Configurez d’abord le responsable sur 127.0.0.1, sans HOST ni PUBLIC_ORIGIN.');
   }
-  const auth = sessions(database.db, demo, !!publicOrigin);
+  const auth = sessions(database.db, demo, !!publicOrigin, !!automation);
+  const security = require('./lib/securite').security({ database, auth, demo, signedIn });
+  const reports = require('./lib/rapports').service({ database, demo, signedIn, security, mailTransport });
+  database.allowAutomatic = () => {
+    try {
+      return !demo && reports.enabled && !!automation?.licensed();
+    } catch {
+      return false;
+    }
+  };
+  if (!demo && automation) automation.attach({ database, deliver: reports.deliver });
   let archive;
 
   function current(req) {
@@ -53,7 +69,14 @@ function createServer({ filename, demo = false, publicOrigin = null }) {
       me = database.list('users').find((u) => u.role === 'admin');
       auth.replace(req, res, me.id);
     }
-    return { ...state(database, me, demo), sourceUrl: '/source.tar.gz' };
+    return {
+      ...state(database, me, demo),
+      hosted: !!automation,
+      automaticReports: !!me && database.allowAutomatic(),
+      smtp: me ? reports.enabled : false,
+      encrypted: !!require('./lib/coffre').storage(database.db).photoKey,
+      sourceUrl: '/source.tar.gz',
+    };
   }
 
   async function setup(req, res, body) {
@@ -68,6 +91,7 @@ function createServer({ filename, demo = false, publicOrigin = null }) {
       const id = database.insert('users', user);
       database.assignPassword(id, hash);
       database.set('company', company);
+      security.log({ id }, 'setup', 'users', id);
       auth.replace(req, res, id);
     });
     auth.success(user.email);
@@ -85,6 +109,7 @@ function createServer({ filename, demo = false, publicOrigin = null }) {
         401,
         'Identifiants incorrects.',
       );
+      security.login(account.id, body.code);
       auth.replace(req, res, account.id);
     });
     auth.success(email);
@@ -111,6 +136,7 @@ function createServer({ filename, demo = false, publicOrigin = null }) {
       );
       database.update('users', active.id, active);
       database.assignPassword(active.id, hash);
+      security.log(active, 'password', 'users', active.id);
       auth.replace(req, res, active.id);
     });
     auth.success(user.email);
@@ -121,7 +147,11 @@ function createServer({ filename, demo = false, publicOrigin = null }) {
     if (pathname === '/api/setup') await setup(req, res, body);
     if (pathname === '/api/login') await login(req, res, body);
     if (pathname === '/api/password') await changePassword(req, res, body);
-    if (pathname === '/api/logout') auth.replace(req, res, null);
+    if (pathname === '/api/logout') {
+      const u = current(req);
+      if (u) security.log(u, 'logout', 'users', u.id);
+      auth.replace(req, res, null);
+    }
     if (pathname === '/api/demo') {
       ensure(demo, 404, 'Route introuvable.');
       const id = valid.identifier(body.id);
@@ -145,7 +175,18 @@ function createServer({ filename, demo = false, publicOrigin = null }) {
     }
     const result = database.atomic(() => {
       const actor = signedIn(req);
-      return mutate(database, actor, table, method, id, body, hash);
+      ensure(actor.id === before.id, 403, 'Le compte actif a changé.');
+      const result = mutate(database, actor, table, method, id, body, hash);
+      security.log(actor, method, table, result.id);
+      if (table === 'clients' && method === 'POST' && !body.customerId)
+        security.log(actor, 'POST', 'customers', result.customerId);
+      if (table === 'jobs') {
+        if (body.timerAction) security.log(actor, 'timer', 'jobs', result.id);
+        if (body.status === 'done') security.log(actor, 'close', 'jobs', result.id);
+        if (body.signature) security.log(actor, 'signature', 'jobs', result.id);
+      }
+      for (const created of result.scheduled || []) security.log(actor, 'plan', 'jobs', created);
+      return result;
     });
     json(res, result);
   }
@@ -154,6 +195,8 @@ function createServer({ filename, demo = false, publicOrigin = null }) {
     headers(res, !!publicOrigin);
     checkOrigin(req, publicOrigin);
     const pathname = req.url.split('?', 1)[0];
+    if (pathname.startsWith('/api/security/')) return security.route(req, res, pathname);
+    if (pathname.startsWith('/api/reports/')) return reports.route(req, res, pathname);
     if (!pathname.startsWith('/api/')) {
       ensure(req.method === 'GET' || req.method === 'HEAD', 405, 'Méthode non autorisée.');
       if (pathname === '/LICENSE') {
@@ -171,7 +214,9 @@ function createServer({ filename, demo = false, publicOrigin = null }) {
     if (req.method === 'GET' && pathname === '/api/state') return json(res, getState(req, res));
     const photo = /^\/api\/photos\/([\w-]+)$/.exec(pathname);
     if (req.method === 'GET' && photo) {
-      const jpeg = readPhoto(database.db, signedIn(req), photo[1]);
+      const reader = signedIn(req);
+      const jpeg = readPhoto(database.db, reader, photo[1]);
+      security.log(reader, 'photo', 'photos', photo[1]);
       res.setHeader('Content-Type', 'image/jpeg');
       return res.end(jpeg);
     }
@@ -195,7 +240,10 @@ function createServer({ filename, demo = false, publicOrigin = null }) {
       json(res, { error: error.message }, error.status);
     });
   });
-  server.once('close', () => database.db.close());
+  server.once('close', () => {
+    automation?.stop();
+    database.db.close();
+  });
   return server;
 }
 
@@ -211,6 +259,7 @@ function start() {
   const directory = path.resolve(process.env.TERRAIN_DATA_DIR || path.join(__dirname, 'data'));
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const filename = path.join(directory, demo ? 'demo.sqlite' : 'terrain.sqlite');
+  if (!demo) require('./lib/coffre').prepareProduction(filename);
   const server = createServer({ filename, demo, publicOrigin });
   server.listen(port, host, () => {
     const url = publicOrigin?.origin || 'http://' + (host === '::1' ? '[::1]' : host) + ':' + port;

@@ -67,6 +67,13 @@ const avatar = (u) =>
       .toUpperCase(),
   )}</span>`;
 const brand = `<div class="brand"><img src="/logo.png" width="42" height="42" alt=""><div><strong>Terrain</strong><small>ElectroniSafe</small></div></div>`;
+const wordmark = () =>
+  db.hosted
+    ? brand.replace(
+        '<strong>Terrain</strong>',
+        '<strong>Terrain <span style="color:var(--mint)">Pro</span></strong>',
+      )
+    : brand;
 const todayJobs = () => db.jobs.filter((j) => j.date === now()).sort(byDate);
 let db,
   admin,
@@ -252,7 +259,7 @@ function render() {
   const who = db.me;
   app.innerHTML = `
  <aside>
- ${brand}
+ ${wordmark()}
  <nav><h4>Activité</h4>${nav(['home', 'planning', 'jobs', 'reports'])}
  <h4>Gestion</h4>${nav(['clients', 'equipment', 'contracts', 'users'])}</nav>
  <div class="sidefoot">
@@ -263,7 +270,7 @@ function render() {
  </aside>
  <div class="shell">
  <header>
- <div class="mobileBrand">${brand}</div>
+ <div class="mobileBrand">${wordmark()}</div>
  ${act('search', `${icon('search', 19)}<span>Rechercher un client, un site, un équipement…</span><kbd>Ctrl K</kbd>`, 'search', 'Rechercher')}
  <div class="right">
  ${act('alerts', `${icon('bell', 21)}${alarms().length ? '<i></i>' : ''}`, 'ib bell', 'Notifications')}
@@ -449,6 +456,7 @@ function planning() {
     : [];
   const nav = `<div class="toolbar">${ib('move:-7', 'chevron-left', 'Semaine précédente')}<b>${smallDate(monday)} – ${format(days[6])}</b>${ib('move:7', 'chevron-right', 'Semaine suivante')}${btn('today', 'Aujourd’hui', '', 'btn slim')}<input id="jump" type="date" value="${day}" aria-label="Choisir la date">${personnel()}</div>`;
   return `${titlebar(admin ? 'Planning' : 'Mon planning', admin ? 'Organisez les visites de votre équipe.' : esc(db.me.name), newJob())}
+ ${admin ? '' : TerrainMobile.tourButton()}
  <section class="panel planner">${nav}<div class="days">${days
    .map((d) => {
      const count = jobs.filter((j) => j.date === d).length;
@@ -465,6 +473,7 @@ function planning() {
 }
 const addLabels = {
   clients: 'Nouveau client',
+  customers: 'Nouveau client',
   equipment: 'Ajouter un équipement',
   users: 'Ajouter un technicien',
   contracts: 'Nouveau contrat',
@@ -485,6 +494,7 @@ const findText = (value, term) =>
 const matches = (obj, term) =>
   [
     obj.name,
+    obj.customerId ? byId('customers', obj.customerId)?.name : '',
     obj.contact,
     obj.address,
     obj.city,
@@ -532,7 +542,7 @@ function directory() {
     ],
   };
   const descriptions = {
-    clients: 'Coordonnées, inventaire et historique par site.',
+    clients: 'Un client peut regrouper plusieurs sites et leurs interventions.',
     jobs: 'Suivez les visites et complétez les fiches d’intervention.',
     equipment: 'Parc installé et derniers changements de piles.',
     users: 'Gérez les comptes et les affectations de votre équipe.',
@@ -545,6 +555,7 @@ function directory() {
 }
 function results() {
   const table = page === 'reports' ? 'jobs' : page;
+  if (page === 'clients' && admin) return Sites.list();
   const items = db[table].filter((o) => {
     if (query && !matches(o, query)) return false;
     if (tech && tech !== o.userId) return false;
@@ -669,7 +680,7 @@ function profile() {
   const who = db.me;
   show(
     'Mon profil',
-    `<div class="contact">${avatar(who)}<div><b>${esc(who.name)}</b><p>${esc(who.email)} · ${esc(db.company)}</p></div></div>
+    `<div class="contact">${avatar(who)}<div><b>${esc(who.name)}</b><p>${esc(who.email)} · ${esc(db.company)}</p></div></div>${TerrainMobile.menu()}
  ${
    db.demo
      ? `<h3>Changer de profil</h3><p>En démonstration, utilisez uniquement des données fictives. Choisissez un technicien pour voir sa tournée.</p>` +
@@ -691,22 +702,29 @@ function settings() {
   show(
     'Paramètres',
     `<div class="contact">${icon('building-2')}<b>${esc(db.company)}</b></div>${admin ? btn('edit:users:' + db.me.id, 'Modifier mon accès', 'user') + ' ' + btn('page:users', 'Gérer l’équipe', 'users') : btn('profile', 'Mon profil', 'user')}
+ <h3>Accès et sécurité</h3>${terrainSecurity.buttons()}${TerrainMobile.menu()}
+ <p>Stockage · ${db.encrypted ? 'Base et fichiers photo chiffrés' : 'Base non chiffrée'}${db.hosted ? ' · Terrain Pro Hébergé' : ''}</p>
  <h3>Affichage</h3><p>Les rendez-vous sont saisis en heure locale. Les alertes signalent les contrats à renouveler sous 30 jours et les piles de plus de deux ans. Vérifiez la durée recommandée par le fabricant.</p>
  <h3>Confidentialité</h3><p>Les dossiers restent sur le serveur de votre entreprise. L’ouverture d’un itinéraire communique l’adresse au service de cartographie choisi.</p>
- <h3>Terrain Libre</h3><p>Version 0.1 · <a href="/LICENSE" target="_blank" rel="noreferrer">Licence AGPL-3.0</a>${db.sourceUrl === '/source.tar.gz' ? ` · <a href="${esc(db.sourceUrl)}" rel="noreferrer" target="_blank">Code source</a>` : ''}</p>`,
+ <h3>${db.hosted ? 'Terrain Pro Hébergé' : 'Terrain Libre'}</h3>${db.hosted ? '<p>Envoi automatique · ' + (db.automaticReports ? 'Disponible pour les sites autorisés' : 'Licence ou messagerie à vérifier') + '</p>' : ''}<p>Version 0.2 · <a href="/LICENSE" target="_blank" rel="noreferrer">Licence AGPL-3.0</a>${db.sourceUrl === '/source.tar.gz' ? ` · <a href="${esc(db.sourceUrl)}" rel="noreferrer" target="_blank">Code source</a>` : ''}</p>`,
   );
 }
 function help() {
   show(
     'Aide & support',
-    `<h3>Préparer une visite</h3><p>Dans Clients & sites, ouvrez le site pour ajouter les équipements et le contrat. Dans Planning, choisissez le jour, l’heure et le technicien. Pour une demande ponctuelle, sélectionnez « Hors contrat ».</p>
+    `<h3>Préparer une visite</h3><p>Dans Clients & sites, choisissez un client puis ouvrez le site pour ajouter les équipements et le contrat. Dans Planning, choisissez le jour, l’heure et le technicien. Pour une demande ponctuelle, sélectionnez « Hors contrat ».</p>
  <h3>Sur place</h3><p>Ouvrez le rendez-vous, puis démarrez l’intervention. Pour chaque référence, saisissez l’action, ajoutez les photos utiles et indiquez si les piles ont été changées. Enregistrez avant de quitter la page.</p>
- <h3>Remettre le rapport</h3><p>Vérifiez la conclusion et les photos, puis clôturez. Le rapport est archivé dans Rapports. Utilisez l’impression pour produire un PDF à remettre au destinataire vérifié.</p>
+ <h3>Remettre le rapport</h3><p>Vérifiez les travaux et les photos. « Signer » met le chronomètre en pause et présente le rapport au client. La clôture sans signature reste possible. Le rapport est archivé dans Rapports. Téléchargez le PDF ou utilisez l’envoi au destinataire vérifié si la messagerie est configurée.</p>
  <h3>Accès et assistance</h3><p>Contactez la personne responsable de l’application chez ${esc(db.company)}. Ne communiquez ni codes d’alarme ni photos sensibles.</p>`,
   );
 }
 async function action(key) {
   const [a, k, id, c] = key.split(':');
+  if (a === 'security') return terrainSecurity.open(k);
+  if (a === 'account' && admin) return Sites.view(k);
+  if (a === 'new-site' && admin) return edit('clients', '', '', { customerId: k });
+  if (a === 'send-report') return Rapports.send(k);
+  if (a === 'review') return saveWork(true, false, true);
   switch (a) {
     case 'dismiss':
       if (!editing || confirm('Fermer sans enregistrer vos modifications ?')) hide();
@@ -861,6 +879,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     render();
   } catch (e) {
     app.innerHTML = `<div class="empty">Ouverture impossible. ${esc(e.message)} Actualisez la page pour réessayer.</div>`;
+    window.TerrainMobile?.unavailable();
   }
 });
 // Actualisation légère pour récupérer les nouvelles affectations sans interrompre une saisie.

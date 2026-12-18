@@ -106,6 +106,14 @@ module.exports = () => {
       lines: [],
       next,
     };
+    if (status === 'active')
+      job.timer = {
+        elapsedMs: 1314000,
+        runningSince: null,
+        state: 'paused',
+        billedMinutes: 0,
+        amountCents: 0,
+      };
     if (status === 'done') {
       job.snapshot = {
         company,
@@ -120,18 +128,16 @@ module.exports = () => {
         equipment: list.slice(0, 3),
         contractNumber: k?.number || '',
       };
-      job.lines = list
-        .slice(0, 3)
-        .map((e, n) => ({
-          equipmentId: e.id,
-          action: [
-            'Contrôle de la transmission et test de l’alimentation.',
-            'Test de détection et vérification de la portée.',
-            'Nettoyage de l’objectif et contrôle du flux vidéo.',
-          ][n],
-          battery: false,
-          photos: [],
-        }));
+      job.lines = list.slice(0, 3).map((e, n) => ({
+        equipmentId: e.id,
+        action: [
+          'Contrôle de la transmission et test de l’alimentation.',
+          'Test de détection et vérification de la portée.',
+          'Nettoyage de l’objectif et contrôle du flux vidéo.',
+        ][n],
+        battery: false,
+        photos: [],
+      }));
       job.summary = 'Les essais sont concluants. Le système est opérationnel à notre départ.';
     }
     jobs.push(job);
@@ -194,5 +200,18 @@ module.exports = () => {
         'Visite de contrôle.',
       );
   add(6, 3, -181, '14:00', 90, 'Maintenance', 'done', 'Contrôle semestriel.', day(3));
-  return { company, users, clients, equipment, contracts, jobs };
+  const customers = [
+    {
+      id: 'groupe1',
+      name: 'Régie des Bauges',
+      contact: 'Jade Petit',
+      phone: '06 39 98 00 92',
+      email: 'regie@example.org',
+      address: '',
+      zip: '',
+      city: 'Chambéry',
+    },
+  ];
+  for (const i of [2, 9]) clients[i].customerId = 'groupe1';
+  return { company, users, customers, clients, equipment, contracts, jobs };
 };
