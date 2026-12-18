@@ -20,3 +20,4 @@ Pour installer Terrain ou ouvrir la démonstration, commencer par le [README du 
 - [Sécurité et droits des techniciens](SECURITE.md)
 - [Données, conservation et destinataires](DONNEES.md)
 - [Origine du fond de carte de démonstration](CARTE.md)
+- [Contrôle avant publication](PUBLICATION.md)
