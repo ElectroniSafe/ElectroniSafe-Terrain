@@ -265,8 +265,23 @@ function createServer({
 
   async function route(req, res) {
     headers(res, !!publicOrigin);
-    checkOrigin(req, publicOrigin);
     const pathname = req.url.split('?', 1)[0];
+    if (pathname === '/api/sante') {
+      ensure(req.method === 'GET', 405, 'Méthode non autorisée.');
+      const { version } = require('./package.json');
+      try {
+        const { bavail, blocks } = fs.statfsSync(
+          filename === ':memory:' ? __dirname : path.dirname(filename),
+        );
+        const disk = Math.floor((100 * bavail) / blocks);
+        if (!Number.isFinite(disk) || disk < 0 || disk > 100) throw Error();
+        database.db.prepare('SELECT 1 FROM settings LIMIT 1').get();
+        return json(res, { etat: 'ok', version, disqueLibrePct: disk });
+      } catch {
+        return json(res, { etat: 'erreur', version, disqueLibrePct: null }, 503);
+      }
+    }
+    checkOrigin(req, publicOrigin);
     if (suspended) require('./lib/hebergement').guard(req.method, pathname);
     if (pathname === '/api/export') return enterpriseExport(req, res);
     if (['/api/forgot', '/api/reset'].includes(pathname)) return recovery.route(req, res, pathname);

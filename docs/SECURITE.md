@@ -91,3 +91,7 @@ Une page d’entrée peut ouvrir `/?email=…` pour préremplir une seule fois l
 `TERRAIN_HOSTED=1` active la mention d’hébergement européen. Configurer `TERRAIN_DPA_URL` et `TERRAIN_LEGAL_URL` avec des URL HTTPS sans identifiants, paramètres ou fragment. Les mentions sont accessibles à la connexion et dans les paramètres. Le SMTP et les sauvegardes se configurent sur le serveur, sans commande d’administration dans l’interface. Le code AGPL reste téléchargeable.
 
 `TERRAIN_SUSPENDED=1` dans ce mode autorise la lecture, les exports dans le périmètre de l’utilisateur, l’authentification et la récupération d’accès. Les écritures métier, envois et purges automatiques sont bloqués après redémarrage. L’audit et les opérations techniques de sécurité restent actifs.
+
+## Surveillance
+
+`GET /api/sante` contrôle la lecture de SQLite et l’espace disponible sur le volume des données. La réponse contient seulement `etat`, `version` et `disqueLibrePct` (entier de 0 à 100). En cas d’échec, HTTP 503 renvoie `erreur` et une valeur de disque nulle. L’endpoint est volontairement accessible sans session pour les sondes locales. En production, filtrer ce chemin au niveau du proxy pour réserver les contrôles à l’hébergeur.
