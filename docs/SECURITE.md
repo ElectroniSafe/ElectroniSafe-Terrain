@@ -85,3 +85,9 @@ Avec le [SMTP configuré](RAPPORTS.md), cliquer sur **Mot de passe oublié**. Le
 Seule l’empreinte du code lié à la demande est enregistrée. Un nouveau lien remplace le précédent. Validité de 30 minutes, cinq erreurs au maximum et trois envois par adresse par quart d’heure. Les demandes et changements sont journalisés sans code. Les sauvegardes logiques excluent ces demandes. Définir `PUBLIC_ORIGIN` pour obtenir les liens HTTPS de l’instance. À défaut le lien pointe sur la boucle locale du serveur. Aucun envoi en démo ou sans SMTP. Voir les [recommandations de récupération OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
 
 Une page d’entrée peut ouvrir `/?email=…` pour préremplir une seule fois la connexion. Le premier script retire la requête et le fragment de l’historique affiché. Cela ne supprime pas les journaux d’un proxy. Ne pas journaliser les paramètres d’URL et n’y placer ni mot de passe ni jeton d’accès.
+
+## Instance hébergée
+
+`TERRAIN_HOSTED=1` active la mention d’hébergement européen. Configurer `TERRAIN_DPA_URL` et `TERRAIN_LEGAL_URL` avec des URL HTTPS sans identifiants, paramètres ou fragment. Les mentions sont accessibles à la connexion et dans les paramètres. Le SMTP et les sauvegardes se configurent sur le serveur, sans commande d’administration dans l’interface. Le code AGPL reste téléchargeable.
+
+`TERRAIN_SUSPENDED=1` dans ce mode autorise la lecture, les exports dans le périmètre de l’utilisateur, l’authentification et la récupération d’accès. Les écritures métier, envois et purges automatiques sont bloqués après redémarrage. L’audit et les opérations techniques de sécurité restent actifs.

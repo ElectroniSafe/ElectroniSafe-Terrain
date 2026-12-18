@@ -54,6 +54,12 @@ function recoveryForm(id, initial = '') {
     toast(r.message || 'Mot de passe enregistré. Reconnectez-vous.');
   });
 }
+function hostingNotice() {
+  const h = db.hosting;
+  return h
+    ? `<p class="hosting-notice">Hébergé par ElectroniSafe dans l'Union européenne<br><a href="${esc(h.dpa)}" target="_blank" rel="noreferrer">Contrat de sous-traitance</a> · <a href="${esc(h.legal)}" target="_blank" rel="noreferrer">Mentions légales</a> · <a href="/source.tar.gz">Code source AGPL</a></p>`
+    : '';
+}
 function login() {
   const s = db.setup;
   if (!s && db.recovery && typeof Arrivee !== 'undefined' && Arrivee.reset) {
@@ -65,7 +71,7 @@ function login() {
  <p>${s ? 'Configurez le compte responsable de votre entreprise.' : 'Retrouvez votre espace de travail.'}</p>
  <form>${s ? field('company', 'Entreprise', '', 'text', 'required autocomplete="organization"') + field('name', 'Prénom et nom', '', 'text', 'required autocomplete="name"') : ''}
  ${field('email', 'Adresse e-mail', '', 'email', 'required autocomplete="username"')}${s ? password() : field('password', 'Mot de passe', '', 'password', 'required autocomplete="current-password"')}
- ${s ? '' : terrainSecurity.loginField()}${errorBox}${submit(s ? 'Créer mon espace' : 'Se connecter', 'arrow-right')}</form>${!s && db.recovery ? '<button type="button" class="btn link" id="forgot">Mot de passe oublié ?</button>' : ''}</div></div>`;
+ ${s ? '' : terrainSecurity.loginField()}${errorBox}${submit(s ? 'Créer mon espace' : 'Se connecter', 'arrow-right')}</form>${!s && db.recovery ? '<button type="button" class="btn link" id="forgot">Mot de passe oublié ?</button>' : ''}${hostingNotice()}</div></div>`;
   if (!s && typeof Arrivee !== 'undefined' && Arrivee.email) {
     $('form').elements.email.value = Arrivee.email;
     Arrivee.email = '';

@@ -1860,3 +1860,13 @@ summary::-webkit-details-marker {
     font-size: 10px;
   }
 }
+.hosting-notice {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--sub);
+  margin: 20px 0 0;
+}
+.hosting-notice a {
+  color: var(--mint);
+  text-decoration: underline;
+}

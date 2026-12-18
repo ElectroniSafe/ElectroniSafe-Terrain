@@ -29,6 +29,7 @@ function createServer({
   publicOrigin = null,
   mailTransport = null,
   automation = null,
+  hostingEnv = process.env,
   mapEnv = process.env,
   mapFetch = demo ||
   process.env.NODE_TEST_CONTEXT ||
@@ -43,12 +44,14 @@ function createServer({
   ) {
     throw new Error('PUBLIC_ORIGIN doit être une origine HTTPS sans chemin, hors démonstration.');
   }
+  const hosting = demo ? null : require('./lib/hebergement').config(hostingEnv);
+  const suspended = !!hosting?.suspended;
   const database = store(filename, demo ? demoData : null);
   if (publicOrigin && !database.setting('company')) {
     database.db.close();
     throw new Error('Configurez d’abord le responsable sur 127.0.0.1, sans HOST ni PUBLIC_ORIGIN.');
   }
-  const auth = sessions(database.db, demo, !!publicOrigin, !!automation);
+  const auth = sessions(database.db, demo, !!publicOrigin, !!automation || !!hosting);
   const security = require('./lib/securite').security({ database, auth, demo, signedIn });
   const services = () =>
     require('./lib/europe').configure(mapEnv, database.licence?.has('cartographie_europe'));
@@ -65,7 +68,13 @@ function createServer({
     security,
     mailTransport: mail,
   });
-  const retention = require('./lib/conservation').conservation({ database, security, signedIn, reports });
+  const retention = require('./lib/conservation').conservation({
+    database,
+    security,
+    signedIn,
+    reports,
+    schedule: !suspended,
+  });
   let sender;
   const licence = require('./lib/licence').service({
     database,
@@ -76,7 +85,7 @@ function createServer({
   database.licence = licence;
   database.allowAutomatic = () => {
     try {
-      if (demo || !reports.enabled) return false;
+      if (demo || suspended || !reports.enabled) return false;
       // Le pilote hébergé a sa propre attestation signée, distincte du fichier local.
       if (automation) return !!automation.licensed() && (!licence.installed() || licence.has('envoi_auto'));
       return licence.has('envoi_auto');
@@ -84,8 +93,9 @@ function createServer({
       return false;
     }
   };
-  if (!demo && automation) automation.attach({ database, deliver: reports.deliver });
-  if (!demo && !automation) sender = require('./lib/envoi-auto').service({ database, reports, security });
+  if (!demo && !suspended && automation) automation.attach({ database, deliver: reports.deliver });
+  if (!demo && !suspended && !automation)
+    sender = require('./lib/envoi-auto').service({ database, reports, security });
   let archive;
 
   function current(req) {
@@ -120,10 +130,12 @@ function createServer({
       retention: me?.role === 'admin' ? retention.plan() : undefined,
       licence: me?.role === 'admin' ? licence.info() : undefined,
       recovery: !!mail,
-      hosted: !!automation,
+      hosted: !!automation || !!hosting,
+      hosting,
+      suspended,
       automaticReports:
         !!me && rights.has(database, me, 'envoyer_rapport_client') && database.allowAutomatic(),
-      smtp: me && rights.has(database, me, 'envoyer_rapport_client') ? reports.enabled : false,
+      smtp: !suspended && me && rights.has(database, me, 'envoyer_rapport_client') ? reports.enabled : false,
       encrypted: !!require('./lib/coffre').storage(database.db).photoKey,
       sourceUrl: '/source.tar.gz',
     };
@@ -264,6 +276,7 @@ function createServer({
     headers(res, !!publicOrigin);
     checkOrigin(req, publicOrigin);
     const pathname = req.url.split('?', 1)[0];
+    if (suspended) require('./lib/hebergement').guard(req.method, pathname);
     if (['/api/forgot', '/api/reset'].includes(pathname)) return recovery.route(req, res, pathname);
     if (pathname.startsWith('/api/tiles/')) return tiles(req, res, pathname);
     if (pathname === '/api/positions/recalculate') return positions.recalculate(cartography, req, res);
