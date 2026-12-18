@@ -2,12 +2,13 @@
 
 Terrain fonctionne sans abonnement avec **un responsable et trois techniciens actifs**. Pour activer des options Pro, le responsable importe un fichier signé. La vérification se fait sur le serveur de l’installateur, sans accès à Internet. Les droits sur le code restent ceux de la [licence AGPL-3.0-only](LICENSE), indépendamment des options commerciales.
 
-## Mettre en service
+## Activation par le responsable
 
-1. Obtenir la clé publique **Ed25519** du portail auprès de l’éditeur. Vérifier son origine par un canal indépendant. Conserver cette clé au format **PEM public SPKI** dans un fichier ordinaire de 4 Kio maximum hors du dépôt, sans lien symbolique. Autoriser sa lecture par le compte de service et réserver son remplacement à l’administrateur habilité.
-2. Définir la variable d’environnement `TERRAIN_PRO_PUBLIC_KEY_FILE` avec le **chemin absolu** de ce fichier sur le serveur, puis redémarrer Terrain. Sans clé de confiance disponible, les licences sont refusées. L’édition libre continue de fonctionner.
-3. Demander un fichier de licence `.json` établi pour la raison sociale enregistrée lors de la configuration de Terrain. Dans **Paramètres → Licence**, l’importer depuis le compte responsable. Vérifier l’entreprise, la date de fin, les options et le nombre de techniciens autorisés.
-4. Pour renouveler la licence, importer le nouveau fichier signé. Un fichier refusé laisse la licence précédente en place. Pour revenir volontairement à l’édition libre, choisir **Retirer la licence**. Les fiches, comptes, téléchargements de rapports et exports restent disponibles selon les droits habituels.
+**Cette version ne contient encore aucune clé publique de l’éditeur.** Terrain refuse donc les licences Pro et reste en édition libre. En production, la vérification ignore toute clé fournie par variable d’environnement. Sur une ancienne installation, une licence vérifiée avec une clé externe cesse de débloquer les options.
+
+1. Installer une version fournie par l’éditeur intégrant ses clés de vérification.
+2. Dans **Paramètres → Licence**, importer le fichier `.json` signé pour la raison sociale de l’installation. Vérifier l’entreprise, la date de fin, les options et le nombre de techniciens autorisés.
+3. Pour renouveler la licence, importer le nouveau fichier signé. Un fichier refusé laisse la licence précédente en place. Pour revenir à l’édition libre, choisir **Retirer la licence**. Les fiches, comptes, téléchargements de rapports et exports restent disponibles selon les droits habituels.
 
 ## Options et échéance
 
@@ -29,7 +30,7 @@ La date de fin est **incluse** dans le fuseau horaire local du serveur de l’in
 
 L’émission concerne uniquement l’entreprise de l’installateur et ses droits commerciaux. Le portail connaît la raison sociale et les caractéristiques de la licence qu’il émet. **La vérification ne lui transmet rien**, y compris lors de l’import, du renouvellement et de l’expiration. Le portail ne reçoit ni identifiant de machine, ni liste des techniciens, ni données des clients finaux, sites, matériels, interventions, photos, signatures ou rapports. Il ne peut pas savoir par cette vérification si le fichier a réellement été importé.
 
-Terrain conserve la licence importée dans les paramètres de sa base locale (`settings`). Le responsable peut la retirer à tout moment. La purge automatique intervient après 90 jours révolus suivant l’expiration. Gérer séparément le fichier d’origine et les [sauvegardes](DONNEES.md). Après restauration, vérifier la clé de confiance et la licence rétablie. Un envoi de rapport utilise le relais de messagerie choisi par l’installateur, indépendamment du contrôle de licence.
+Terrain conserve la licence importée dans les paramètres de sa base locale (`settings`). Le responsable peut la retirer à tout moment. La purge automatique intervient après 90 jours révolus suivant l’expiration. Gérer séparément le fichier d’origine et les [sauvegardes](DONNEES.md). Après restauration, vérifier que la version installée reconnaît la licence rétablie. Un envoi de rapport utilise le relais de messagerie choisi par l’installateur, indépendamment du contrôle de licence.
 
 ## Format d’échange, version 1
 
@@ -48,8 +49,8 @@ Le document décodé contient exactement les six champs suivants.
 
 La signature relève du service d’émission externe. Les anciennes attestations de courte durée du portail suivent un autre protocole. Elles ne s’importent pas dans cet écran. En l’absence de licence importée, seul le lanceur du service hébergé existant peut continuer à utiliser son attestation distincte. La prise en charge du nouveau format par le portail doit être vérifiée séparément avant distribution.
 
-## Limites du contrôle local
+## Clés de l’éditeur et limites du contrôle local
 
-La vérification dépend de la clé installée et de l’horloge du serveur. Elle ne permet ni révocation immédiate à distance, ni détection des copies entre installations de même raison sociale. En cas de doute sur la clé, contrôler son origine et organiser son remplacement avec l’éditeur.
+L’éditeur intègre les clés publiques Ed25519 au format PEM SPKI dans [lib/licence.js](lib/licence.js). Pour une rotation, une mise à jour peut accepter simultanément l’ancienne et la nouvelle clé. Une mise à jour ultérieure retire l’ancienne après renouvellement des licences concernées. L’injection d’une clé dans `service()` est réservée aux tests, avec des clés éphémères en mémoire.
 
-Les tests lancés avec `node --test` utilisent des paires de clés générées à la volée en mémoire, indépendantes du portail. Aucun secret de signature n’est nécessaire dans le dépôt.
+Le contrôle dépend de l’horloge du serveur et des clés de la version installée. Hors ligne, la révocation immédiate à distance et la détection des copies entre installations de même raison sociale sont impossibles.

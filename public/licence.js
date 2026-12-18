@@ -89,9 +89,9 @@ const Licence = (() => {
         ${errorBox}
         <div class="actions">${submit('Importer la licence', 'file-check-2')}</div>
       </form>`
-      : `<div class="licence-key"><h3>Clé publique requise</h3>
-        <p>Placez la clé publique de l’éditeur hors du dossier de Terrain. Sur le serveur, indiquez son chemin absolu dans la variable <code>TERRAIN_PRO_PUBLIC_KEY_FILE</code>. Redémarrez le service pour activer l’import.</p>
-        <small>La vérification s’effectue localement et ne nécessite aucune clé privée.</small></div>`;
+      : `<div class="licence-key"><h3>Import de licence indisponible</h3>
+        <p>Cette version ne contient pas encore la clé publique d’ElectroniSafe. La vérification sera disponible avec une mise à jour de l’éditeur.</p>
+        <small>Vous pouvez continuer à utiliser Terrain Libre.</small></div>`;
   }
   function readEnvelope(file) {
     if (!file?.size || file.size > 8192 || !/\.json$/i.test(file.name))

@@ -9,7 +9,8 @@ const { once } = require('node:events');
 const { createServer } = require('../server');
 const { store } = require('../lib/store');
 const { mutate, state } = require('../lib/business');
-const { service, inspect, publicKey } = require('../lib/licence');
+const licenceModule = require('../lib/licence');
+const { service } = licenceModule;
 const { localDay, plus } = require('../lib/conservation');
 function signer(company = 'Atelier') {
   const pair = generateKeyPairSync('ed25519');
@@ -34,7 +35,7 @@ function signer(company = 'Atelier') {
     },
   };
 }
-function start(t) {
+function start(t, licencePublicKey) {
   const database = store(':memory:');
   const admin = { id: 'a', name: 'Administration', role: 'admin', active: true };
   database.insert('users', admin, admin.id);
@@ -45,7 +46,7 @@ function start(t) {
   const licence = service({
     database,
     security: { log: (...args) => actions.push(args) },
-    licencePublicKey: issuer.key,
+    licencePublicKey: licencePublicKey ?? issuer.key,
     clock: () => new Date(time + 'T12:00:00'),
   });
   database.licence = licence;
@@ -65,20 +66,35 @@ function start(t) {
     ).id;
   return { database, admin, licence, issuer, activate, setDay: (day) => (time = day), seat, actions };
 }
-test('fichier public externe uniquement, format, société et options strictement vérifiés', (t) => {
-  const issuer = signer();
+const pem = ({ key }) => key.export({ type: 'spki', format: 'pem' });
+function externalKey(t, issuer) {
   const folder = mkdtempSync(join(tmpdir(), 'terrain-verification-'));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
-  const pub = join(folder, 'verification.pem');
-  assert.equal(publicKey(pub), null);
-  writeFileSync(pub, issuer.key.export({ type: 'spki', format: 'pem' }));
-  const key = publicKey(pub);
+  const previous = process.env.TERRAIN_PRO_PUBLIC_KEY_FILE;
+  t.after(() => {
+    if (previous === undefined) delete process.env.TERRAIN_PRO_PUBLIC_KEY_FILE;
+    else process.env.TERRAIN_PRO_PUBLIC_KEY_FILE = previous;
+    rmSync(folder, { recursive: true, force: true });
+  });
+  const file = join(folder, 'verification.pem');
+  writeFileSync(file, pem(issuer));
+  process.env.TERRAIN_PRO_PUBLIC_KEY_FILE = file;
+}
+test('seules les clés publiques Ed25519 sont admises, le format et la société sont vérifiés', (t) => {
+  const { activate, issuer, licence } = start(t);
   const valid = issuer.file();
-  assert.equal(inspect(valid, key, 'Atelier').technicians, 5);
-  assert.throws(() => inspect(valid, null, 'Atelier'));
-  assert.throws(() => inspect(valid, signer().key, 'Atelier'));
-  assert.throws(() => inspect(valid, key, 'Autre'));
-  assert.throws(() => inspect({ ...valid, key: 'refus' }, key, 'Atelier'));
+  activate(valid);
+  assert.equal(licence.info().technicians, 5);
+  assert.throws(() => activate(signer().file()), /Signature/);
+  assert.throws(() => activate(issuer.file({ company: 'Autre' })), /entreprise/);
+  assert.throws(() => activate({ ...valid, key: 'refus' }));
+  const invalid = start(t, [
+    '',
+    'invalide',
+    generateKeyPairSync('ed25519').privateKey,
+    generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey,
+  ]);
+  assert.equal(invalid.licence.info().keyReady, false);
+  assert.throws(() => invalid.activate(valid), { status: 409 });
   for (const bad of [
     { version: 2 },
     { expires: '2030-02-31' },
@@ -88,7 +104,33 @@ test('fichier public externe uniquement, format, société et options strictemen
     { technicians: 4.5 },
     { machine: 'refus' },
   ])
-    assert.throws(() => inspect(issuer.file(bad), key, 'Atelier'));
+    assert.throws(() => activate(issuer.file(bad)));
+});
+test('rotation des clés de l’éditeur sans interruption et refus d’une clé inconnue proposée par l’environnement', (t) => {
+  const first = signer(),
+    next = signer(),
+    unknown = signer();
+  externalKey(t, unknown);
+  const { database, licence, activate } = start(t, [pem(first), pem(next)]);
+  activate(first.file({ technicians: 6 }));
+  assert.equal(licence.info().limit, 6);
+  activate(next.file({ technicians: 8 }));
+  assert.equal(licence.info().limit, 8);
+  assert.throws(() => activate(unknown.file({ options: ['techniciens_illimites'] })), /Signature/);
+  assert.equal(licence.info().limit, 8);
+  const afterRotation = service({
+    database,
+    licencePublicKey: pem(next),
+    clock: () => new Date('2030-07-01T12:00:00'),
+  });
+  try {
+    assert.equal(afterRotation.info().limit, 8);
+    activate(first.file());
+    assert.equal(afterRotation.info().state, 'invalid');
+    assert.equal(afterRotation.info().limit, 3);
+  } finally {
+    afterRotation.stop();
+  }
 });
 test('refus des signatures falsifiées ou expirées sans écraser une licence valide', (t) => {
   const { licence, issuer, activate } = start(t);
@@ -148,11 +190,10 @@ test('trois techniciens libres, places payantes, illimité et aucune désactivat
   assert.equal(database.get('users', existing).name, 'Changement de nom');
   assert.throws(() => seat(), /Limite/);
 });
-test('import par le responsable et autorisation d’envoi conditionnée au relais et à l’option', async (t) => {
-  const issuer = signer();
+async function setupServer(t, options = {}) {
   const server = createServer({
     filename: ':memory:',
-    licencePublicKey: issuer.key,
+    ...options,
     mailTransport: {
       simulated: true,
       from: 'test@example.org',
@@ -189,6 +230,39 @@ test('import par le responsable et autorisation d’envoi conditionnée au relai
     password: randomUUID(),
     email: 'admin@example.org',
   });
+  return api;
+}
+test('aucune confiance dans la clé proposée par un fichier externe, même pour une licence déjà enregistrée', async (t) => {
+  const outsider = signer();
+  externalKey(t, outsider);
+  const file = outsider.file({
+    options: ['techniciens_illimites', 'envoi_auto'],
+    expires: plus(localDay(), 1),
+  });
+  const api = await setupServer(t, { licencePublicKey: outsider.key });
+  const initial = await api('state');
+  // La version en attente de la clé de l’éditeur ne peut valider aucune licence.
+  assert.equal(initial.licence.keyReady, false);
+  await api('licence/import', file, 409);
+  const current = await api('state');
+  assert.equal(current.licence.limit, 3);
+  assert.equal(current.automaticReports, false);
+  const { database, activate } = start(t, outsider.key);
+  activate(outsider.file({ options: ['techniciens_illimites', 'envoi_auto'] }));
+  const production = service({ database, clock: () => new Date('2030-07-01T12:00:00') });
+  try {
+    assert.equal(production.info().state, 'missing_key');
+    assert.equal(production.has('envoi_auto'), false);
+    assert.equal(production.info().limit, 3);
+    assert(production.installed());
+  } finally {
+    production.stop();
+  }
+});
+test('import par le responsable et autorisation d’envoi conditionnée au relais et à l’option', async (t) => {
+  const issuer = signer();
+  t.mock.method(licenceModule, 'service', (options) => service({ ...options, licencePublicKey: issuer.key }));
+  const api = await setupServer(t);
   const expires = plus(localDay(), 1);
   assert.equal((await api('state')).automaticReports, false);
   await api('licence/import', issuer.file({ options: [], expires }));
@@ -201,7 +275,7 @@ test('import par le responsable et autorisation d’envoi conditionnée au relai
   assert.equal((await api('state')).automaticReports, false);
   const worker = { name: 'Équipe', password: randomUUID(), email: 'equipe@example.org' };
   await api('users', worker);
-  cookie = null;
+  await api('logout', {});
   await api('login', worker);
   assert.equal((await api('state')).licence, undefined);
   await api('licence/import', issuer.file({ expires }), 403);

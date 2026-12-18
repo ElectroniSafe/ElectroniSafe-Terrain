@@ -26,7 +26,6 @@ function createServer({
   publicOrigin = null,
   mailTransport = null,
   automation = null,
-  licencePublicKey,
 }) {
   if (
     publicOrigin &&
@@ -48,7 +47,6 @@ function createServer({
     database,
     security,
     signedIn,
-    licencePublicKey,
     onChange: () => sender?.cancelPending(),
   });
   database.licence = licence;

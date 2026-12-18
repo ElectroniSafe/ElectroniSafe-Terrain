@@ -67,7 +67,7 @@ Lire le [guide des données](DONNEES.md) pour les commandes d’administration h
 
 Cette version s’adresse à une petite équipe. Elle charge en mémoire la liste des dossiers autorisés, puis récupère les photographies à la demande. Elle ne fournit ni service de facturation, ni sauvegarde planifiée, ni certification de conformité.
 
-**Licence et équipe.** L’édition libre comprend un responsable et trois techniciens actifs. Les comptes existants restent utilisables au-delà du plafond. Pour activer des places supplémentaires ou l’envoi automatique, définir `TERRAIN_PRO_PUBLIC_KEY_FILE` avec le chemin absolu de la clé publique du portail, hors du dossier de Terrain. Sans cette clé, les licences sont refusées. Le responsable importe le fichier dans **Paramètres → Licence**. La [vérification hors ligne](LICENCE-PRO.md) ne communique aucune donnée au portail.
+**Licence et équipe.** L’édition libre comprend un responsable et trois techniciens actifs. Les comptes existants restent utilisables au-delà du plafond. La [vérification hors ligne](LICENCE-PRO.md) utilise les clés publiques intégrées par l’éditeur dans `lib/licence.js` et ne communique aucune donnée au portail. **La liste est encore vide dans cette version.** Terrain refuse donc les licences Pro, même si une clé est fournie par l’environnement. Une fois la mise à jour de l’éditeur installée, le responsable pourra importer le fichier signé dans **Paramètres → Licence**.
 
 ## Développement et distribution
 
