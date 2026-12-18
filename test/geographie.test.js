@@ -124,3 +124,33 @@ test('les erreurs de service ne se transforment pas en distances routières fict
     { status: 503 },
   );
 });
+
+test('la base personnelle et ses tracés ne passent pas par le cache persistant, les trajets entre sites restent réutilisables', async () => {
+  const base = { lat: 45.618923, lng: 5.978317, personal: true };
+  const accesses = [],
+    writes = [];
+  const cache = {
+    purge() {},
+    get(pair) {
+      accesses.push(pair);
+    },
+    set(pair) {
+      writes.push(pair);
+    },
+  };
+  const fetcher = async (url) => {
+    const params = new URL(url).searchParams;
+    return ok({
+      geometry: { coordinates: ['start', 'end'].map((k) => params.get(k).split(',').map(Number)) },
+      distanceUnit: 'kilometer',
+      timeUnit: 'minute',
+      distance: 7,
+      duration: 12,
+    });
+  };
+  const leg = await geo.network([base, a, b, base], 'road', false, () => {}, fetcher, cache);
+  assert.equal(leg(base, a).minutes, 12);
+  assert.equal(leg(b, base).minutes, 12);
+  assert.deepEqual(accesses, ['45.56623,5.92054>45.675,6.391']);
+  assert.deepEqual(writes, accesses);
+});

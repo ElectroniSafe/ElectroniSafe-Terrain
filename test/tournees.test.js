@@ -274,6 +274,7 @@ test('trajet inconnu et temps de route insuffisant sont signalés sur la tourné
   assert.equal(partial.incomplete, true);
   assert.equal(partial.km, null);
   assert.equal(partial.minutes, null);
+  assert.equal(partial.service, null);
   assert.equal(partial.legs[1].km, null);
   const candidate = await visit(await site(4));
   const preview = await boss('routes/preview', request([candidate]));
@@ -300,4 +301,137 @@ test('la position GPS exige deux valeurs valides et ne suit pas une ancienne adr
   assert.equal(moved.lat, undefined);
   assert.equal(moved.lng, undefined);
   assert.equal(moved.installationMinutes, 100);
+});
+
+const personal = { lat: 45.618923, lng: 5.978317, country: 'FR' };
+test('l’aller-retour personnel prime sur l’agence et l’amplitude inclut les créneaux libres', async (t) => {
+  const { boss, tech, site, visit, audit } = await fixture(t);
+  const account = async (id) => (await boss('state')).users.find((u) => u.id === id);
+  const alice = await account(day.userId);
+  await boss('routes/settings', { version: 0, base });
+  await boss('users/u1', { ...alice, departure: { ...personal, address: 'Recherche éphémère' } }, 200, 'PUT');
+  const current = await account('u1');
+  const result = await boss('routes/departure/u1');
+  assert.deepEqual(result, { version: current.version, point: personal });
+  assert.deepEqual((await boss('state')).routing.personal, ['u1']);
+  assert.equal((await tech('routes/day', day)).base, null);
+  const first = await site(1);
+  await visit(first, { ...day, time: '09:00' });
+  await visit(await site(2), { ...day, time: '13:00', type: 'Installation' });
+  const plan = await tech('routes/day', day);
+  assert.deepEqual(await boss('routes/day', day), plan);
+  assert.equal(plan.base.lat, personal.lat);
+  assert.equal(plan.base.personal, true);
+  assert.equal(plan.legs.length, 3);
+  assert.equal(plan.legs.at(-1).to, 'base');
+  assert.equal(plan.legs[0].from, 'base');
+  assert.equal(plan.km, sum(plan.legs, 'km'));
+  const start = 540 - plan.legs[0].minutes;
+  const end = 780 + 100 + plan.legs[2].minutes;
+  assert.deepEqual(plan.service, {
+    start,
+    end,
+    span: end - start,
+    idle: 195 - plan.legs[1].minutes,
+    conflict: false,
+  });
+  assert.equal(plan.service.span, plan.work + plan.minutes + plan.service.idle);
+  await visit(first, { ...day, userId: 'u2' });
+  const other = await boss('routes/day', { ...day, userId: 'u2' });
+  assert.equal(other.base.lat, base.lat);
+  assert.equal(other.base.name, 'Agence');
+  assert.equal(other.legs.length, 2);
+  assert.notEqual(other.legs[0].km, plan.legs[0].km);
+  await boss('droits/assign', {
+    id: 'u1',
+    profile: 'chef',
+    overrides: { voir_planning_equipe: true },
+    version: 0,
+  });
+  for (const id of ['u1', 'u2']) {
+    await tech('routes/departure/' + id, undefined, 403);
+    await tech('users/' + id, { ...(await account(id)), departure: personal }, 403, 'PUT');
+  }
+  await tech('routes/day', { ...day, userId: 'u2' }, 403);
+  for (const data of [
+    await boss('state'),
+    await tech('state'),
+    await tech('tournee?day=' + day.date),
+    await boss('security/audit'),
+    other,
+  ]) {
+    assert.doesNotMatch(JSON.stringify(data), /45\.618923|5\.978317|Recherche éphémère/);
+  }
+  assert.equal((await audit('depart-personnel'))[0].target, 'u1');
+  await boss('users/u1', { ...current, phone: '1234' }, 200, 'PUT');
+  assert.deepEqual((await boss('routes/departure/u1')).point, personal);
+  await boss('users/u1', { ...current, departure: null }, 409, 'PUT');
+  await boss('users/u1', { ...(await account('u1')), departure: null }, 200, 'PUT');
+  assert.equal((await tech('routes/day', day)).base.name, 'Agence');
+  assert.equal((await audit('depart-retire')).length, 1);
+  await boss('routes/settings', { version: 1, base: null });
+  const plain = await tech('routes/day', day);
+  assert.equal(plain.base, null);
+  assert.equal(plain.service.start, 540);
+  assert.equal(plain.service.end, 880);
+});
+
+test('la proposition tient dans la plage domicile compris et doit être recalculée en cas de déménagement', async (t) => {
+  const { boss, site, visit } = await fixture(t);
+  const user = async () => (await boss('state')).users.find((u) => u.id === 'u1');
+  const change = async (departure) => boss('users/u1', { ...(await user()), departure }, 200, 'PUT');
+  const id = await visit(await site(1));
+  assert.ok((await boss('routes/preview', request([id], { end: '09:15' }))).token);
+  await change(personal);
+  assert.equal((await boss('routes/preview', request([id], { end: '09:15' }))).token, undefined);
+  const plan = await boss('routes/preview', request([id]));
+  assert.ok(plan.token);
+  assert.equal(plan.base.personal, true);
+  assert.equal(plan.service.start, 510);
+  assert.equal(clock(plan.stops[0]), 510 + plan.legs[0].minutes);
+  assert.equal(plan.service.span, 45 + plan.minutes);
+  assert.ok(plan.service.end <= 1050);
+  const early = plan.service.end - 1;
+  const end = [Math.floor(early / 60), early % 60].map((n) => String(n).padStart(2, '0')).join(':');
+  assert.equal((await boss('routes/preview', request([id], { end }))).token, undefined);
+  await change({ ...personal, lat: 45.52 });
+  await boss('routes/apply', { token: plan.token }, 409);
+  const revised = await boss('routes/preview', request([id]));
+  await boss('routes/apply', { token: revised.token });
+  const saved = await boss('routes/day', day);
+  assert.deepEqual(saved.service, revised.service);
+  assert.equal(saved.km, revised.km);
+});
+
+test('création, validation et effacement du point personnel à la désactivation et à la suppression', async (t) => {
+  const { boss, audit } = await fixture(t);
+  const { id } = await boss('users', {
+    name: 'Test',
+    email: 'depart@example.org',
+    password: require('node:crypto').randomUUID(),
+    departure: personal,
+  });
+  const user = async () => (await boss('state')).users.find((u) => u.id === id);
+  const created = await user();
+  assert.deepEqual((await boss('routes/departure/' + id)).point, personal);
+  for (const departure of [
+    true,
+    {},
+    { lat: 12 },
+    { ...personal, lat: -91 },
+    { ...personal, lng: '10' },
+    { ...personal, country: 'x!' },
+  ]) {
+    await boss('users/' + id, { ...created, departure }, 400, 'PUT');
+  }
+  assert.deepEqual(await user(), created);
+  await boss('users/' + id, { ...created, active: false }, 200, 'PUT');
+  assert.deepEqual((await boss('state')).routing.personal, []);
+  await boss('routes/departure/' + id, undefined, 404);
+  await boss('users/' + id, { ...(await user()), active: true }, 200, 'PUT');
+  assert.equal((await boss('routes/departure/' + id)).point, null);
+  await boss('users/' + id, { ...(await user()), departure: personal }, 200, 'PUT');
+  await boss('users/' + id, { version: (await user()).version }, 200, 'DELETE');
+  assert.deepEqual((await boss('state')).routing.personal, []);
+  assert.equal((await audit('depart-retire')).length, 2);
 });

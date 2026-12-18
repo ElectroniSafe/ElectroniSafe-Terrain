@@ -116,7 +116,13 @@ function createServer({
     return {
       ...view,
       maps: me ? services().public : undefined,
-      routing: me?.role === 'admin' ? require('./lib/routes').settings(database) : undefined,
+      routing:
+        me?.role === 'admin'
+          ? {
+              ...require('./lib/routes').settings(database),
+              personal: require('./lib/departs').configured(database),
+            }
+          : undefined,
       permissions: me?.role === 'admin' ? rights.config(database) : undefined,
       retention: me?.role === 'admin' ? retention.plan() : undefined,
       licence: me?.role === 'admin' ? licence.info() : undefined,
@@ -239,6 +245,7 @@ function createServer({
       const actor = signedIn(req);
       ensure(actor.id === before.id, 403, 'Le compte actif a changé.');
       const result = mutate(database, actor, table, method, id, body, hash, position);
+      if (result.departureAction) security.log(actor, result.departureAction, 'users', result.id);
       if (result.prepared) security.log(actor, 'PUT', 'jobs', result.prepared);
       else security.log(actor, method, table, result.id);
       for (const swap of result.swaps || []) {

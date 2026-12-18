@@ -104,6 +104,7 @@ test('export lisible hors ligne des fiches, archives, photos sur disque, contrat
         'boss',
       );
       database.assignPassword('boss', secret);
+      require('../lib/departs').save(database, 'boss', { lat: 45.618923, lng: 5.978317 });
       database.db
         .prepare('INSERT INTO sessions(id,userId,expires) VALUES(?,?,?)')
         .run(secret, 'boss', Date.now() + 10000);
@@ -202,7 +203,13 @@ test('export lisible hors ligne des fiches, archives, photos sur disque, contrat
       assert.equal(files['rapports/avenir.pdf'], undefined);
       assert.deepEqual(files[`photos/${photoId}.jpg`], jpeg);
       assert.deepEqual(files['catalogue/modele.jpg'], jpeg);
-      for (const value of [phrase, secret, fs.readFileSync(process.env.TERRAIN_DB_KEY_FILE)])
+      for (const value of [
+        phrase,
+        secret,
+        '45.618923',
+        '5.978317',
+        fs.readFileSync(process.env.TERRAIN_DB_KEY_FILE),
+      ])
         assert.equal(fs.readFileSync(path + '.tar').includes(value), false);
       await assert.rejects(decrypt(path, phrase), { code: 'EEXIST' });
     } finally {
