@@ -49,6 +49,8 @@ const terrainSecurity = (() => {
     geocodage: 'Recalcul de la position',
     'affectation-tournee': 'Affectation de tournée',
     'reglages-tournees': 'Réglages des tournées',
+    'depart-personnel': 'Point de départ personnel enregistré',
+    'depart-retire': 'Point de départ personnel retiré',
     photo: 'Consultation de photo',
     recovery: 'Code de secours utilisé',
     'mfa-enable': 'Double authentification activée',

@@ -24,7 +24,7 @@ Le TAR et son contenu extrait sont en clair. Limiter les accès, appliquer sa pr
 
 - Fiches JSON en UTF-8, liens par identifiants, contrats et montants, utilisateurs et profils, équipements, catalogue, visites ouvertes et clôturées, informations de remise, signatures, journal disponible et réglages métier.
 - Rapports PDF générés à partir des données figées à la clôture. Les JPEG sont aussi fournis séparément. Pour les rapports dépassant la limite de 64 Mio de photos incorporées, le PDF renvoie au dossier des clichés.
-- Archives encore conservées incluses. Les éléments déjà effacés restent absents. Aucune copie des clés, mots de passe, sessions, paramètres SMTP ou facteurs d’authentification.
+- Archives encore conservées incluses. Les éléments déjà effacés restent absents. Aucune copie des clés, mots de passe, sessions, paramètres SMTP ou facteurs d’authentification. Les points de départ personnels des intervenants sont exclus.
 - Le serveur consigne dans le journal le responsable, le début et la fin de transmission ou l’échec. La livraison HTTP ne permet pas de confirmer la conservation du téléchargement sur le poste.
 - Un seul export à la fois par instance via l’interface. La session du responsable est revérifiée pendant le traitement. Une déconnexion, une perte de droits ou la disparition d’un fichier photo interrompt l’export. Recommencer avec une nouvelle archive.
 - L’archive est un flux TAR chiffré et authentifié par blocs de 1 Mio avec AES-256-GCM. Chaque export dispose d’un sel aléatoire de 16 octets. La dérivation utilise scrypt (N = 65 536, r = 8, p = 2). Chaque bloc possède un compteur distinct. Un bloc vide authentifié est obligatoire en fin de fichier.

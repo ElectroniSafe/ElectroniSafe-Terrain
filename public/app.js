@@ -753,6 +753,7 @@ function entry(table, o) {
       b = esc(o.name);
       sub = join(
         o.email,
+        db.routing?.personal?.includes(o.id) ? 'Départ personnel' : '',
         many(
           assigned(o.id).filter((j) => j.status !== 'done').length,
           'intervention ouverte',

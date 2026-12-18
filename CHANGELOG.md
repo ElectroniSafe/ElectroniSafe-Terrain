@@ -6,6 +6,7 @@ Les versions 0.1 à 0.3 regroupent les évolutions du pilote privé. La version 
 
 ### Ajouté
 
+- Chaque intervenant peut avoir un [point de départ et de retour](docs/TOURNEES.md) défini par le responsable. La tournée affiche les horaires prévus, l’amplitude et les intervalles entre visites. Le calcul inclut les trajets aller et retour dans la plage de service.
 - La fiche d’un site indique son pays, sa position, le niveau de précision obtenu, la source et la date du calcul. Le responsable peut relancer le calcul des positions des sites existants par lots.
 - Une mini-carte permet de vérifier l’adresse et de déplacer le repère à la main. Un avertissement signale une adresse reconnue uniquement à la rue ou à la commune.
 - Les cartes utilisent le Plan IGN en France. Pour les autres pays, l’installateur peut configurer ses propres services d’adresse, d’itinéraire et de tuiles. L’option Pro `cartographie_europe` est réservée à un service futur.

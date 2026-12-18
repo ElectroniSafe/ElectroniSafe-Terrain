@@ -153,7 +153,8 @@ function fields(table, o, site) {
         field('phone', 'Téléphone', o.phone, 'tel') +
         field('email', 'E-mail de connexion', o.email, 'email', 'required', true) +
         (o.id === db.me.id ? '' : password(!!o.id)) +
-        (o.role !== 'admin' ? check('active', 'Compte actif', o.active) : '')
+        (o.role !== 'admin' ? check('active', 'Compte actif', o.active) : '') +
+        Tournees.departureFields(o)
       );
     case 'equipment':
       return sites + Catalogue.equipment(o);
@@ -285,6 +286,7 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
     table === 'equipment' ? 'wide' : '',
   );
   const form = $('#record');
+  if (table === 'users') Tournees.mountDeparture(form, o);
   if (table === 'clients') Positions.mount(form, o);
   if (table === 'clients' && !id)
     form.elements.customerId.onchange = () => {
@@ -348,6 +350,7 @@ function edit(table, id = '', site = '', extra = {}, back = null) {
     if (!data.password) delete data.password;
     const obj = { ...(id ? o : {}), ...data };
     if (table === 'clients') await Tournees.readGps(obj, f);
+    if (table === 'users') Tournees.readDeparture(obj, f);
     if (table === 'contracts') delete obj.visitUserId;
     if (table === 'jobs' && admin && !id && o.followupId) {
       obj.type = 'Maintenance';
