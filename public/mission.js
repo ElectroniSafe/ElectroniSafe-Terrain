@@ -171,19 +171,46 @@ function report(j) {
   <div class="preserve">${esc(l.action)}</div>${Remplacements.details(l, format(j.date))
     .map((s) => `<b class="repl-text">${esc(s)}</b>`)
     .join('')}
-  <div class="proof">${l.photos.map((src, i) => `<img alt="Photo du matériel ${i + 1}" src="${esc(src)}">`).join('')}</div></div>`;
+  <div class="proof">${l.photos.map((src, i) => `<img alt="Photo du matériel ${i + 1}" src="${esc(src)}">`).join('')}</div>
+  ${Array.from(
+    { length: l.removedPhotos?.count || 0 },
+    (_, i) => `<p>${i + 1}. Photo effacée le ${esc(format(l.removedPhotos.day))}</p>`,
+  ).join('')}</div>`;
    })
    .join('')}
  ${Remplacements.summary(j.lines)}${Temps.report(j)}<h2>Conclusion</h2><div class="preserve">${esc(j.summary)}</div>
  ${j.next ? `<p><b>Prochaine visite recommandée le ${format(j.next)}</b></p>` : ''}
  <div id="ink"></div><div class="reportFoot">ElectroniSafe Terrain · ${db.demo ? 'Démonstration · ' : ''}Document destiné au client</div></div>
  <div id="dispatch" class="noprint"></div>
- <div class="actions">${j.next && admin && !hasFollowup(j) ? btn('follow:' + j.id, 'Planifier la suite', 'calendar-plus') : ''}${btn('print', 'Imprimer', 'printer')}<a class="btn primary" download href="/api/reports/${j.id}/pdf">Télécharger le PDF</a></div>`,
+ <div class="actions">${j.next && admin && !j.archivedOn && !hasFollowup(j) ? btn('follow:' + j.id, 'Planifier la suite', 'calendar-plus') : ''}${btn('print', 'Imprimer', 'printer')}<a class="btn primary" download href="/api/reports/${j.id}/pdf">Télécharger le PDF</a></div>`,
     null,
     'wide',
   );
   Rapports.loadReceipt(j);
 }
+
+// Certains navigateurs impriment une page blanche si le rapport reste dans
+// la boîte de dialogue modale. Déplacer le document avec ses images chargées,
+// puis le remettre en place, y compris si l'impression est annulée.
+window.addEventListener('beforeprint', () => {
+  const sheet = modal.open && modal.querySelector('.report');
+  if (!sheet) return;
+  const marker = document.createComment('rapport');
+  const display = modal.style.display;
+  sheet.replaceWith(marker);
+  document.body.append(sheet);
+  modal.style.display = 'none';
+  window.addEventListener(
+    'afterprint',
+    () => {
+      if (marker.isConnected) marker.replaceWith(sheet);
+      else sheet.remove();
+      modal.style.display = display;
+    },
+    { once: true },
+  );
+});
+
 async function missionAction(a, k, id) {
   switch (a) {
     case 'reschedule':

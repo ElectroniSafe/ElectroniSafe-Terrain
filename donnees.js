@@ -140,6 +140,25 @@ function purge(db, id, name, backup, mode) {
   } finally {
     copy.close();
   }
+  if (mode === 'production') {
+    const protectedData = db
+      .prepare(
+        `SELECT 1 FROM jobs WHERE clientId=? AND json_extract(data,'$.status')='done'
+      UNION ALL SELECT 1 FROM contracts WHERE clientId=? LIMIT 1`,
+      )
+      .get(id, id);
+    check(
+      !protectedData,
+      'Des rapports ou contrats sont encore conservés. Utilisez les échéances de conservation.',
+    );
+    const holds = JSON.parse(
+      db.prepare("SELECT value FROM settings WHERE key='retention.holds'").get()?.value || '{}',
+    );
+    check(
+      !(holds['site/' + id]?.until > require('./lib/conservation').localDay()),
+      'Une conservation du site est en cours.',
+    );
+  }
   db.exec('PRAGMA secure_delete=ON; BEGIN IMMEDIATE;');
   try {
     for (const row of db
@@ -168,7 +187,7 @@ async function confirmSite(db, id) {
     console.log(
       'Effacement irréversible du site, de ses contrats, matériels, interventions, archives et photos.',
     );
-    console.log(JSON.stringify({ id, name, city }));
+    console.log(JSON.stringify({ id, name: name || 'Archive administrative', city }));
     return await io.question('Recopiez le nom exact du site pour confirmer > ');
   } finally {
     io.close();

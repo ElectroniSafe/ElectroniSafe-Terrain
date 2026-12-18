@@ -133,7 +133,12 @@ const Rapports = (() => {
       const r = await request('reports/' + j.id + '/info');
       if (!box?.isConnected) return;
       $('#ink').innerHTML = renderSignature(r.ink);
-      const pending = ['sending', 'queued'].includes(r.delivery);
+      if (r.archived || j.archivedOn) {
+        box.textContent =
+          'Site archivé. Le rapport reste consultable et son envoi par courriel est désactivé.';
+        return;
+      }
+      const pending = r.recipient && ['sending', 'queued'].includes(r.delivery);
       const desc = r.sentAt
         ? (r.simulated ? 'Envoi simulé le ' : 'Accepté par le relais le ') +
           new Date(r.sentAt).toLocaleString('fr-FR')
@@ -142,7 +147,7 @@ const Rapports = (() => {
           : r.delivery === 'uncertain'
             ? 'Envoi non confirmé. Vérifiez le relais avant un nouvel envoi.'
             : !r.recipient
-              ? 'Aucune adresse enregistrée à la clôture. Téléchargez le PDF pour le transmettre.'
+              ? 'Aucune adresse disponible. Téléchargez le PDF pour le transmettre.'
               : !r.enabled
                 ? 'Messagerie non activée. Téléchargez le PDF pour le transmettre.'
                 : 'Vérifiez l’adresse avant l’envoi.';
@@ -160,7 +165,7 @@ const Rapports = (() => {
     const r = await request('reports/' + id + '/info');
     if (
       !r.enabled ||
-      !confirm(`Confirmer l’envoi du rapport, de sa signature éventuelle et des photos à ${r.recipient} ?`)
+      !confirm(`Confirmer l’envoi du rapport et de ses pièces disponibles à ${r.recipient} ?`)
     )
       return;
     await request('reports/' + id + '/send', { recipient: r.recipient, confirm: true });

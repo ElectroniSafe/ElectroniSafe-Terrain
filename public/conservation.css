@@ -1,0 +1,166 @@
+.retention-panel {
+  margin-top: 20px;
+}
+.retention-panel .panelHead {
+  flex-wrap: wrap;
+  padding-block: 13px;
+}
+.retention-mode {
+  padding: 0 21px 16px;
+  font-size: 13px;
+}
+.retention-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.retention-item,
+.retention-record,
+.retention-footer,
+.retention-actions,
+.retention-warning {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.retention-item {
+  flex-wrap: wrap;
+  padding: 14px 21px;
+  border-top: 1px solid var(--stroke);
+}
+.retention-item .info {
+  flex: 1 1 160px;
+}
+.retention-item .info b,
+.retention-item .info small,
+.retention-record .info b,
+.retention-record .info small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.retention-date {
+  flex: 0 1 230px;
+  color: #d7e3f3;
+  font-size: 13px;
+}
+.retention-date small {
+  display: block;
+  margin-top: 3px;
+  color: #ffc256;
+}
+.retention-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.retention-actions .btn {
+  padding: 8px 11px;
+  font-size: 12.5px;
+}
+.btn.retention-danger {
+  color: #ffabb7;
+  border-color: #78405b;
+  background: #351e30;
+}
+.btn.retention-danger:hover {
+  background: #60253b;
+}
+.retention-footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--stroke);
+  padding: 9px 21px;
+}
+.retention-modal .toolbar {
+  padding: 8px 0;
+}
+.retention-modal .retention-list {
+  margin-top: 12px;
+}
+.retention-modal .retention-item {
+  padding-inline: 0;
+}
+.retention-modal .retention-date {
+  flex-basis: 185px;
+}
+.retention-modal .retention-item .info {
+  flex-basis: 100px;
+}
+.retention-record,
+.retention-auto,
+#retention-decision .retention-warning {
+  border-radius: 12px;
+  background: var(--raised);
+  padding: 14px 16px;
+}
+#retention-decision .retention-warning {
+  align-items: flex-start;
+  color: #ffbcc6;
+  background: #432438;
+}
+#retention-decision .field,
+#retention-policy .grid {
+  margin-top: 16px;
+}
+#retention-policy .grid:first-child {
+  margin-top: 0;
+}
+.retention-auto {
+  padding-top: 8px;
+}
+.retention-auto .checkbox {
+  font-weight: 710;
+}
+.retention-auto small {
+  display: block;
+  line-height: 1.55;
+}
+#retention-policy .actions {
+  margin-top: 16px;
+}
+@media (max-width: 1000px) {
+  .retention-item .retention-date {
+    flex-basis: 185px;
+  }
+}
+@media (max-width: 700px) {
+  .retention-panel .panelHead {
+    padding: 13px 13px 3px;
+    gap: 2px;
+  }
+  .retention-mode,
+  .retention-footer,
+  .retention-item {
+    padding-inline: 13px;
+  }
+  .retention-panel .link {
+    min-height: 40px;
+  }
+  .retention-item {
+    gap: 8px 12px;
+  }
+  .retention-item .info {
+    flex: 1 1 calc(100% - 50px);
+  }
+  .retention-item .retention-date {
+    flex: 1 1 100%;
+  }
+  .retention-item .retention-actions {
+    align-items: stretch;
+    width: 100%;
+  }
+  .retention-item .retention-actions .btn {
+    flex: auto;
+    padding-inline: 8px;
+    gap: 5px;
+    min-height: 43px;
+  }
+  .retention-modal .find {
+    flex-basis: 100%;
+  }
+  .retention-footer {
+    gap: 4px;
+  }
+  .retention-auto {
+    padding: 12px;
+  }
+}

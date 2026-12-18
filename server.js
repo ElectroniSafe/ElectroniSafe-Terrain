@@ -41,6 +41,7 @@ function createServer({
   const auth = sessions(database.db, demo, !!publicOrigin, !!automation);
   const security = require('./lib/securite').security({ database, auth, demo, signedIn });
   const reports = require('./lib/rapports').service({ database, demo, signedIn, security, mailTransport });
+  const retention = require('./lib/conservation').conservation({ database, security, signedIn, reports });
   database.allowAutomatic = () => {
     try {
       return !demo && reports.enabled && !!automation?.licensed();
@@ -71,6 +72,7 @@ function createServer({
     }
     return {
       ...state(database, me, demo),
+      retention: me?.role === 'admin' ? retention.plan() : undefined,
       hosted: !!automation,
       automaticReports: !!me && database.allowAutomatic(),
       smtp: me ? reports.enabled : false,
@@ -204,6 +206,7 @@ function createServer({
     headers(res, !!publicOrigin);
     checkOrigin(req, publicOrigin);
     const pathname = req.url.split('?', 1)[0];
+    if (pathname.startsWith('/api/retention/')) return retention.route(req, res, pathname);
     if (pathname.startsWith('/api/security/')) return security.route(req, res, pathname);
     if (pathname.startsWith('/api/reports/')) return reports.route(req, res, pathname);
     if (!pathname.startsWith('/api/')) {
@@ -270,6 +273,7 @@ function createServer({
     });
   });
   server.once('close', () => {
+    retention.stop();
     automation?.stop();
     database.db.close();
   });

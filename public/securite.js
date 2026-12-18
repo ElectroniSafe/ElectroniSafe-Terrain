@@ -2,6 +2,12 @@
 
 const terrainSecurity = (() => {
   const events = {
+    'retention-settings': 'Durées de conservation modifiées',
+    erase: 'Effacement',
+    'keep-litige': 'Conservation · litige',
+    'keep-obligation': 'Conservation · obligation',
+    'keep-suivi': 'Conservation · suivi du dossier',
+    'keep-correction': 'Conservation · correction',
     setup: 'Création du responsable',
     login: 'Connexion',
     logout: 'Déconnexion',
@@ -26,6 +32,7 @@ const terrainSecurity = (() => {
     'mfa-invalid': 'Échec du second facteur',
   };
   const resources = {
+    retention: 'Conservation',
     users: 'Compte',
     clients: 'Site',
     jobs: 'Intervention',
@@ -133,7 +140,7 @@ const terrainSecurity = (() => {
       .map(
         (row) => `<div class="audit-row">
   <div><time datetime="${new Date(row.at).toISOString()}">${esc(time.format(row.at))}</time>
-  <b>${esc(row.actor === 'service-rapports' ? 'Envoi automatique' : row.name || 'Compte supprimé')}</b><small>${esc(row.actor)}</small></div>
+  <b>${esc(row.actor === 'system' ? 'Traitement quotidien' : row.actor === 'service-rapports' ? 'Envoi automatique' : row.name || 'Compte supprimé')}</b><small>${esc(row.actor)}</small></div>
   <div><b>${esc(events[row.action] || row.action)}</b><small>${esc(resources[row.resource] || row.resource)} · ${esc(row.target)}</small></div>
   </div>`,
       )

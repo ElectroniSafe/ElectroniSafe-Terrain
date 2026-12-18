@@ -171,7 +171,10 @@ function navigate(key, f = '', value = '') {
   window.scrollTo(0, 0);
 }
 function hasFollowup(j) {
-  return db.jobs.some((k) => k.clientId === j.clientId && k.type === 'Maintenance' && k.date >= j.next);
+  return (
+    j.archivedOn ||
+    db.jobs.some((k) => k.clientId === j.clientId && k.type === 'Maintenance' && k.date >= j.next)
+  );
 }
 function alarms() {
   const a = [];
@@ -395,7 +398,7 @@ function dashboard() {
  }</section>
  <section class="panel locations"><div class="panelHead"><h2>${icon('map-pin', 19)} Sites du jour</h2>${ib('map', 'maximize-2', 'Agrandir la vue des sites')}</div>${siteMap(list)}</section>
  <section class="panel">${panelHead('Points de vigilance', 'alerts', 'Tout voir', `<span class="counter orange">${alarms().length}</span>`)}${warnings()}</section>
- <section class="panel">${panelHead('Équipe', 'page:users', 'Gérer')}${team || empty('Ajoutez un technicien', '', btn('edit:users', 'Ajouter', 'plus'))}</section></div>`;
+ <section class="panel">${panelHead('Équipe', 'page:users', 'Gérer')}${team || empty('Ajoutez un technicien', '', btn('edit:users', 'Ajouter', 'plus'))}</section></div>${Conservation.dashboard()}`;
 }
 function jobRow(j, withDate = false) {
   let u = worker(j);
@@ -730,7 +733,7 @@ function settings() {
   show(
     'Paramètres',
     `<div class="contact">${icon('building-2')}<b>${esc(db.company)}</b></div>${admin ? btn('edit:users:' + db.me.id, 'Modifier mon accès', 'user') + ' ' + btn('page:users', 'Gérer l’équipe', 'users') : btn('profile', 'Mon profil', 'user')}
- <h3>Accès et sécurité</h3>${terrainSecurity.buttons()}${TerrainMobile.menu()}
+ <h3>Accès et sécurité</h3>${terrainSecurity.buttons()}${Conservation.settings()}${TerrainMobile.menu()}
  <p>Stockage · ${db.encrypted ? 'Base et fichiers photo chiffrés' : 'Base non chiffrée'}${db.hosted ? ' · Terrain Pro Hébergé' : ''}</p>
  <h3>Affichage</h3><p>Les rendez-vous sont saisis en heure locale. Les alertes signalent les contrats à renouveler sous 30 jours, les piles de plus de deux ans et les remplacements à vérifier. Les seuils de consommation se règlent sur les équipements. Vérifiez la durée recommandée par le fabricant.</p>
  <h3>Confidentialité</h3><p>Les dossiers restent sur le serveur de votre entreprise. L’ouverture d’un itinéraire communique l’adresse au service de cartographie choisi.</p>
@@ -748,6 +751,7 @@ function help() {
 }
 async function action(key) {
   const [a, k, id, c] = key.split(':');
+  if (a === 'retention' && admin) return Conservation.action(k, id);
   if (a === 'edit-sim') return Materiel.sim(k);
   if (a === 'usage' && admin) return navigate('consumption', k);
   if (a === 'replace-device' || a === 'cancel-device') return Materiel.preparer(k, a === 'cancel-device');
