@@ -1,0 +1,437 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Guide du technicien · ElectroniSafe Terrain</title>
+    <link rel="icon" href="../logo.png" />
+    <link rel="stylesheet" href="aide.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/"><img src="../logo.png" alt="" /> ElectroniSafe Terrain</a>
+      <nav aria-label="Notices">
+        <a href="technicien.html" aria-current="page">Guide du technicien</a>
+        <a href="faq.html">Questions fréquentes</a>
+      </nav>
+      <a class="back" href="/">Retour à Terrain</a>
+      <a class="pdf" href="technicien.pdf" download>Télécharger le PDF</a>
+    </header>
+    <main>
+      <h1>Guide du technicien</h1>
+      <p class="meta">
+        ElectroniSafe Terrain version 0.4.0 · décembre 2026 · pour les techniciens sur le terrain
+      </p>
+      <p>
+        Ce guide explique comment utiliser Terrain sur votre téléphone, de l’installation jusqu’à la clôture
+        d’une intervention. Les captures montrent des données <b>fictives</b>. Les noms de boutons sont écrits
+        <b class="ui">comme ceci</b>, à l’identique de l’écran. Selon les droits donnés par votre responsable,
+        certains boutons peuvent ne pas apparaître chez vous.
+      </p>
+      <p>
+        Cette notice s’ouvre à tout moment depuis Terrain : <b class="ui">Plus</b> →
+        <b class="ui">Aide</b> sur le téléphone, ou <b class="ui">Aide &amp; support</b> sur ordinateur.
+      </p>
+      <nav class="toc" aria-label="Sommaire">
+        <b>Sommaire</b>
+        <ol>
+          <li><a href="#installer">Installer l’application sur le téléphone</a></li>
+          <li><a href="#connexion">Se connecter</a></li>
+          <li><a href="#journee">Voir sa journée</a></li>
+          <li><a href="#intervention">Faire une intervention de A à Z</a></li>
+          <li><a href="#hors-ligne">Travailler sans réseau</a></li>
+          <li><a href="#bonnes-pratiques">Bonnes pratiques</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="installer">1. Installer l’application sur le téléphone</h2>
+      <p>
+        Terrain est une application web : rien à télécharger dans un magasin d’applications. Votre responsable
+        vous donne l’adresse de l’espace de l’entreprise (de la forme
+        <code>https://votre-entreprise.terrain.electronisafe.cloud</code>), votre e-mail de connexion et un
+        mot de passe provisoire.
+      </p>
+      <ol class="steps">
+        <li>
+          <b>Android</b> : ouvrez l’adresse dans Chrome, puis le menu du navigateur (trois points) →
+          <b class="ui">Installer l’application</b> (ou « Ajouter à l’écran d’accueil »).
+        </li>
+        <li>
+          <b>iPhone</b> : ouvrez l’adresse dans <b>Safari</b>, touchez <b class="ui">Partager</b> puis
+          <b class="ui">Sur l’écran d’accueil</b>.
+        </li>
+        <li>
+          Ouvrez ensuite Terrain <b>depuis la nouvelle icône</b> et connectez-vous. L’application installée
+          peut avoir une session séparée de celle du navigateur.
+        </li>
+      </ol>
+      <p>
+        Ces indications sont aussi dans Terrain : touchez vos initiales en haut à droite (<b class="ui"
+          >Mon profil</b
+        >) puis <b class="ui">Application mobile</b>, rubrique <b>Installer Terrain</b>.
+      </p>
+      <figure class="phone">
+        <img
+          src="img/technicien-installer.jpg"
+          alt="Fenêtre Application mobile : préparer ma tournée et installer Terrain"
+          width="560"
+          height="1212"
+        />
+        <figcaption>Mon profil → Application mobile.</figcaption>
+      </figure>
+
+      <figure class="phone">
+        <img
+          src="img/technicien-aide.jpg"
+          alt="Fenêtre Aide et support avec les notices"
+          width="560"
+          height="1212"
+        />
+        <figcaption>Plus → Aide : les notices d’utilisation.</figcaption>
+      </figure>
+
+      <h2 id="connexion">2. Se connecter</h2>
+      <ol class="steps">
+        <li>Saisissez votre <b class="ui">Adresse e-mail</b> et votre <b class="ui">Mot de passe</b>.</li>
+        <li>
+          Si vous avez activé la double authentification, saisissez aussi le code à 6 chiffres de votre
+          application d’authentification.
+        </li>
+        <li>Touchez <b class="ui">Se connecter</b>. Vous arrivez sur <b>Mon planning</b>.</li>
+        <li>
+          À la première connexion, changez le mot de passe provisoire : <b class="ui">Mon profil</b> →
+          <b class="ui">Changer le mot de passe</b> (12 caractères minimum, différent de vos autres mots de
+          passe).
+        </li>
+      </ol>
+      <figure class="phone">
+        <img
+          src="img/technicien-connexion.jpg"
+          alt="Écran de connexion sur téléphone"
+          width="560"
+          height="1212"
+        />
+        <figcaption>L’écran de connexion.</figcaption>
+      </figure>
+      <div class="tip">
+        <p>
+          <b>Mot de passe oublié ?</b> Touchez le lien sous le formulaire : un courriel avec un lien et un
+          code (valables 30 minutes) vous permet d’en choisir un nouveau. Pour protéger davantage votre compte
+          : <b class="ui">Paramètres</b> → <b class="ui">Double authentification</b> (voir les
+          <a href="faq.html">questions fréquentes</a>).
+        </p>
+      </div>
+      <p>
+        Le menu du bas donne accès à <b class="ui">Planning</b>, <b class="ui">Interventions</b>,
+        <b class="ui">Clients</b> et <b class="ui">Plus</b> (rapports, équipements, paramètres, aide). Une
+        session dure 12 heures au plus : reconnectez-vous si Terrain vous le demande.
+      </p>
+
+      <h2 id="journee">3. Voir sa journée</h2>
+      <p>
+        <b>Mon planning</b> montre la semaine et les rendez-vous du jour choisi. Touchez un jour pour voir ses
+        visites, <b class="ui">Aujourd’hui</b> pour revenir à la date du jour. Le bloc
+        <b>Ma tournée</b> affiche les horaires prévus de départ et de retour, les distances, le temps de route
+        et la carte numérotée dans l’ordre des visites.
+      </p>
+      <div class="pair">
+        <figure class="phone">
+          <img
+            src="img/technicien-tournee.jpg"
+            alt="Ma tournée : horaires, distances et carte"
+            width="560"
+            height="1212"
+          />
+          <figcaption>Ma tournée d’une journée fictive.</figcaption>
+        </figure>
+        <figure class="phone">
+          <img
+            src="img/technicien-journee.jpg"
+            alt="Mon planning avec deux rendez-vous"
+            width="560"
+            height="1212"
+          />
+          <figcaption>Les rendez-vous du jour.</figcaption>
+        </figure>
+      </div>
+      <p>
+        Les horaires de la tournée sont des prévisions calculées à partir du planning. Terrain ne suit pas
+        votre téléphone, ne demande pas votre position et ne pointe pas vos heures.
+      </p>
+
+      <h2 id="intervention">4. Faire une intervention de A à Z</h2>
+      <h3>Étape 1 · Ouvrir le rendez-vous</h3>
+      <p>
+        Touchez le rendez-vous dans le planning. La fiche affiche le site, l’adresse, le contact, les
+        consignes et les équipements. <b class="ui">Itinéraire</b> ouvre Google Maps,
+        <b class="ui">Waze</b> ouvre Waze : ces services reçoivent alors l’adresse du site.
+      </p>
+      <figure class="phone">
+        <img
+          src="img/technicien-rendez-vous.jpg"
+          alt="Fiche du rendez-vous avant le démarrage"
+          width="560"
+          height="1212"
+        />
+        <figcaption>Le rendez-vous et le bouton « Démarrer l’intervention ».</figcaption>
+      </figure>
+
+      <h3>Étape 2 · Démarrer et utiliser le chronomètre</h3>
+      <ol class="steps">
+        <li>
+          Sur place, touchez <b class="ui">Démarrer l’intervention</b> : le chronomètre
+          <b>Temps réel</b> démarre. Le bouton apparaît le jour du rendez-vous : avant, Terrain indique «
+          Démarrage disponible le … ».
+        </li>
+        <li>
+          <b class="ui">Pause</b> suspend le décompte (pause déjeuner, attente du client),
+          <b class="ui">Reprendre</b> le relance.
+        </li>
+        <li><b class="ui">Arrêter</b> fige la durée après confirmation. La clôture l’arrête aussi.</li>
+      </ol>
+      <figure class="phone">
+        <img
+          src="img/technicien-chrono.jpg"
+          alt="Intervention en cours avec le chronomètre"
+          width="560"
+          height="1212"
+        />
+        <figcaption>Le chronomètre « En marche · Hors pauses ».</figcaption>
+      </figure>
+      <p>
+        Le chronomètre tourne sur le serveur : il continue si vous fermez la fiche ou verrouillez le
+        téléphone. Il faut du réseau pour démarrer, mettre en pause, reprendre ou arrêter. Un seul chronomètre
+        peut tourner à la fois pour vous.
+      </p>
+
+      <h3>Étape 3 · Noter les travaux, les piles et les photos</h3>
+      <p>Sous <b>Travaux par équipement</b>, touchez un équipement pour le déplier, puis :</p>
+      <ol class="steps">
+        <li><b class="ui">Travail effectué</b> : tests faits, résultat, réglages.</li>
+        <li>
+          <b>Piles et batteries</b> : cochez <b class="ui">Piles remplacées</b> ou
+          <b class="ui">Batteries remplacées</b> et vérifiez la <b class="ui">Quantité</b> et la
+          <b class="ui">Référence</b> (préremplies depuis le catalogue). En haut de la liste,
+          <b class="ui">Toutes les piles</b> coche d’un coup tous les équipements configurés : décochez
+          ensuite les exceptions. <b class="ui">Autre pile</b> ajoute une autre référence.
+        </li>
+        <li>
+          <b>Photos</b> : <b class="ui">Prendre une photo</b> ou <b class="ui">Galerie</b>, six photos au plus
+          par équipement. La croix retire une photo.
+        </li>
+        <li>
+          <b class="ui">Remplacer</b> prépare le remplacement d’un appareil hors service (nouveau modèle,
+          numéro de série, motif) ; <b class="ui">Carte SIM</b> met à jour le numéro de SIM.
+        </li>
+      </ol>
+      <figure class="phone">
+        <img
+          src="img/technicien-ligne.jpg"
+          alt="Ligne d’un détecteur avec travaux, piles et photo"
+          width="560"
+          height="1212"
+        />
+        <figcaption>Un détecteur : travail effectué, 2 piles AA LR6, une photo du matériel.</figcaption>
+      </figure>
+      <p>
+        Touchez <b class="ui">Enregistrer</b> régulièrement et avant de quitter la fiche : le brouillon est
+        alors conservé sur le serveur.
+      </p>
+
+      <h3>Étape 4 · Ajouter un appareil et lire un QR code</h3>
+      <p>
+        Pour un appareil posé pendant la visite, touchez <b class="ui">Ajouter</b> à côté de « Travaux par
+        équipement », choisissez le modèle, puis renseignez le <b class="ui">N° de série</b> :
+      </p>
+      <ul>
+        <li>
+          <b class="ui">Scanner un QR</b> : autorisez la caméra, centrez un seul QR. La caméra se coupe dès la
+          lecture.
+        </li>
+        <li>
+          <b class="ui">Photo</b> ou <b class="ui">Galerie</b> : pour un code-barres classique ou si la caméra
+          en direct ne marche pas.
+        </li>
+        <li>
+          Comparez toujours le numéro lu avec l’étiquette, puis saisissez le
+          <b class="ui">Lieu d’installation</b>.
+        </li>
+      </ul>
+      <figure class="phone">
+        <img
+          src="img/technicien-qr.jpg"
+          alt="Fenêtre Ajouter un équipement avec Scanner un QR"
+          width="560"
+          height="1212"
+        />
+        <figcaption>« Scanner un QR », « Photo » et « Galerie » sous le numéro de série.</figcaption>
+      </figure>
+      <p>Les images du scanner restent dans le téléphone : seul le numéro validé est enregistré.</p>
+
+      <h3>Étape 5 · Conclusion et prochaine visite</h3>
+      <ol class="steps">
+        <li>
+          <b class="ui">Conclusion du rapport</b> : résumé clair pour le client (obligatoire pour clôturer).
+        </li>
+        <li>
+          <b class="ui">Prochaine maintenance souhaitée</b> : une date, ou <b class="ui">Dans 3 mois</b>,
+          <b class="ui">Dans 6 mois</b>, <b class="ui">Dans 1 an</b>. <b class="ui">Effacer</b> retire la
+          date. À la clôture, une maintenance « à affecter » est ajoutée pour le responsable.
+        </li>
+      </ol>
+      <figure class="phone">
+        <img
+          src="img/technicien-conclusion.jpg"
+          alt="Conclusion du rapport et prochaine maintenance"
+          width="560"
+          height="1212"
+        />
+        <figcaption>La conclusion et le bouton « Dans 1 an ».</figcaption>
+      </figure>
+
+      <h3>Étape 6 · Faire signer le client et clôturer</h3>
+      <ol class="steps">
+        <li>
+          Touchez <b class="ui">Signer</b> : le brouillon est enregistré et le chronomètre se met en pause.
+          L’écran <b>Validation du rapport</b> récapitule les travaux, les photos, les piles et la conclusion.
+        </li>
+        <li>
+          Faites relire le client. S’il demande une correction, fermez la validation, corrigez et recommencez.
+        </li>
+        <li>
+          Saisissez le <b class="ui">Nom du signataire</b>, faites signer le client <b>au doigt</b> dans le
+          cadre <b>Signature du client</b> (<b class="ui">Effacer</b> pour recommencer), cochez « J’ai pris
+          connaissance du rapport et de ses pièces jointes ».
+        </li>
+        <li>Touchez <b class="ui">Signer et clôturer</b>. Le rapport est verrouillé et archivé.</li>
+      </ol>
+      <div class="pair">
+        <figure class="phone">
+          <img
+            src="img/technicien-validation.jpg"
+            alt="Écran Validation du rapport"
+            width="560"
+            height="1212"
+          />
+          <figcaption>Le récapitulatif à faire relire.</figcaption>
+        </figure>
+        <figure class="phone">
+          <img
+            src="img/technicien-signature.jpg"
+            alt="Signature du client au doigt"
+            width="560"
+            height="1212"
+          />
+          <figcaption>Nom, signature et confirmation (signature fictive).</figcaption>
+        </figure>
+      </div>
+      <div class="warn">
+        <p>
+          <b>Client absent ?</b> Touchez <b class="ui">Clôturer</b> et confirmez : le rapport est produit sans
+          signature (si votre responsable vous en a donné le droit).
+          <b>Ne signez jamais à la place du client.</b>
+        </p>
+      </div>
+
+      <h3>Étape 7 · Le rapport</h3>
+      <p>
+        Après la clôture, le <b>rapport archivé</b> s’affiche. Il se retrouve dans <b class="ui">Plus</b> →
+        <b class="ui">Rapports</b>. Selon vos droits : <b class="ui">Imprimer</b>,
+        <b class="ui">Télécharger le PDF</b> ou <b class="ui">Envoyer par e-mail</b> au destinataire
+        enregistré. Le rapport n’affiche aucun tarif ni montant.
+      </p>
+      <figure class="phone">
+        <img src="img/technicien-rapport.jpg" alt="Rapport archivé après clôture" width="560" height="1212" />
+        <figcaption>Le rapport archivé, en lecture seule.</figcaption>
+      </figure>
+
+      <h2 id="hors-ligne">5. Travailler sans réseau</h2>
+      <p>
+        Dans une cave, un sous-sol ou une zone blanche, préparez votre journée <b>avant de partir</b>. Il faut
+        que votre responsable vous ait donné le droit « Préparer une tournée hors ligne ».
+      </p>
+      <ol class="steps">
+        <li>
+          Avec du réseau : <b>Mon planning</b> → <b class="ui">Tournée hors ligne</b> (ou
+          <b class="ui">Mon profil</b> → <b class="ui">Application mobile</b>).
+        </li>
+        <li>
+          Choisissez le <b class="ui">Jour de la tournée</b>, inventez une
+          <b class="ui">Phrase secrète du téléphone</b> (14 caractères minimum, <b>différente</b> de votre mot
+          de passe), confirmez-la et touchez <b class="ui">Enregistrer la tournée</b>. Seules vos visites
+          ouvertes de ce jour sont copiées, chiffrées.
+        </li>
+        <li>Testez une fois en mode avion avant le premier déplacement.</li>
+        <li>
+          Sans réseau : ouvrez la tournée hors ligne avec votre phrase, choisissez la visite, notez les
+          travaux, les piles et les photos, puis <b class="ui">Enregistrer sur ce téléphone</b>.
+          <b class="ui">Trouver par QR ou code-barres</b> ouvre directement la ligne d’un appareil.
+        </li>
+        <li>
+          De retour sur le réseau : rouvrez la tournée, touchez
+          <b class="ui">Synchroniser le brouillon</b> sur chaque visite et confirmez. Après le dernier envoi,
+          la copie du téléphone est supprimée.
+        </li>
+        <li>Ouvrez ensuite la visite en ligne pour faire signer et clôturer.</li>
+      </ol>
+      <div class="warn">
+        <p>
+          Hors ligne, on ne peut ni ajouter ou remplacer du matériel, ni utiliser le chronomètre, ni faire
+          signer, ni clôturer : tout cela se fait en ligne. La phrase secrète oubliée ne se récupère pas. La
+          tournée se verrouille après cinq minutes sans activité.
+          <b class="ui">Effacer cette tournée</b> supprime aussi les brouillons non envoyés.
+        </p>
+      </div>
+
+      <h2 id="bonnes-pratiques">6. Bonnes pratiques</h2>
+      <h3>Photos</h3>
+      <ul>
+        <li>
+          Photographiez <b>le matériel seulement</b> : jamais de personne, de visage, d’écran de surveillance,
+          de code d’accès ni d’identifiant.
+        </li>
+        <li>Pas de plaque d’immatriculation, de courrier ni de document du client dans le cadre.</li>
+        <li>Les photos sont jointes au rapport remis au client et conservées avec le dossier.</li>
+      </ul>
+      <h3>Textes</h3>
+      <ul>
+        <li>
+          N’écrivez jamais de code d’alarme, de mot de passe, de code PIN ou PUK dans les notes ou les
+          travaux.
+        </li>
+        <li>Restez factuel : ce qui a été testé, changé, constaté.</li>
+      </ul>
+      <h3>Téléphone perdu ou volé</h3>
+      <ol class="steps">
+        <li>
+          <b>Prévenez tout de suite votre responsable.</b> En changeant votre mot de passe depuis votre fiche,
+          il coupe aussitôt toutes vos sessions ouvertes.
+        </li>
+        <li>
+          Une éventuelle tournée hors ligne reste chiffrée par votre phrase secrète, mais aucun serveur ne
+          peut l’effacer à distance : signalez-la.
+        </li>
+        <li>
+          Si la double authentification était sur ce téléphone, utilisez un code de secours pour vous
+          connecter, désactivez-la avec un autre code puis réactivez-la sur le nouveau téléphone.
+        </li>
+      </ol>
+      <h3>Au quotidien</h3>
+      <ul>
+        <li>Protégez le téléphone par un code de verrouillage.</li>
+        <li>Enregistrez avant de quitter une fiche ; synchronisez la tournée hors ligne le soir même.</li>
+        <li>
+          Déconnectez-vous (<b class="ui">Mon profil</b> → <b class="ui">Se déconnecter</b>) sur un appareil
+          partagé.
+        </li>
+      </ul>
+
+      <p class="foot">
+        ElectroniSafe Terrain · notice d’utilisation du technicien · version 0.4.0. Captures réalisées avec
+        des données fictives. Voir aussi les <a href="faq.html">questions fréquentes</a>.
+      </p>
+    </main>
+  </body>
+</html>

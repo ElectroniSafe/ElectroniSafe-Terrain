@@ -1,0 +1,870 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Guide du responsable · ElectroniSafe Terrain</title>
+    <link rel="icon" href="../logo.png" />
+    <link rel="stylesheet" href="aide.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/"><img src="../logo.png" alt="" /> ElectroniSafe Terrain</a>
+      <nav aria-label="Notices">
+        <a href="responsable.html" aria-current="page">Guide du responsable</a>
+        <a href="technicien.html">Guide du technicien</a>
+        <a href="faq.html">Questions fréquentes</a>
+      </nav>
+      <a class="back" href="/">Retour à Terrain</a>
+      <a class="pdf" href="responsable.pdf" download>Télécharger le PDF</a>
+    </header>
+    <main>
+      <h1>Guide du responsable</h1>
+      <p class="meta">
+        ElectroniSafe Terrain version 0.4.0 · décembre 2026 · pour le compte responsable de l’entreprise
+      </p>
+      <p>
+        Ce guide accompagne pas à pas la personne qui gère l’espace Terrain de l’entreprise : réglages,
+        équipe, clients, planning, rapports, données et abonnement. Les captures d’écran montrent des données
+        <b>fictives</b>. Les noms de boutons et de menus sont écrits <b class="ui">comme ceci</b>, à
+        l’identique de l’écran.
+      </p>
+      <p>
+        Les notices s’ouvrent depuis le menu <b class="ui">Aide &amp; support</b> de Terrain. Seul le compte
+        responsable voit ce guide ; les techniciens voient leur guide et les questions fréquentes.
+      </p>
+      <nav class="toc" aria-label="Sommaire">
+        <b>Sommaire</b>
+        <ol>
+          <li><a href="#premiers-pas">Premiers pas et double authentification</a></li>
+          <li><a href="#parametres">Paramètres de l’entreprise</a></li>
+          <li><a href="#equipe">Techniciens et droits</a></li>
+          <li><a href="#clients">Clients, sites et contrats</a></li>
+          <li><a href="#materiel">Matériel et catalogue</a></li>
+          <li><a href="#planning">Planning et tournées</a></li>
+          <li><a href="#interventions">Interventions et rapports</a></li>
+          <li><a href="#rgpd">Durées de conservation et RGPD</a></li>
+          <li><a href="#export">Exporter les données</a></li>
+          <li><a href="#abonnement">Abonnement et paiement</a></li>
+          <li><a href="#depart">Départ d’un technicien</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="premiers-pas">1. Premiers pas et double authentification</h2>
+      <h3>Ouvrir votre espace</h3>
+      <ol class="steps">
+        <li>
+          À l’ouverture de votre espace hébergé, vous recevez le courriel « Bienvenue sur ElectroniSafe
+          Terrain ». Ouvrez son lien et saisissez le code personnel qu’il contient pour choisir votre mot de
+          passe. Lien et code servent une seule fois, pendant 30 minutes : passé ce délai, utilisez
+          <b class="ui">Mot de passe oublié ?</b>.
+        </li>
+        <li>
+          Ensuite, ouvrez l’adresse de votre espace (de la forme
+          <code>https://votre-entreprise.terrain.electronisafe.cloud</code>) ou passez par
+          <a href="https://terrain.electronisafe.cloud/connexion">terrain.electronisafe.cloud/connexion</a> et
+          indiquez votre adresse e-mail : vous êtes dirigé vers votre espace.
+        </li>
+        <li>
+          Saisissez <b class="ui">Adresse e-mail</b> et <b class="ui">Mot de passe</b>, puis
+          <b class="ui">Se connecter</b>. Le champ du code ne sert que si la double authentification est
+          activée.
+        </li>
+        <li>
+          En cas d’oubli, utilisez <b class="ui">Mot de passe oublié ?</b> sous le formulaire : vous recevez
+          un courriel avec un lien et un code valables 30 minutes. La double authentification reste active
+          après ce changement.
+        </li>
+      </ol>
+      <figure class="dialog">
+        <img
+          src="img/responsable-connexion.jpg"
+          alt="Écran de connexion de Terrain"
+          width="460"
+          height="572"
+        />
+        <figcaption>L’écran de connexion. Une session dure 12 heures au plus.</figcaption>
+      </figure>
+
+      <h3>Activer la double authentification (fortement conseillé)</h3>
+      <p>
+        Le compte responsable donne accès à tous les dossiers. Protégez-le avec un code temporaire en plus du
+        mot de passe. Il faut une application d’authentification sur votre téléphone (codes TOTP).
+      </p>
+      <ol class="steps">
+        <li>
+          Ouvrez <b class="ui">Paramètres</b> (en bas du menu de gauche) puis
+          <b class="ui">Double authentification</b>.
+        </li>
+        <li>
+          Saisissez votre <b class="ui">Mot de passe actuel</b> et cliquez sur <b class="ui">Configurer</b>.
+        </li>
+        <li>
+          Dans votre application d’authentification, ajoutez un compte <b>manuellement</b>, choisissez une clé
+          basée sur l’heure et recopiez la clé privée affichée (6 chiffres, 30 secondes, SHA-1). Ne la
+          communiquez à personne. Vous avez 10 minutes.
+        </li>
+        <li>Saisissez le <b class="ui">Code affiché par l’application</b> puis <b class="ui">Activer</b>.</li>
+        <li>
+          Terrain affiche <b>huit codes de secours</b>, une seule fois. Rangez-les dans un gestionnaire de
+          mots de passe ou un coffre, <b>pas</b> sur le téléphone. Cliquez sur
+          <b class="ui">Codes enregistrés</b>.
+        </li>
+      </ol>
+      <div class="pair">
+        <figure>
+          <img
+            src="img/responsable-double-auth.jpg"
+            alt="Fenêtre Double authentification, état Désactivée"
+            width="560"
+            height="366"
+          />
+          <figcaption>Étape 2 : mot de passe actuel, puis Configurer.</figcaption>
+        </figure>
+        <figure>
+          <img
+            src="img/responsable-double-auth-cle.jpg"
+            alt="Fenêtre Configurer le second facteur, clé masquée"
+            width="560"
+            height="436"
+          />
+          <figcaption>Étape 3 : la clé privée (masquée ici) et le code à saisir.</figcaption>
+        </figure>
+      </div>
+      <figure class="dialog">
+        <img
+          src="img/responsable-codes-secours.jpg"
+          alt="Fenêtre Codes de secours, codes masqués"
+          width="560"
+          height="454"
+        />
+        <figcaption>Étape 5 : les codes de secours (masqués sur cette capture).</figcaption>
+      </figure>
+      <div class="tip">
+        <p>
+          <b>Téléphone perdu ?</b> Connectez-vous avec le mot de passe et <b>un</b> code de secours. Dans
+          <b class="ui">Paramètres</b> → <b class="ui">Double authentification</b>, choisissez
+          <b class="ui">Désactiver la double authentification</b> avec <b>un autre</b> code de secours, puis
+          réactivez-la sur le nouveau téléphone. Chaque code ne sert qu’une fois. Renouvelez la liste avant
+          d’arriver à deux codes (<b class="ui">Renouveler les codes de secours</b>).
+        </p>
+      </div>
+      <div class="warn">
+        <p>
+          Si vous perdez à la fois le téléphone et les codes de secours, l’accès est bloqué : aucun
+          contournement à distance n’existe. Gardez les codes en lieu sûr.
+        </p>
+      </div>
+
+      <h3>Le tableau de bord</h3>
+      <p>
+        À la connexion, le responsable arrive sur le <b class="ui">Tableau de bord</b> : interventions du
+        jour, terminées ce mois, à venir sur 7 jours, contrats actifs, maintenances à affecter, sites du jour
+        sur la carte, points de vigilance (maintenances en retard, contrats à renouveler, piles anciennes) et
+        liste <b>À effacer dans les 30 jours</b>. La cloche en haut à droite ouvre les mêmes points de
+        vigilance.
+      </p>
+      <figure>
+        <img
+          src="img/responsable-tableau-de-bord.jpg"
+          alt="Tableau de bord du responsable"
+          width="1100"
+          height="1047"
+        />
+        <figcaption>Le tableau de bord, menu Activité et Gestion à gauche.</figcaption>
+      </figure>
+
+      <h2 id="parametres">2. Paramètres de l’entreprise</h2>
+      <p>Cliquez sur <b class="ui">Paramètres</b> en bas du menu. Vous y trouvez :</p>
+      <ul>
+        <li>
+          <b class="ui">Modifier mon accès</b> : votre nom, téléphone, e-mail de connexion et point de départ.
+        </li>
+        <li><b class="ui">Gérer l’équipe</b> : la liste des techniciens (voir la partie 3).</li>
+        <li>
+          Sur un espace hébergé, l’encadré de votre <b>formule</b> (utilisateurs actifs, places, prix) et le
+          bouton <b class="ui">Abonnement et paiement</b> (partie 10).
+        </li>
+        <li>
+          <b>Accès et sécurité</b> : <b class="ui">Double authentification</b>,
+          <b class="ui">Journal des actions</b>, <b class="ui">Droits des techniciens</b>,
+          <b class="ui">Durées de conservation</b>, <b class="ui">Exporter l’entreprise</b>,
+          <b class="ui">Licence</b> et <b class="ui">Application mobile</b>.
+        </li>
+        <li>
+          Les rubriques <b>Confidentialité</b> et, sur un espace hébergé, les liens vers le
+          <b>contrat de sous-traitance</b> et les mentions légales.
+        </li>
+      </ul>
+      <figure class="dialog">
+        <img
+          src="img/responsable-parametres.jpg"
+          alt="Fenêtre Paramètres d’un espace hébergé"
+          width="560"
+          height="1184"
+        />
+        <figcaption>Les paramètres d’un espace hébergé (formule Équipe, entreprise fictive).</figcaption>
+      </figure>
+      <p>
+        Le point de départ de l’agence, utilisé pour les tournées, se règle dans
+        <b class="ui">Planning</b> → <b class="ui">Réglages des tournées</b> (partie 6).
+      </p>
+      <p>
+        Le <b class="ui">Journal des actions</b> liste les connexions et les modifications (qui, quand, sur
+        quoi), conservées 185 jours. Lui seul permet de vérifier après coup un changement de droits ou une
+        suppression.
+      </p>
+
+      <h2 id="equipe">3. Techniciens et droits</h2>
+      <h3>Ajouter un technicien</h3>
+      <div class="law">
+        <p>
+          <b>Avant de remettre Terrain à un salarié</b>, l’employeur doit l’informer par écrit, encadrer
+          l’usage du téléphone et du véhicule d’entreprise et, à partir de 50 salariés, consulter le CSE. Des
+          modèles prêts à compléter sont fournis dans le
+          <a href="https://terrain.electronisafe.cloud/kit-employeur.html">kit employeur</a> (note
+          d’information, clause de contrat, note de service, consultation du CSE, fiche de registre). Terrain
+          ne localise pas le téléphone et ne pointe pas les heures.
+        </p>
+      </div>
+      <ol class="steps">
+        <li>Menu <b class="ui">Techniciens</b> → <b class="ui">Ajouter un technicien</b>.</li>
+        <li>
+          Renseignez <b class="ui">Prénom et nom</b>, le <b class="ui">Téléphone</b> si utile, l’<b class="ui"
+            >E-mail de connexion</b
+          >
+          et un <b class="ui">Mot de passe</b> provisoire (12 caractères minimum).
+        </li>
+        <li>Laissez <b class="ui">Compte actif</b> coché.</li>
+        <li>
+          <b class="ui">Départ et retour</b> : facultatif, voir « Point de départ personnel » en partie 6.
+        </li>
+        <li>
+          Lisez l’encadré de rappel en bas de la fiche, ouvrez au besoin le lien
+          <b class="ui">Kit employeur (modèles à compléter)</b>, puis cochez
+          <b class="ui">J’ai informé ce technicien</b>. Cette case est obligatoire : sans elle, la création
+          est refusée. La confirmation est inscrite au journal des actions.
+        </li>
+        <li>Cliquez sur <b class="ui">Créer</b>.</li>
+        <li>
+          Communiquez au technicien l’adresse de l’espace, son e-mail de connexion et le mot de passe
+          provisoire par un canal sûr. Il le change ensuite lui-même (<b class="ui">Mon profil</b> →
+          <b class="ui">Changer le mot de passe</b>). Remettez-lui aussi le
+          <a href="technicien.html">guide du technicien</a>.
+        </li>
+      </ol>
+      <figure class="dialog">
+        <img
+          src="img/responsable-ajout-technicien.jpg"
+          alt="Fenêtre Ajouter un technicien avec le rappel à l’employeur"
+          width="560"
+          height="892"
+        />
+        <figcaption>
+          Le formulaire d’ajout et le rappel à l’employeur, case « J’ai informé ce technicien ».
+        </figcaption>
+      </figure>
+      <p>
+        Sur un espace hébergé, le nombre de comptes actifs est limité par la formule. Au-delà, Terrain affiche
+        « Toutes les places de la formule … sont utilisées » : ajoutez une place ou changez de formule (partie
+        10).
+      </p>
+
+      <h3>Régler les droits</h3>
+      <p>
+        Chaque technicien suit un <b>profil</b> : <b>Technicien</b> (par défaut), <b>Chef d’équipe</b> ou
+        <b>Apprenti</b>. Par défaut, un simple technicien ne voit
+        <b>ni les tarifs et montants, ni les contrats, ni les paiements</b>. Il voit les sites de ses
+        interventions, les coordonnées du client et son propre historique ; il peut ajouter ou remplacer du
+        matériel en visite, clôturer sans signature, télécharger le PDF et préparer une tournée hors ligne.
+      </p>
+      <ol class="steps">
+        <li><b class="ui">Paramètres</b> → <b class="ui">Droits des techniciens</b>.</li>
+        <li>
+          Pour changer les droits de tous ceux qui ont le même profil, cliquez sur le profil, cochez ou
+          décochez, puis <b class="ui">Enregistrer</b>. <b class="ui">Nouveau profil</b> crée un profil à
+          votre nom à partir de « Technicien ».
+        </li>
+        <li>
+          Pour une seule personne, choisissez son nom sous <b>Par technicien</b> (ou, dans sa fiche,
+          <b class="ui">Droits du technicien</b>). Une case changée devient une exception, prioritaire sur le
+          profil. <b class="ui">Revenir au profil</b> retire une exception,
+          <b class="ui">Retirer les exceptions</b>
+          les retire toutes.
+        </li>
+      </ol>
+      <div class="pair">
+        <figure>
+          <img
+            src="img/responsable-droits.jpg"
+            alt="Fenêtre Droits des techniciens : profils et liste par technicien"
+            width="560"
+            height="628"
+          />
+          <figcaption>Les profils et la liste « Par technicien ».</figcaption>
+        </figure>
+        <figure>
+          <img
+            src="img/responsable-droits-profil.jpg"
+            alt="Fenêtre Modifier le profil Technicien avec les 18 droits"
+            width="720"
+            height="1184"
+          />
+          <figcaption>Les 18 droits, rangés par thème.</figcaption>
+        </figure>
+      </div>
+      <div class="tip">
+        <p>
+          Accordez seulement ce qui est utile à la mission (minimisation RGPD). Les nouveaux droits
+          s’appliquent dès la requête suivante, sans reconnexion. Un technicien ne peut jamais changer ses
+          propres droits. La gestion des comptes, les paramètres, les droits et le journal restent réservés au
+          responsable.
+        </p>
+      </div>
+
+      <h2 id="clients">4. Clients, sites et contrats</h2>
+      <p>
+        Un <b>client</b> (titulaire) regroupe un ou plusieurs <b>sites</b>. Les équipements, contrats et
+        interventions sont rattachés au site.
+      </p>
+      <h3>Créer un client et son premier site</h3>
+      <ol class="steps">
+        <li><b class="ui">Clients &amp; sites</b> → <b class="ui">Nouveau client</b>.</li>
+        <li>
+          <b class="ui">Client titulaire</b> : laissez « Créer un nouveau client » et saisissez la
+          <b class="ui">Raison sociale ou nom du client</b>, ou choisissez un client existant.
+        </li>
+        <li>
+          <b class="ui">Nom du site</b> (ex. « Siège », « Entrepôt »), la personne à contacter, son téléphone
+          et son adresse e-mail (utile pour l’envoi du rapport).
+        </li>
+        <li>
+          Adresse : <b class="ui">Numéro et rue</b>, <b class="ui">Code postal</b>, <b class="ui">Ville</b> et
+          le pays (code à 2 lettres, FR par défaut). En France, la position est calculée à l’enregistrement
+          grâce à l’IGN : seule l’adresse du site lui est envoyée.
+        </li>
+        <li>
+          <b>Durées prévues sur ce site</b> : minutes habituelles d’une <b class="ui">Maintenance</b> et d’une
+          <b class="ui">Installation</b>. Elles servent aux rendez-vous et aux tournées.
+        </li>
+        <li>
+          <b class="ui">Consignes visibles par les techniciens affectés</b> : accès, horaires, interlocuteur.
+          <b>Jamais de code d’alarme ni de mot de passe.</b>
+        </li>
+        <li><b class="ui">Créer</b>. La fiche du site s’ouvre.</li>
+      </ol>
+      <figure class="dialog">
+        <img
+          src="img/responsable-nouveau-client.jpg"
+          alt="Fenêtre Nouveau client avec la carte de position"
+          width="560"
+          height="1184"
+        />
+        <figcaption>Création d’un client et de son site (adresse publique fictive).</figcaption>
+      </figure>
+      <p>
+        Sur la fiche du site : <b class="ui">Itinéraire</b> et <b class="ui">Waze</b> pour le guidage,
+        <b class="ui">Modifier</b>, <b class="ui">Planifier une visite</b>, et les blocs <b>Équipements</b>,
+        <b>Contrats</b>, <b>Interventions et rapports</b> avec leur bouton <b class="ui">Ajouter</b>. Si la
+        position affichée est « approximative », ouvrez <b class="ui">Modifier</b> pour corriger l’adresse ou
+        déplacer le repère sur la carte. Pour un deuxième site du même client, ouvrez la fiche du client puis
+        <b class="ui">Ajouter un site</b>.
+      </p>
+      <figure>
+        <img src="img/responsable-fiche-site.jpg" alt="Fiche d’un site" width="720" height="1184" />
+        <figcaption>La fiche d’un site avec sa position IGN et ses équipements.</figcaption>
+      </figure>
+
+      <h3>Créer un contrat de maintenance</h3>
+      <ol class="steps">
+        <li>
+          <b class="ui">Contrats</b> → <b class="ui">Nouveau contrat</b> (ou <b class="ui">Ajouter</b> sur la
+          fiche du site).
+        </li>
+        <li>
+          Choisissez le <b class="ui">Client et site</b>, la <b class="ui">Référence du contrat</b>, le
+          <b class="ui">Montant en euros</b>, les dates de <b class="ui">Début</b> et d’<b class="ui"
+            >Échéance</b
+          >, le nombre de <b class="ui">Visites par an</b>, et cochez <b class="ui">Contrat payé</b> si c’est
+          le cas.
+        </li>
+        <li>
+          <b class="ui">Tarif horaire HT (€)</b> : appliqué au temps mesuré par le chronomètre sur les
+          nouvelles visites. Mettez 0 pour une prestation comprise dans le forfait.
+        </li>
+        <li>
+          Cochez <b class="ui">Prévoir automatiquement les maintenances</b>, puis choisissez la
+          <b class="ui">Première échéance</b> et l’<b class="ui">Heure indicative</b>. Terrain affiche les
+          dates qui seront créées.
+        </li>
+        <li><b class="ui">Créer</b>. Les visites apparaissent dans le planning sous « À affecter ».</li>
+      </ol>
+      <figure class="dialog">
+        <img
+          src="img/responsable-contrat.jpg"
+          alt="Fenêtre Nouveau contrat avec la planification automatique"
+          width="560"
+          height="1126"
+        />
+        <figcaption>Deux visites par an : Terrain annonce les deux dates à créer.</figcaption>
+      </figure>
+      <p>
+        Les week-ends et jours fériés ne sont pas évités automatiquement : vérifiez les dates. Prolonger un
+        contrat ou augmenter le nombre de visites ajoute seulement les visites manquantes ; décocher la
+        planification ne supprime aucun rendez-vous.
+      </p>
+
+      <h2 id="materiel">5. Matériel et catalogue</h2>
+      <h3>Préparer le catalogue</h3>
+      <p>
+        Le catalogue décrit une fois chaque modèle utilisé par l’entreprise, avec ses piles et batteries. Les
+        techniciens le choisissent ensuite à l’installation.
+      </p>
+      <ol class="steps">
+        <li><b class="ui">Catalogue</b> → <b class="ui">Nouveau modèle</b>.</li>
+        <li>
+          <b class="ui">Famille</b> (Alarme, Vidéo, Autre), <b class="ui">Équipement</b>,
+          <b class="ui">Marque</b>, <b class="ui">Modèle / référence</b>. Une photo du matériel seul est
+          possible (<b class="ui">Choisir une photo</b>), sans étiquette ni code.
+        </li>
+        <li>
+          <b>Piles et batteries par appareil</b> : cliquez sur <b class="ui">Pile</b> ou
+          <b class="ui">Batterie</b>, puis indiquez la référence (ex. CR123A), la quantité par appareil et la
+          durée prévue en mois (0 désactive l’alerte).
+        </li>
+        <li><b class="ui">Créer le modèle</b>.</li>
+      </ol>
+      <figure class="dialog">
+        <img
+          src="img/responsable-catalogue-modele.jpg"
+          alt="Fenêtre Nouveau modèle du catalogue"
+          width="720"
+          height="638"
+        />
+        <figcaption>Un modèle fictif avec deux piles CR123A prévues pour 36 mois.</figcaption>
+      </figure>
+
+      <h3>Enregistrer les équipements d’un site</h3>
+      <ol class="steps">
+        <li>
+          Sur la fiche du site, bloc <b>Équipements</b> → <b class="ui">Ajouter</b> (ou menu
+          <b class="ui">Équipements</b> → <b class="ui">Ajouter un équipement</b>).
+        </li>
+        <li>Choisissez le modèle du catalogue (ou <b class="ui">Saisie libre</b>).</li>
+        <li>
+          <b class="ui">N° de série</b> : à la main, ou avec <b class="ui">Scanner un QR</b>,
+          <b class="ui">Photo</b> ou <b class="ui">Galerie</b> pour lire un QR ou un code-barres. Vérifiez
+          toujours le numéro lu.
+        </li>
+        <li>
+          <b class="ui">Lieu d’installation</b> précis (« Hall d’entrée, au-dessus de la porte »), date
+          d’installation, derniers changements de piles et de batteries, et si besoin
+          <b class="ui">N° de carte SIM (ICCID)</b>. Jamais de code PIN ou PUK.
+        </li>
+        <li>
+          <b class="ui">Créer et continuer</b> garde le modèle pour l’appareil suivant ;
+          <b class="ui">Créer</b>
+          termine.
+        </li>
+      </ol>
+      <figure class="dialog">
+        <img
+          src="img/responsable-equipement.jpg"
+          alt="Fenêtre Ajouter un équipement"
+          width="720"
+          height="810"
+        />
+        <figcaption>Un détecteur rattaché au modèle du catalogue.</figcaption>
+      </figure>
+      <p>
+        Le menu <b class="ui">Piles &amp; batteries</b> récapitule les remplacements déclarés dans les
+        rapports clôturés, avec des filtres par dates, site, équipement et référence, et
+        <b class="ui">Exporter en CSV</b>. Dans <b class="ui">Équipements</b>, le filtre
+        <b>Équipements remplacés</b> retrouve l’ancien matériel et son rapport de remplacement.
+      </p>
+      <figure>
+        <img src="img/responsable-piles.jpg" alt="Page Piles et batteries" width="1100" height="1047" />
+        <figcaption>La consommation de piles déclarée dans les rapports.</figcaption>
+      </figure>
+
+      <h2 id="planning">6. Planning et tournées</h2>
+      <h3>Créer un rendez-vous</h3>
+      <ol class="steps">
+        <li>
+          <b class="ui">Nouvelle intervention</b> (tableau de bord, planning ou interventions), ou
+          <b class="ui">Planifier une visite</b> depuis la fiche du site.
+        </li>
+        <li>
+          <b class="ui">Client et site</b>, <b class="ui">Type d’intervention</b> (Installation, Maintenance,
+          Dépannage), <b class="ui">Intervenant</b>, <b class="ui">Jour</b>, <b class="ui">Heure</b>,
+          <b class="ui">Durée en minutes</b> (reprise de la fiche du site).
+        </li>
+        <li>
+          <b class="ui">Prise en charge</b> : un contrat en vigueur ou « Hors contrat · à la demande ». Le
+          <b class="ui">Tarif horaire HT (€)</b> est proposé à partir du contrat.
+        </li>
+        <li><b class="ui">Consignes pour le technicien</b>, puis <b class="ui">Créer</b>.</li>
+      </ol>
+      <figure class="dialog">
+        <img
+          src="img/responsable-nouvelle-intervention.jpg"
+          alt="Fenêtre Nouvelle intervention"
+          width="560"
+          height="702"
+        />
+        <figcaption>Un rendez-vous attribué à un technicien.</figcaption>
+      </figure>
+      <p>Terrain refuse deux rendez-vous ouverts qui se chevauchent pour le même intervenant.</p>
+
+      <h3>Affecter les maintenances « À affecter »</h3>
+      <p>
+        Les échéances des contrats et les « prochaines maintenances » demandées à la clôture arrivent sans
+        intervenant ni créneau réservé. Elles sont visibles dans <b class="ui">Interventions</b> (filtre
+        <b class="ui">À affecter</b>) et dans <b class="ui">Planning</b> →
+        <b class="ui">Maintenances à affecter</b> → <b class="ui">Voir la liste</b>. Ouvrez une échéance,
+        choisissez l’<b class="ui">Intervenant</b>, la date et l’heure, puis <b class="ui">Enregistrer</b>.
+      </p>
+      <div class="pair">
+        <figure>
+          <img
+            src="img/responsable-interventions.jpg"
+            alt="Liste des interventions avec les échéances à affecter"
+            width="1100"
+            height="1047"
+          />
+          <figcaption>La liste des interventions et ses filtres.</figcaption>
+        </figure>
+        <figure>
+          <img
+            src="img/responsable-affecter.jpg"
+            alt="Fenêtre Modifier le rendez-vous d’une échéance à affecter"
+            width="560"
+            height="736"
+          />
+          <figcaption>Choisir l’intervenant d’une échéance.</figcaption>
+        </figure>
+      </div>
+
+      <h3>Point de départ : agence ou point personnel</h3>
+      <p>Les trajets d’une tournée partent d’un point de départ et y reviennent. Deux réglages existent :</p>
+      <ul>
+        <li>
+          <b>L’agence</b>, pour tous : <b class="ui">Planning</b> → bouton
+          <b class="ui">Réglages des tournées</b> (icône de réglages à droite de « Proposer une tournée ») →
+          <b>Départ et retour à l’agence</b>. Saisissez une adresse puis
+          <b class="ui">Rechercher avec l’IGN</b>, ou les coordonnées, puis <b class="ui">Enregistrer</b>.
+        </li>
+        <li>
+          <b>Un point personnel</b>, par technicien : <b class="ui">Techniciens</b> → fiche de la personne →
+          <b class="ui">Départ et retour</b> → cochez
+          <b class="ui">Utiliser un point personnel (domicile ou autre lieu)</b>. En France, saisissez une
+          adresse et <b class="ui">Rechercher avec l’IGN</b> (Terrain demande confirmation avant l’envoi), ou
+          indiquez directement le <b class="ui">Pays</b>, la <b class="ui">Latitude</b> et la
+          <b class="ui">Longitude</b>. <b class="ui">Enregistrer</b>.
+        </li>
+      </ul>
+      <div class="pair">
+        <figure>
+          <img
+            src="img/responsable-fiche-technicien.jpg"
+            alt="Fiche d’un technicien avec un point de départ personnel"
+            width="560"
+            height="1056"
+          />
+          <figcaption>Le point personnel sur la fiche du technicien.</figcaption>
+        </figure>
+        <figure>
+          <img
+            src="img/responsable-reglages-tournees.jpg"
+            alt="Fenêtre Réglages des tournées"
+            width="560"
+            height="970"
+          />
+          <figcaption>Le point de départ de l’agence.</figcaption>
+        </figure>
+      </div>
+      <div class="law">
+        <p>
+          <b>Informez le technicien avant d’enregistrer son point personnel</b> (rappel affiché dans la fiche)
+          et limitez la précision au nécessaire : un point de rendez-vous proche du domicile suffit souvent.
+          Ce point n’apparaît ni dans les rapports, ni dans les tournées hors ligne, ni sur les cartes des
+          collègues. Pour revenir au point de l’agence, décochez l’option et enregistrez.
+        </p>
+      </div>
+
+      <h3>Lire la tournée d’un technicien</h3>
+      <p>
+        Dans <b class="ui">Planning</b>, le bloc <b>Tournée</b> affiche, pour le jour et l’intervenant choisis
+        : départ et retour prévus, amplitude, temps libre entre visites, distance, temps de route, temps sur
+        site, route + visites, la carte numérotée et le détail des trajets. Ce sont des
+        <b>prévisions</b> calculées à partir du planning : Terrain ne suit pas le téléphone et ne pointe pas
+        les heures.
+      </p>
+      <figure>
+        <img
+          src="img/responsable-tournee-carte.jpg"
+          alt="Tournée d’un technicien : horaires prévus, distances et carte"
+          width="1071"
+          height="764"
+        />
+        <figcaption>Une journée fictive de 5 visites avec aller-retour au point personnel.</figcaption>
+      </figure>
+
+      <h3>Proposer une tournée automatiquement</h3>
+      <ol class="steps">
+        <li><b class="ui">Planning</b> → <b class="ui">Proposer une tournée</b>.</li>
+        <li>
+          Choisissez l’<b class="ui">Intervenant</b>, le <b class="ui">Jour de la tournée</b>,
+          <b class="ui">Départ dès</b>, <b class="ui">Fin au plus tard</b> et le nombre d’<b class="ui"
+            >Ajouts maximum</b
+          >.
+        </li>
+        <li>
+          Vérifiez les <b>Maintenances à comparer</b> cochées (<b class="ui">À 7 jours près</b>,
+          <b class="ui">Tout sélectionner</b>, <b class="ui">Tout décocher</b>).
+        </li>
+        <li>
+          <b class="ui">Calculer la proposition</b>. Contrôlez les horaires, les trajets et la carte. Les
+          visites non retenues restent à affecter.
+        </li>
+        <li>
+          <b class="ui">Ajuster la sélection</b> pour modifier, ou
+          <b class="ui">Valider … affectation(s)</b> pour enregistrer. Les clients ne reçoivent aucun message
+          : confirmez les dates avec eux.
+        </li>
+      </ol>
+      <div class="pair">
+        <figure>
+          <img
+            src="img/responsable-proposer-tournee.jpg"
+            alt="Fenêtre Proposer une tournée"
+            width="940"
+            height="744"
+          />
+          <figcaption>Les réglages de la proposition.</figcaption>
+        </figure>
+        <figure>
+          <img
+            src="img/responsable-proposition.jpg"
+            alt="Fenêtre Vérifier la proposition"
+            width="940"
+            height="948"
+          />
+          <figcaption>La proposition à vérifier avant validation.</figcaption>
+        </figure>
+      </div>
+      <p>Une proposition expire au bout de dix minutes : recalculez si le planning a changé entre-temps.</p>
+
+      <h2 id="interventions">7. Interventions et rapports</h2>
+      <p>
+        Le technicien réalise l’intervention sur son téléphone (voir le
+        <a href="technicien.html">guide du technicien</a>). Côté responsable :
+      </p>
+      <ul>
+        <li>
+          <b class="ui">Interventions</b> liste les visites avec les filtres <b>Toutes</b>, <b>À affecter</b>,
+          <b>Planifiées</b>, <b>En cours</b>, <b>Terminées</b>, <b>En retard</b> et <b>7 prochains jours</b>,
+          par technicien.
+        </li>
+        <li>
+          Une intervention clôturée devient un <b>rapport archivé</b>, en lecture seule, dans
+          <b class="ui">Rapports</b>. Ouvrez-le pour <b class="ui">Imprimer</b> ou
+          <b class="ui">Télécharger le PDF</b>. Le PDF remis au client contient les travaux, les photos, les
+          piles changées, la conclusion, la durée réelle et la signature, mais
+          <b>aucun tarif ni montant interne</b>.
+        </li>
+        <li>
+          Le responsable voit l’estimation interne du temps facturable (tarif horaire × minutes entamées hors
+          pauses). Validez ce décompte avant toute facture : Terrain ne facture ni n’encaisse rien.
+        </li>
+        <li>
+          Si la messagerie est disponible, <b class="ui">Envoyer par e-mail</b> transmet le PDF au
+          destinataire enregistré. L’envoi automatique après clôture se règle site par site dans la fiche du
+          site (<b class="ui">Envoyer le PDF automatiquement après clôture</b>).
+        </li>
+        <li>
+          La « prochaine maintenance souhaitée » saisie à la clôture crée une maintenance à affecter, sauf si
+          une visite est déjà prévue à cette date ou après.
+        </li>
+      </ul>
+      <figure>
+        <img src="img/responsable-rapport.jpg" alt="Rapport archivé" width="720" height="1184" />
+        <figcaption>Un rapport archivé fictif avec photo et piles remplacées.</figcaption>
+      </figure>
+
+      <h2 id="rgpd">8. Durées de conservation et RGPD</h2>
+      <div class="law">
+        <p>
+          Votre entreprise est <b>responsable du traitement</b> des données de ses clients et de ses salariés.
+          Pour un espace hébergé, ElectroniSafe est votre <b>sous-traitant</b> : le contrat de sous-traitance
+          est accessible depuis les <b class="ui">Paramètres</b>.
+        </p>
+      </div>
+      <h3>Régler et activer l’effacement automatique</h3>
+      <ol class="steps">
+        <li><b class="ui">Paramètres</b> → <b class="ui">Durées de conservation</b>.</li>
+        <li>
+          Vérifiez les durées : <b class="ui">Inactivité du client ou site (mois)</b> (36 par défaut),
+          <b class="ui">Photos après clôture (mois)</b> (36),
+          <b class="ui">Rapports et facturation (ans)</b> (10 au minimum) et le
+          <b class="ui">Mois de clôture comptable</b> (décembre par défaut).
+        </li>
+        <li>
+          Cochez <b class="ui">Activer l’effacement automatique</b> puis <b class="ui">Enregistrer</b>. Vous
+          avez 30 jours de préavis avant tout effacement.
+        </li>
+      </ol>
+      <figure class="dialog">
+        <img
+          src="img/responsable-conservation.jpg"
+          alt="Fenêtre Durées de conservation"
+          width="720"
+          height="528"
+        />
+        <figcaption>Les durées par défaut.</figcaption>
+      </figure>
+      <h3>Contrôler les effacements</h3>
+      <p>
+        Le tableau de bord affiche <b>À effacer dans les 30 jours</b>. Pour chaque élément :
+        <b class="ui">Garder</b> reporte d’un an avec un motif obligatoire (litige, obligation, suivi,
+        correction), inscrit au journal ; <b class="ui">Effacer maintenant</b> supprime tout de suite, sans
+        retour possible. Les effacements ont lieu chaque nuit vers 3 h.
+      </p>
+      <h3>Bonnes pratiques</h3>
+      <ul>
+        <li>Photos : le matériel seulement, sans visage, écran de surveillance, code ni identifiant.</li>
+        <li>Notes et consignes : jamais de code d’alarme, de mot de passe ni de donnée de santé.</li>
+        <li>
+          Demande d’une personne (accès, rectification, effacement) : corrigez directement les fiches
+          concernées ; pour l’extraction ou la suppression complète d’un site d’un espace hébergé, écrivez à
+          ElectroniSafe (contact@electronisafe.fr). Répondez dans le délai d’un mois.
+        </li>
+        <li>
+          Exports, PDF envoyés, impressions : ce sont des copies hors de Terrain, à gérer et à supprimer de
+          votre côté.
+        </li>
+        <li>
+          Inscrivez Terrain au registre des traitements (modèle fourni dans le kit employeur pour les
+          salariés).
+        </li>
+      </ul>
+
+      <h2 id="export">9. Exporter les données</h2>
+      <p>
+        Vous pouvez à tout moment récupérer toutes les données de l’entreprise dans un fichier chiffré, y
+        compris pendant une suspension.
+      </p>
+      <ol class="steps">
+        <li><b class="ui">Paramètres</b> → <b class="ui">Exporter l’entreprise</b>.</li>
+        <li>
+          Choisissez une <b class="ui">Phrase de chiffrement</b> unique d’au moins 16 caractères, recopiez-la
+          dans <b class="ui">Confirmer la phrase</b> et conservez-la à part : elle ne peut pas être récupérée.
+        </li>
+        <li>
+          <b class="ui">Exporter et chiffrer</b> : le fichier <code>Entreprise.terrain</code> est téléchargé
+          (fiches, contrats, interventions, rapports PDF, signatures, photos). L’export est inscrit au
+          journal.
+        </li>
+        <li>
+          Téléchargez aussi l’outil d’ouverture proposé dans la même fenêtre. Sur un ordinateur avec Node.js
+          22 ou 24, placez les deux fichiers ensemble et lancez
+          <code>node ouvrir-export.js Entreprise.terrain</code>, puis ouvrez le fichier TAR obtenu et lisez
+          <code>LIRE-MOI.txt</code>.
+        </li>
+      </ol>
+      <figure class="dialog">
+        <img src="img/responsable-export.jpg" alt="Fenêtre Exporter l’entreprise" width="560" height="556" />
+        <figcaption>L’export chiffré de l’entreprise.</figcaption>
+      </figure>
+      <p>
+        Pour un simple tableau des piles et batteries, utilisez <b class="ui">Piles &amp; batteries</b> →
+        <b class="ui">Exporter en CSV</b>.
+      </p>
+
+      <h2 id="abonnement">10. Abonnement et paiement</h2>
+      <p>
+        Cette partie concerne les espaces hébergés par ElectroniSafe. Un nouvel espace démarre par un
+        <b>essai gratuit de 14 jours</b>, sans carte.
+      </p>
+      <ol class="steps">
+        <li>
+          <b class="ui">Paramètres</b> : l’encadré de la formule indique les utilisateurs actifs, les places
+          comprises et le prix.
+        </li>
+        <li>
+          <b class="ui">Abonnement et paiement</b> : choisissez la <b>Formule</b> (Solo, Artisan, Équipe,
+          Entreprise), la <b>Durée</b> (Mensuel sans engagement, 1 an avec 2 mois offerts, 2 ans à −25 %) et
+          les <b>Utilisateurs supplémentaires</b>. Le total HT s’affiche.
+        </li>
+        <li>
+          <b class="ui">S’abonner</b> ouvre la page de paiement sécurisée du prestataire (carte bancaire).
+          Terrain ne voit jamais votre carte.
+        </li>
+        <li>
+          Une fois abonné : <b class="ui">Changer de formule</b> (le complément est calculé au prorata),
+          <b class="ui">Factures et carte</b>, <b class="ui">Arrêter l’abonnement</b> ou
+          <b class="ui">Garder mon abonnement</b> si un arrêt est programmé.
+        </li>
+      </ol>
+      <figure class="dialog">
+        <img
+          src="img/responsable-abonnement.jpg"
+          alt="Fenêtre Abonnement et paiement"
+          width="560"
+          height="522"
+        />
+        <figcaption>Choix de la formule et de la durée (espace de démonstration).</figcaption>
+      </figure>
+      <div class="warn">
+        <p>
+          À la fin de l’essai sans abonnement, ou si l’abonnement s’arrête, l’espace est <b>suspendu</b> :
+          consultation et export seulement, données conservées. Un paiement le réactive automatiquement. Les
+          délais d’effacement après suspension sont fixés par les
+          <a href="https://terrain.electronisafe.cloud/cgv.html">conditions générales de vente</a>.
+        </p>
+      </div>
+      <p>
+        Changer de formule ne modifie aucune donnée. Une baisse est refusée tant que le nombre de comptes
+        actifs dépasse les places de la nouvelle formule : désactivez d’abord les comptes inutiles.
+      </p>
+
+      <h2 id="depart">11. Départ d’un technicien</h2>
+      <p>Suivez cette liste dans l’ordre, idéalement le dernier jour de présence :</p>
+      <ol class="steps">
+        <li>
+          <b>Réattribuer ses visites.</b> Dans <b class="ui">Interventions</b>, filtrez sur son nom. Ouvrez
+          chaque maintenance prévue et choisissez <b>À affecter</b> ou un remplaçant dans
+          <b class="ui">Intervenant</b>. Faites clôturer ses interventions en cours. Terrain refuse de
+          désactiver un compte qui a encore des interventions ouvertes.
+        </li>
+        <li>
+          <b>Récupérer le téléphone.</b> S’il a préparé une tournée hors ligne, faites synchroniser les
+          brouillons puis <b>Effacer cette tournée</b> : le serveur ne peut pas effacer à distance une copie
+          hors ligne.
+        </li>
+        <li>
+          <b>Désactiver le compte.</b> <b class="ui">Techniciens</b> → sa fiche → décochez
+          <b class="ui">Compte actif</b> → <b class="ui">Enregistrer</b>. Ses sessions sont coupées
+          immédiatement. Sur un espace hébergé, sa place est libérée. Préférez la désactivation à la
+          suppression : son nom reste dans les rapports déjà signés.
+        </li>
+        <li>
+          <b>Retirer son point personnel.</b> Dans la même fiche, décochez
+          <b class="ui">Utiliser un point personnel</b> et enregistrez.
+        </li>
+        <li>
+          <b>Revoir les accès.</b> Vérifiez les droits et exceptions restants, et le
+          <b class="ui">Journal des actions</b>. Changez les codes d’accès partagés hors Terrain si besoin.
+        </li>
+      </ol>
+
+      <p class="foot">
+        ElectroniSafe Terrain · notice d’utilisation du responsable · version 0.4.0. Captures réalisées avec
+        des données fictives. Questions : <a href="faq.html">questions fréquentes</a> ou
+        contact@electronisafe.fr.
+      </p>
+    </main>
+  </body>
+</html>

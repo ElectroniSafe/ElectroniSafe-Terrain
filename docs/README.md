@@ -2,6 +2,8 @@
 
 Pour installer Terrain ou ouvrir la démonstration, commencer par le [README du projet](../README.md).
 
+Les guides ci-dessous s’adressent à l’installateur et à l’administrateur du serveur. Les utilisateurs disposent de notices pas à pas dans le menu **Aide & support** de Terrain. Voir [Notices d’utilisation](NOTICES.md).
+
 ## Au bureau
 
 - [Sites et matériel](MATERIEL.md) pour gérer catalogue, piles, batteries, remplacements et cartes SIM.

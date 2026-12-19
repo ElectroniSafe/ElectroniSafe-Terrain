@@ -856,10 +856,29 @@ function settings() {
  <h3>${db.hosted ? 'Terrain Pro Hébergé' : db.licence?.state === 'active' ? 'Terrain Pro' : 'Terrain Libre'}</h3>${db.hosted ? '<p>Envoi automatique · ' + (db.automaticReports ? 'Disponible pour les sites autorisés' : 'Messagerie à vérifier') + '</p>' : ''}<p>Version 0.4.0 · <a href="/LICENSE" target="_blank" rel="noreferrer">Licence AGPL-3.0</a>${db.sourceUrl === '/source.tar.gz' ? ` · <a href="${esc(db.sourceUrl)}" rel="noreferrer" target="_blank">Code source</a>` : ''}</p>`,
   );
 }
+// Notices d’utilisation servies par Terrain (public/aide). Le serveur réserve aussi le guide du
+// responsable à ce seul compte. Ouverture dans la même fenêtre : l’application installée garde sa session.
+function notices() {
+  const link = (name, label, text) =>
+    `<a class="row help-notice" href="/aide/${name}.html">${icon('file-text')}<span class="info"><b>${label}</b><small>${text}</small></span>${icon('chevron-right')}</a>`;
+  return `<h3>Notices d’utilisation</h3><div class="help-notices">${
+    admin
+      ? link(
+          'responsable',
+          'Guide du responsable',
+          'Paramétrage, équipe, clients, planning, rapports, données',
+        )
+      : ''
+  }${link('technicien', 'Guide du technicien', 'Téléphone, journée, intervention de A à Z, hors ligne')}${link(
+    'faq',
+    'Questions fréquentes',
+    'Réponses courtes aux questions les plus courantes',
+  )}</div><p>Chaque notice se télécharge aussi en PDF.</p>`;
+}
 function help() {
   show(
     'Aide & support',
-    `<h3>Préparer une visite</h3><p>Dans Clients & sites, choisissez un client puis ouvrez le site pour ajouter les équipements et le contrat. Les maintenances automatiques arrivent dans la liste « À affecter » du planning. Le responsable y choisit la date, l’heure et l’intervenant. Pour une demande ponctuelle, sélectionnez « Hors contrat ».</p>
+    `${notices()}<h3>Préparer une visite</h3><p>Dans Clients & sites, choisissez un client puis ouvrez le site pour ajouter les équipements et le contrat. Les maintenances automatiques arrivent dans la liste « À affecter » du planning. Le responsable y choisit la date, l’heure et l’intervenant. Pour une demande ponctuelle, sélectionnez « Hors contrat ».</p>
  <h3>Sur place</h3><p>Ouvrez le rendez-vous, puis démarrez l’intervention. Pour chaque référence, saisissez l’action, ajoutez les photos utiles et indiquez les références et quantités de piles ou batteries changées. Pour un équipement hors service, choisissez « Remplacer » puis indiquez le nouveau modèle et son numéro de série. Enregistrez avant de quitter la page.</p>
  <h3>Remettre le rapport</h3><p>Vérifiez les travaux et les photos. « Signer » met le chronomètre en pause et présente le rapport au client. La clôture sans signature reste possible. Le rapport est archivé dans Rapports. Téléchargez le PDF ou utilisez l’envoi au destinataire vérifié si la messagerie est configurée.</p>
  <h3>Accès et assistance</h3><p>Contactez la personne responsable de l’application chez ${esc(db.company)}. Ne communiquez ni codes d’alarme ni photos sensibles.</p>`,

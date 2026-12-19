@@ -356,6 +356,17 @@ function createServer({
         res.setHeader('Content-Disposition', 'attachment; filename="terrain-source.tar.gz"');
         return res.end(archive);
       }
+      if (pathname.startsWith('/aide/')) {
+        // Notices d’utilisation : réservées aux comptes connectés, sans aucune donnée d’entreprise.
+        // Le guide du responsable et ses illustrations restent réservés au responsable.
+        const reader = current(req);
+        if (!reader) {
+          res.writeHead(302, { Location: '/' });
+          return res.end();
+        }
+        if (/^\/aide\/(?:img\/)?responsable[-.]/.test(pathname))
+          ensure(reader.role === 'admin', 403, 'Notice réservée au responsable.');
+      }
       return serveAsset(res, pathname);
     }
     if (req.method === 'GET' && pathname === '/api/state') return json(res, getState(req, res));

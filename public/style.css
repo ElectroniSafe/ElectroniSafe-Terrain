@@ -1903,3 +1903,20 @@ summary::-webkit-details-marker {
   color: var(--mint);
   font-size: 14px;
 }
+.help-notices {
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.help-notices .row:first-child {
+  border-top: 0;
+}
+.help-notice {
+  color: inherit;
+  text-decoration: none;
+  min-height: 64px;
+}
+.help-notice > svg:first-child {
+  color: var(--mint);
+  flex: none;
+}
