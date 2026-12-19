@@ -1,8 +1,8 @@
 # Journal des versions d’ElectroniSafe Terrain
 
-Les versions 0.1 à 0.3 regroupent les évolutions du pilote privé. La version 0.4.0 est en préparation.
+Les versions 0.1 à 0.3 regroupent les évolutions du pilote privé. La version 0.4.0 est la première version publique.
 
-## 0.4.0 — En préparation
+## 0.4.0 — 19 décembre 2026
 
 ### Ajouté
 

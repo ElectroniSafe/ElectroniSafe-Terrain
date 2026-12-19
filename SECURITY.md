@@ -14,10 +14,10 @@ N’envoyez aucun mot de passe, clé, cookie, fichier de base, journal brut, rap
 
 ## Versions suivies
 
-| Version   | Suivi prévu                                                                                                          |
-| --------- | -------------------------------------------------------------------------------------------------------------------- |
-| 0.4.x     | Dès la publication de 0.4.0, les corrections de sécurité viseront la dernière révision de cette série.               |
-| 0.1 à 0.3 | Pilotes privés. Les signalements restent utiles pour vérifier la version en préparation. Aucun rétroportage garanti. |
+| Version   | Suivi prévu                                                                                               |
+| --------- | --------------------------------------------------------------------------------------------------------- |
+| 0.4.x     | Les corrections de sécurité visent la dernière révision de cette série.                                   |
+| 0.1 à 0.3 | Pilotes privés. Les signalements restent utiles pour vérifier la version 0.4. Aucun rétroportage garanti. |
 
 ## Suivi du signalement
 
