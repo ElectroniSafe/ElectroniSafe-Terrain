@@ -16,7 +16,7 @@ Application web en français de gestion des interventions d’alarme et de vidé
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [![Présentation d’ElectroniSafe Terrain](docs/videos/ElectroniSafe-Terrain-presentation.jpg)](docs/videos/ElectroniSafe-Terrain-presentation.mp4) | [![Installer ElectroniSafe Terrain sur Windows](docs/videos/ElectroniSafe-Terrain-installation.jpg)](docs/videos/ElectroniSafe-Terrain-installation.mp4) |
 
-Images réelles du logiciel sur des données fictives. L’installation a été filmée sur un Windows neuf, seules les attentes sont accélérées.
+Images réelles du logiciel sur des données fictives. L’installation a été filmée sur un Windows Server 2022 neuf : quelques passages coupés, attentes accélérées.
 
 ## Essayer en cinq minutes
 
@@ -26,7 +26,7 @@ Prérequis de cette version sur Windows, Linux ou macOS · [Node.js](https://nod
 
 **Vous venez de la version 0.1 ?** Arrêter l’ancien service et sauvegarder d’abord le répertoire de données complet. Suivre la [procédure de migration](docs/DONNEES.md). Le nouveau modèle crée un client titulaire pour chaque site existant sans fusion automatique des fiches.
 
-**Sous Windows, pas à pas.** Installer Node.js avec les choix proposés par défaut. Sur GitHub, choisir **Code → Download ZIP**. Faire un clic droit sur l’archive téléchargée puis **Extraire tout…**. Dans la fenêtre, remplacer la destination proposée par `C:\` puis cliquer sur **Extraire** : on obtient un seul dossier `C:\ElectroniSafe-Terrain-main`. Avec la destination proposée par défaut, Windows crée deux dossiers imbriqués du même nom : les lanceurs fonctionnent aussi, ouvrir alors le second. L’Explorateur masque souvent les extensions : **Demo.cmd** apparaît sous le nom **Demo** et **Demarrer.cmd** sous le nom **Demarrer**.
+**Sous Windows, pas à pas.** Installer Node.js avec les choix proposés par défaut. Sur un Windows Server neuf, l’Edge d’origine affiche mal le site nodejs.org : le mettre d’abord à jour depuis le menu **…** → **Aide et commentaires** → **À propos de Microsoft Edge**. Terrain lui-même s’ouvre aussi avec cet Edge d’origine. Sur GitHub, choisir **Code → Download ZIP**. Faire un clic droit sur l’archive téléchargée puis **Extraire tout…**. Dans la fenêtre, remplacer la destination proposée par `C:\` puis cliquer sur **Extraire** : on obtient un seul dossier `C:\ElectroniSafe-Terrain-main`. Avec la destination proposée par défaut, Windows crée deux dossiers imbriqués du même nom : les lanceurs fonctionnent aussi, ouvrir alors le second. L’Explorateur masque souvent les extensions : **Demo.cmd** apparaît sous le nom **Demo** et **Demarrer.cmd** sous le nom **Demarrer**.
 
 Au premier double-clic sur un lanceur, Windows peut afficher « L’éditeur n’a pas pu être vérifié. Voulez-vous vraiment exécuter ce logiciel ? », car le fichier vient d’Internet. Vérifier que le nom indiqué est bien `Demo.cmd` ou `Demarrer.cmd` dans le dossier extrait, puis cliquer sur **Exécuter**. L’installation des modules se fait ensuite seule, dans une fenêtre intitulée « ElectroniSafe Terrain - installation ».
 
