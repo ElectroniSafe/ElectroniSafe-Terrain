@@ -39,3 +39,5 @@ licence*.json
 # Notices d’utilisation servies par Terrain : captures de données fictives et PDF générés.
 !/public/aide/*.pdf
 !/public/aide/img/*.jpg
+# Vidéos de présentation et d’installation (données fictives) et leurs affiches.
+!/docs/videos/*.jpg
