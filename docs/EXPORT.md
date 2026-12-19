@@ -10,7 +10,7 @@ Le responsable ouvre **Paramètres → Exporter l’entreprise**. L’action res
 
 ## Vérifier et lire l’archive
 
-Sur un ordinateur de confiance disposant de Node.js 22 ou 24, placer `ouvrir-export.js` et l’archive dans un même dossier privé avec suffisamment d’espace libre pour le déchiffrement et l’extraction. L’outil n’utilise ni réseau ni paquet supplémentaire. Ouvrir un terminal dans ce dossier.
+Sur un ordinateur de confiance disposant de Node.js 24 ou plus récent (essayé avec la 26), placer `ouvrir-export.js` et l’archive dans un même dossier privé avec suffisamment d’espace libre pour le déchiffrement et l’extraction. L’outil n’utilise ni réseau ni paquet supplémentaire. Ouvrir un terminal dans ce dossier.
 
 ```sh
 node ouvrir-export.js Entreprise.terrain

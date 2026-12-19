@@ -12,10 +12,12 @@ Les versions 0.1 à 0.3 regroupent les évolutions du pilote privé. La version 
 - Les cartes utilisent le Plan IGN en France. Pour les autres pays, l’installateur peut configurer ses propres services d’adresse, d’itinéraire et de tuiles. L’option Pro `cartographie_europe` est réservée à un service futur.
 - À l’ajout d’un technicien, un rappel indique les démarches de l’employeur (note d’information, contrat ou note de service, CSE à partir de 50 salariés) avec un lien vers le kit employeur. La case **J’ai informé ce technicien** est exigée par le serveur pour toute création de compte. La confirmation est inscrite au [journal des actions](docs/DONNEES.md). Les comptes existants ne sont pas concernés.
 - Notices d’utilisation pas à pas, illustrées avec des données fictives, servies par Terrain dans le menu **Aide & support** : guide du responsable, guide du technicien et questions fréquentes, chacun avec sa version PDF. Elles sont réservées aux comptes connectés, et le guide du responsable au seul responsable. Voir [la mise à jour des notices](docs/NOTICES.md).
+- Deux vidéos dans le README : présentation du logiciel et installation pas à pas sous Windows, filmée sur un poste neuf.
 - Les [guides](docs/README.md) et les [consignes de contribution](CONTRIBUTING.md) accompagnent les modèles de tickets et de demandes de modification.
 
 ### Modifié
 
+- Node.js 24 ou plus récent est requis (essayé avec la 26). Le README détaille l’extraction de l’archive sous Windows et l’avertissement affiché au premier lancement. La fenêtre garde le titre « ElectroniSafe Terrain - installation » pendant l’installation des modules.
 - Les sites antérieurs reçoivent le pays France par défaut. Vérifiez le pays de vos sites étrangers avant de [recalculer leurs positions](docs/TOURNEES.md).
 - Terrain recherche la position à la saisie ou au changement de l’adresse. Une correction manuelle reste prioritaire tant que cette adresse reste identique.
 - En France, les tournées utilisent par défaut l’itinéraire en voiture le plus rapide. Le fond de démonstration reste disponible sans accès à un fournisseur de tuiles.

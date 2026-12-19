@@ -62,7 +62,7 @@ const ExportEntreprise = (() => {
    ${field('phrase', 'Phrase de chiffrement', '', 'password', attrs + ' autofocus', true)}
    ${field('confirmation', 'Confirmer la phrase', '', 'password', attrs, true)}
    <h3>Ouvrir l’archive hors ligne</h3>
-   <p><a href="/ouvrir-export.js" download="ouvrir-export.js">Télécharger l’outil d’ouverture</a> avant la fin de votre accès. Sur un ordinateur avec Node.js 22 ou 24, placez les deux fichiers ensemble puis exécutez <code>node ouvrir-export.js Entreprise.terrain</code>. Saisissez la phrase à la demande. Ouvrez ensuite le fichier TAR et lisez LIRE-MOI.txt.</p>
+   <p><a href="/ouvrir-export.js" download="ouvrir-export.js">Télécharger l’outil d’ouverture</a> avant la fin de votre accès. Sur un ordinateur avec Node.js 24 ou plus récent, placez les deux fichiers ensemble puis exécutez <code>node ouvrir-export.js Entreprise.terrain</code>. Saisissez la phrase à la demande. Ouvrez ensuite le fichier TAR et lisez LIRE-MOI.txt.</p>
    ${window.showSaveFilePicker ? '' : '<p>Pour une grande archive, privilégiez Chrome ou Edge sur ordinateur afin d’écrire directement sur le disque.</p>'}
    ${errorBox}<p role="status" aria-live="polite"></p>
    <div class="actions">${btn('close', 'Retour')}${submit('Exporter et chiffrer', 'save')}</div></form>`,

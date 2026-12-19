@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 
-// Utilitaire autonome pour Node.js 22 ou 24. Aucun accès au réseau ni paquet à installer.
+// Utilitaire autonome pour Node.js 24 ou plus récent (essayé avec la 26). Aucun accès au réseau ni paquet à installer.
 const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const { promisify } = require('node:util');

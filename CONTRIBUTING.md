@@ -4,7 +4,7 @@ Vous pouvez signaler une anomalie, améliorer un guide, proposer une fonctionnal
 
 ## Préparer une instance de démonstration
 
-Utilisez Node.js 24 ou Node.js 22 à partir de la version 22.17, npm, Git et un navigateur récent. Depuis une copie du dépôt, placez-vous à la racine du projet.
+Utilisez Node.js 24 ou plus récent (essayé avec la 26), npm, Git et un navigateur récent. Depuis une copie du dépôt, placez-vous à la racine du projet.
 
 ```sh
 git switch -c correction/visite-sans-intervenant
@@ -26,7 +26,7 @@ npm run check:links
 git diff --check
 ```
 
-Pour isoler un test, utilisez par exemple `node --test test/temps.test.js`. Vérifiez la suite complète sous Node.js 22 et 24. Indiquez les environnements que vous avez réellement testés.
+Pour isoler un test, utilisez par exemple `node --test test/temps.test.js`. Vérifiez la suite complète sous Node.js 24 et 26. Indiquez les environnements que vous avez réellement testés.
 
 ## Conventions du projet
 

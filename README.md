@@ -10,13 +10,27 @@ Application web en français de gestion des interventions d’alarme et de vidé
 
 ![Tableau de bord avec des données de démonstration](docs/images/apercu.png)
 
+## En vidéo
+
+| Présentation (2 min)                                                                                                                              | Installation sur Windows (4 min)                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [![Présentation d’ElectroniSafe Terrain](docs/videos/ElectroniSafe-Terrain-presentation.jpg)](docs/videos/ElectroniSafe-Terrain-presentation.mp4) | [![Installer ElectroniSafe Terrain sur Windows](docs/videos/ElectroniSafe-Terrain-installation.jpg)](docs/videos/ElectroniSafe-Terrain-installation.mp4) |
+
+Images réelles du logiciel sur des données fictives. L’installation a été filmée sur un Windows neuf, seules les attentes sont accélérées.
+
 ## Essayer en cinq minutes
 
-Prérequis de cette version sur Windows, Linux ou macOS · [Node.js](https://nodejs.org/) 24 recommandé ou 22.17 au minimum, npm et navigateur moderne. Les lanceurs Windows installent les modules nécessaires au premier démarrage. Sur Linux ou macOS, lancer `npm ci --include=optional --ignore-scripts` dans le dossier avant de démarrer. Les modules sont verrouillés dans package-lock.json. Conserver l’option --ignore-scripts pour utiliser le pilote SQLite précompilé fourni dans le paquet. Certaines versions de npm tentent sinon de le recompiler sur le poste. Prévoir Internet pour cette installation. La démo utilise le module intégré [node:sqlite](https://nodejs.org/download/release/v24.12.0/docs/api/sqlite.html), susceptible d’afficher un avertissement. La création d’une base de production chiffrée exige le pilote de chiffrement fourni en dépendance optionnelle. Aucun repli automatique en clair.
+Prérequis de cette version sur Windows, Linux ou macOS · [Node.js](https://nodejs.org/) 24 ou plus récent (essayé avec la 26), npm et navigateur moderne. Les lanceurs Windows installent les modules nécessaires au premier démarrage. Sur Linux ou macOS, lancer `npm ci --include=optional --ignore-scripts` dans le dossier avant de démarrer. Les modules sont verrouillés dans package-lock.json. Conserver l’option --ignore-scripts pour utiliser le pilote SQLite précompilé fourni dans le paquet. Certaines versions de npm tentent sinon de le recompiler sur le poste. Prévoir Internet pour cette installation. La démo utilise le module intégré [node:sqlite](https://nodejs.org/download/release/v24.12.0/docs/api/sqlite.html), susceptible d’afficher un avertissement. La création d’une base de production chiffrée exige le pilote de chiffrement fourni en dépendance optionnelle. Aucun repli automatique en clair.
 
 **Mise à jour de la version 0.2** — Synchronisez les tournées, sauvegardez l’instance et suivez le [guide du catalogue, des cartes SIM et des consommations](docs/MATERIEL.md). Les configurations d’alimentation s’appliquent aux futurs ajouts. Aucune quantité ne sera inventée pour les anciens rapports.
 
 **Vous venez de la version 0.1 ?** Arrêter l’ancien service et sauvegarder d’abord le répertoire de données complet. Suivre la [procédure de migration](docs/DONNEES.md). Le nouveau modèle crée un client titulaire pour chaque site existant sans fusion automatique des fiches.
+
+**Sous Windows, pas à pas.** Installer Node.js avec les choix proposés par défaut. Sur GitHub, choisir **Code → Download ZIP**. Faire un clic droit sur l’archive téléchargée puis **Extraire tout…**. Dans la fenêtre, remplacer la destination proposée par `C:\` puis cliquer sur **Extraire** : on obtient un seul dossier `C:\ElectroniSafe-Terrain-main`. Avec la destination proposée par défaut, Windows crée deux dossiers imbriqués du même nom : les lanceurs fonctionnent aussi, ouvrir alors le second. L’Explorateur masque souvent les extensions : **Demo.cmd** apparaît sous le nom **Demo** et **Demarrer.cmd** sous le nom **Demarrer**.
+
+Au premier double-clic sur un lanceur, Windows peut afficher « L’éditeur n’a pas pu être vérifié. Voulez-vous vraiment exécuter ce logiciel ? », car le fichier vient d’Internet. Vérifier que le nom indiqué est bien `Demo.cmd` ou `Demarrer.cmd` dans le dossier extrait, puis cliquer sur **Exécuter**. L’installation des modules se fait ensuite seule, dans une fenêtre intitulée « ElectroniSafe Terrain - installation ». Sur un Windows Server neuf, mettre d’abord à jour Microsoft Edge depuis **Paramètres → À propos de Microsoft Edge** : la version livrée d’origine n’affiche pas la démonstration.
+
+![Avertissement de sécurité de Windows au lancement de Demo.cmd : cliquer sur Exécuter](docs/images/windows-avertissement.png)
 
 1. Extraire entièrement l’archive. Sous Windows, double-cliquer sur **Demo.cmd**. Ailleurs, ouvrir un terminal dans ce dossier et lancer `node server.js --demo`. Garder la fenêtre ouverte. L’adresse de démonstration est [127.0.0.1 sur le port 4318](http://127.0.0.1:4318).
 2. Explorer le tableau de bord. Cliquer sur un repère de la carte, une intervention ou une alerte pour ouvrir la fiche. Les graphiques montrent les volumes des sept derniers jours, des sept prochains jours ou, pour les contrats, une mesure tous les 30 jours sur six mois.

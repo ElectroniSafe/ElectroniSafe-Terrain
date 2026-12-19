@@ -5,7 +5,7 @@ cd /d "%~dp0"
 title ElectroniSafe Terrain
 where node >nul 2>nul
 if errorlevel 1 (
- echo Installez Node.js 22.17 ou plus recent depuis https://nodejs.org puis relancez.
+ echo Installez Node.js 24 ou plus recent depuis https://nodejs.org puis relancez.
  pause
  exit /b 1
 )
@@ -14,6 +14,7 @@ if errorlevel 1 (
  pause
  exit /b 1
 )
+title ElectroniSafe Terrain
 set "HOST=127.0.0.1"
 set "PORT=4317"
 set "PUBLIC_ORIGIN="

@@ -11,8 +11,8 @@ Précisez les éventuelles migrations, les droits touchés et les données écha
 ## Vérifications
 
 - [ ] Tests ajoutés ou adaptés, avec données fictives et services simulés
-- [ ] `npm test` sous Node.js 22
 - [ ] `npm test` sous Node.js 24
+- [ ] `npm test` sous Node.js 26
 - [ ] `npm run format:check`, `npm run check:licenses` et `npm run check:links`
 - [ ] Documentation, journal des versions et liste de l’archive source vérifiés
 - [ ] Secrets et données privées absents du contenu et de l’historique proposé
