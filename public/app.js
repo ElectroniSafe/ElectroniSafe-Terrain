@@ -675,7 +675,7 @@ function directory() {
     reports: 'Retrouvez et imprimez les rapports de clôture.',
   };
   if (page === 'users' && db.plan)
-    descriptions.users += ` · ${db.plan.used} / ${db.plan.seats} places utilisées (formule ${db.plan.label})`;
+    descriptions.users += ` ${db.plan.used} / ${db.plan.seats} places utilisées (formule ${db.plan.label}).`;
   return `${titlebar(pages[page][1], descriptions[page], (admin || (page === 'clients' && can('creer_modifier_sites_clients')) || (page === 'jobs' && can('creer_modifier_rendez_vous'))) && addLabels[page] ? btn('edit:' + page, addLabels[page], 'plus', 'btn primary') : '')}
  <section class="panel"><div class="toolbar"><label class="find">${icon('search')}<input id="query" type="search" placeholder="Rechercher…" aria-label="Rechercher dans cette liste" value="${esc(query)}"></label>
  ${choices[page] ? `<select id="filter" aria-label="Filtre">${choices[page].map(([v, t]) => option(v, t, filter)).join('')}</select>` : ''}${['jobs', 'reports'].includes(page) && filter !== 'waiting' ? personnel() : ''}</div><div id="results">${results()}</div></section>`;
@@ -848,12 +848,12 @@ function profile() {
 function settings() {
   show(
     'Paramètres',
-    `<div class="contact">${icon('building-2')}<b>${esc(db.company)}</b></div>${admin ? btn('edit:users:' + db.me.id, 'Modifier mon accès', 'user') + ' ' + btn('page:users', 'Gérer l’équipe', 'users') : btn('profile', 'Mon profil', 'user')}
+    `<div class="contact">${icon('building-2')}<b>${esc(db.company)}</b></div>${admin ? btn('edit:users:' + db.me.id, 'Modifier mon accès', 'user') + ' ' + btn('page:users', 'Gérer l’équipe', 'users') : btn('profile', 'Mon profil', 'user')}${admin ? planSummary() : ''}
  <h3>Accès et sécurité</h3>${terrainSecurity.buttons()}${admin ? Droits.settings() : ''}${Conservation.settings()}${ExportEntreprise.settings()}${Licence.settings()}${TerrainMobile.menu()}
  <p>Stockage · ${db.encrypted ? 'Base et fichiers photo chiffrés' : 'Base non chiffrée'}${db.hosted ? ' · Terrain Pro Hébergé' : ''}</p>
  <h3>Affichage</h3><p>Les rendez-vous sont saisis en heure locale. Les alertes signalent les contrats à renouveler sous 30 jours, les piles de plus de deux ans et les remplacements à vérifier. Les seuils de consommation se règlent sur les équipements. Vérifiez la durée recommandée par le fabricant.</p>
  ${hostingNotice()}<h3>Confidentialité</h3><p>${db.hosted ? 'Les dossiers sont conservés dans l’espace dédié à votre entreprise.' : 'Les dossiers restent sur le serveur de votre entreprise.'} L’ouverture d’un itinéraire communique l’adresse au service de cartographie choisi. En production, Terrain transmet l’adresse française du site à l’IGN à sa création, lorsqu’elle change ou lors d’un recalcul demandé. Aucun déplacement du technicien n’est suivi. L’IGN reçoit les coordonnées des trajets français et les références des tuiles à afficher. Pour les autres pays, l’entreprise configure ses propres fournisseurs.</p>
- ${admin ? planSummary() : ''}<h3>${db.hosted ? 'Terrain Pro Hébergé' : db.licence?.state === 'active' ? 'Terrain Pro' : 'Terrain Libre'}</h3>${db.hosted ? '<p>Envoi automatique · ' + (db.automaticReports ? 'Disponible pour les sites autorisés' : 'Messagerie à vérifier') + '</p>' : ''}<p>Version 0.4.0 · <a href="/LICENSE" target="_blank" rel="noreferrer">Licence AGPL-3.0</a>${db.sourceUrl === '/source.tar.gz' ? ` · <a href="${esc(db.sourceUrl)}" rel="noreferrer" target="_blank">Code source</a>` : ''}</p>`,
+ <h3>${db.hosted ? 'Terrain Pro Hébergé' : db.licence?.state === 'active' ? 'Terrain Pro' : 'Terrain Libre'}</h3>${db.hosted ? '<p>Envoi automatique · ' + (db.automaticReports ? 'Disponible pour les sites autorisés' : 'Messagerie à vérifier') + '</p>' : ''}<p>Version 0.4.0 · <a href="/LICENSE" target="_blank" rel="noreferrer">Licence AGPL-3.0</a>${db.sourceUrl === '/source.tar.gz' ? ` · <a href="${esc(db.sourceUrl)}" rel="noreferrer" target="_blank">Code source</a>` : ''}</p>`,
   );
 }
 function help() {
