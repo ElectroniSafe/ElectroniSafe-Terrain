@@ -1870,3 +1870,24 @@ summary::-webkit-details-marker {
   color: var(--mint);
   text-decoration: underline;
 }
+.plan-box {
+  margin: 20px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line, rgba(174, 189, 207, 0.18));
+  border-radius: 12px;
+}
+.plan-box p {
+  margin: 0 0 6px;
+}
+.plan-box .plan-detail {
+  font-size: 13px;
+  color: var(--sub);
+}
+.plan-box .plan-alert {
+  color: #fbbf24;
+  font-size: 14px;
+}
+.plan-box .plan-hint {
+  color: var(--mint);
+  font-size: 14px;
+}

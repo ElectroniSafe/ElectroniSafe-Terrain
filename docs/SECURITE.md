@@ -92,6 +92,8 @@ Une page d’entrée peut ouvrir `/?email=…` pour préremplir une seule fois l
 
 `TERRAIN_SUSPENDED=1` dans ce mode autorise la lecture, les exports dans le périmètre de l’utilisateur, l’authentification et la récupération d’accès. Les écritures métier, envois et purges automatiques sont bloqués après redémarrage. L’audit et les opérations techniques de sécurité restent actifs.
 
+`TERRAIN_PLAN` (`solo`, `artisan`, `equipe`, `entreprise`), `TERRAIN_EXTRA_SEATS` (0 à 50) et `TERRAIN_PRICING` (`lancement` ou `normal`) fixent, en mode hébergé seulement, le nombre d’utilisateurs actifs autorisés. Le serveur refuse toute création ou réactivation de compte au-delà ; modifier un compte actif ou le désactiver reste possible. Après une baisse de formule, les comptes déjà actifs ne sont jamais désactivés automatiquement. Sans `TERRAIN_PLAN`, aucune limite : c’est le cas de la version libre.
+
 ## Surveillance
 
 `GET /api/sante` contrôle la lecture de SQLite et l’espace disponible sur le volume des données. La réponse contient seulement `etat`, `version` et `disqueLibrePct` (entier de 0 à 100). En cas d’échec, HTTP 503 renvoie `erreur` et une valeur de disque nulle. L’endpoint est volontairement accessible sans session pour les sondes locales. En production, filtrer ce chemin au niveau du proxy pour réserver les contrôles à l’hébergeur.

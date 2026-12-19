@@ -54,6 +54,23 @@ function recoveryForm(id, initial = '') {
     toast(r.message || 'Mot de passe enregistré. Reconnectez-vous.');
   });
 }
+// Formule hébergée : places utilisées, coût mensuel et formule plus avantageuse.
+function planSummary() {
+  const p = db.plan;
+  if (!p) return '';
+  const euros = (n) => n.toLocaleString('fr-FR') + ' € HT';
+  const places = p.extra
+    ? `${p.included} comprises + ${p.extra} supplémentaire${p.extra > 1 ? 's' : ''}`
+    : `${p.included} comprise${p.included > 1 ? 's' : ''}`;
+  let note = '';
+  if (p.over)
+    note = `<p class="plan-alert">${p.used} utilisateurs actifs pour ${p.seats} places : désactivez ${p.over} compte${p.over > 1 ? 's' : ''} ou ajoutez des places. Les comptes désactivés gardent tout leur historique.</p>`;
+  else if (p.full)
+    note = `<p class="plan-alert">Toutes les places sont utilisées. Une place supplémentaire coûte ${euros(p.extraPrice)} par mois.</p>`;
+  if (p.cheaper)
+    note += `<p class="plan-hint">La formule ${esc(p.cheaper.label)}${p.cheaper.extra ? ' avec ' + p.cheaper.extra + ' place' + (p.cheaper.extra > 1 ? 's' : '') + ' supplémentaire' + (p.cheaper.extra > 1 ? 's' : '') : ''} vous coûterait ${euros(p.cheaper.saving)} de moins par mois, pour le même nombre de places.</p>`;
+  return `<div class="plan-box"><p><b>Formule ${esc(p.label)}</b> · ${p.used} / ${p.seats} utilisateurs actifs · ${euros(p.monthly)} par mois</p><p class="plan-detail">Places : ${places}. Place supplémentaire : ${euros(p.extraPrice)} par mois. Changer de formule ne modifie aucune donnée : contactez ElectroniSafe.</p>${note}</div>`;
+}
 function hostingNotice() {
   const h = db.hosting;
   return h

@@ -44,6 +44,7 @@ function createServer({
   ) {
     throw new Error('PUBLIC_ORIGIN doit être une origine HTTPS sans chemin, hors démonstration.');
   }
+  const formules = require('./lib/formules');
   const hosting = demo ? null : require('./lib/hebergement').config(hostingEnv);
   const suspended = !!hosting?.suspended;
   const database = store(filename, demo ? demoData : null);
@@ -128,7 +129,11 @@ function createServer({
       licence: me?.role === 'admin' ? licence.info() : undefined,
       recovery: !!mail,
       hosted: !!automation || !!hosting,
-      hosting,
+      hosting: hosting && { dpa: hosting.dpa, legal: hosting.legal, suspended: hosting.suspended },
+      plan:
+        me?.role === 'admin' && hosting?.plan
+          ? formules.summary(hosting.plan, formules.activeUsers(database))
+          : undefined,
       suspended,
       automaticReports:
         !!me && rights.has(database, me, 'envoyer_rapport_client') && database.allowAutomatic(),
@@ -244,7 +249,18 @@ function createServer({
     const result = database.atomic(() => {
       const actor = signedIn(req);
       ensure(actor.id === before.id, 403, 'Le compte actif a changé.');
+      const seatsBefore = table === 'users' && hosting?.plan ? formules.activeUsers(database) : 0;
       const result = mutate(database, actor, table, method, id, body, hash, position);
+      if (table === 'users' && hosting?.plan) {
+        // Une place de plus que la formule : refus, la transaction est annulée.
+        // Après une baisse de formule, les comptes déjà actifs restent actifs.
+        const seatsAfter = formules.activeUsers(database);
+        ensure(
+          seatsAfter <= hosting.plan.seats || seatsAfter <= seatsBefore,
+          403,
+          `Toutes les places de la formule ${hosting.plan.label} sont utilisées (${hosting.plan.seats}). Ajoutez une place ou changez de formule.`,
+        );
+      }
       if (result.departureAction) security.log(actor, result.departureAction, 'users', result.id);
       if (result.prepared) security.log(actor, 'PUT', 'jobs', result.prepared);
       else security.log(actor, method, table, result.id);
