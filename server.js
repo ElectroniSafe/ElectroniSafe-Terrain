@@ -250,6 +250,13 @@ function createServer({
     if (table === 'users') {
       ensure(before.role === 'admin', 403, 'Accès refusé.');
       ensure(id !== before.id || !body.password, 403, 'Utilisez le changement de mot de passe du profil.');
+      // Nouveau technicien : le responsable confirme l’avoir informé (note d’information,
+      // contrat ou note de service, CSE). Contrôle serveur ; les comptes existants ne sont pas concernés.
+      ensure(
+        method !== 'POST' || body.informed === true,
+        400,
+        'Cochez « J’ai informé ce technicien » avant de créer son compte.',
+      );
       if (method === 'POST' || (method === 'PUT' && body.password)) hash = await hashPassword(body.password);
     }
     const result = database.atomic(() => {
@@ -270,6 +277,8 @@ function createServer({
             : `Toutes les places de la formule ${hosting.plan.label} sont utilisées (${hosting.plan.seats}). Ajoutez une place ou changez de formule.`,
         );
       }
+      if (table === 'users' && method === 'POST')
+        security.log(actor, 'information-technicien', 'users', result.id);
       if (result.departureAction) security.log(actor, result.departureAction, 'users', result.id);
       if (result.prepared) security.log(actor, 'PUT', 'jobs', result.prepared);
       else security.log(actor, method, table, result.id);

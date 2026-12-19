@@ -266,7 +266,7 @@ test('import par le responsable et envoi automatique indépendant des services d
   assert(!JSON.stringify(active).includes('"signature":'));
   await api('licence/remove', {});
   assert.equal((await api('state')).automaticReports, true);
-  const worker = { name: 'Équipe', password: randomUUID(), email: 'equipe@example.org' };
+  const worker = { name: 'Équipe', password: randomUUID(), email: 'equipe@example.org', informed: true };
   await api('users', worker);
   await api('logout', {});
   await api('login', worker);

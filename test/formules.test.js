@@ -75,7 +75,13 @@ test('places : refus au-delà de la formule, désactivation libère une place, r
     password,
   });
   assert.equal(setup.status, 200, JSON.stringify(setup.data));
-  const tech = (n) => ({ name: 'Technicien ' + n, email: `tech${n}@example.org`, password, role: 'tech' });
+  const tech = (n) => ({
+    name: 'Technicien ' + n,
+    email: `tech${n}@example.org`,
+    password,
+    role: 'tech',
+    informed: true,
+  });
 
   let view = (await call('state')).data;
   assert.equal(view.plan.label, 'Artisan');

@@ -6,6 +6,14 @@ const select = (key, label, options, full = false, disabled = false) =>
   `<label class="field${full ? ' span' : ''}"><span>${esc(label)} *</span><select name="${key}" ${disabled ? 'disabled' : 'required'}>${options}</select></label>`;
 const check = (name, label, checked = false) =>
   `<label class="checkbox"><input type="checkbox" name="${name}" ${checked ? 'checked' : ''}> ${esc(label)}</label>`;
+// Rappel à l’employeur avant la création d’un compte technicien. La case est
+// aussi exigée par le serveur ; elle ne concerne pas les comptes existants.
+const employerNotice = () =>
+  `<section class="span note employer-notice">
+   <p>Avant de remettre Terrain à ce technicien : remettez-lui la note d’information, adaptez son contrat ou votre note de service (téléphone et véhicule d’entreprise) et, à partir de 50 salariés, consultez le CSE. Terrain ne localise pas le téléphone et ne pointe pas les heures.</p>
+   <p><a href="https://terrain.electronisafe.cloud/kit-employeur.html" target="_blank" rel="noopener noreferrer">Kit employeur (modèles à compléter)</a></p>
+   <label class="checkbox"><input type="checkbox" name="informed" required> J’ai informé ce technicien</label>
+  </section>`;
 const notes = (o, txt = 'Notes') =>
   field(
     'notes',
@@ -171,7 +179,8 @@ function fields(table, o, site) {
         field('email', 'E-mail de connexion', o.email, 'email', 'required', true) +
         (o.id === db.me.id ? '' : password(!!o.id)) +
         (o.role !== 'admin' ? check('active', 'Compte actif', o.active) : '') +
-        Tournees.departureFields(o)
+        Tournees.departureFields(o) +
+        (o.id ? '' : employerNotice())
       );
     case 'equipment':
       return sites + Catalogue.equipment(o);

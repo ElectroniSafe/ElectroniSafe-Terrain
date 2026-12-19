@@ -51,6 +51,7 @@ const terrainSecurity = (() => {
     'reglages-tournees': 'Réglages des tournées',
     'depart-personnel': 'Point de départ personnel enregistré',
     'depart-retire': 'Point de départ personnel retiré',
+    'information-technicien': 'Information du technicien confirmée',
     photo: 'Consultation de photo',
     recovery: 'Code de secours utilisé',
     'mfa-enable': 'Double authentification activée',

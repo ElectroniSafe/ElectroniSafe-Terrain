@@ -1860,6 +1860,18 @@ summary::-webkit-details-marker {
     font-size: 10px;
   }
 }
+.employer-notice p {
+  margin: 0 0 10px;
+  line-height: 1.55;
+}
+.employer-notice a {
+  color: var(--mint);
+  text-decoration: underline;
+}
+.employer-notice .checkbox {
+  font-weight: 700;
+  color: var(--ink);
+}
 .hosting-notice {
   font-size: 13px;
   line-height: 1.65;

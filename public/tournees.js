@@ -32,6 +32,7 @@ const Tournees = (() => {
        <small class="rt-default">${fallback}</small>
        <small class="rt-inactive" hidden>La désactivation du compte efface le point personnel.</small>
        <fieldset class="rt-point" hidden disabled>
+       <small class="rt-inform">Informez le technicien avant d’enregistrer ce point ; un point de rendez-vous proche suffit souvent.</small>
        <small>Ce point remplace l’agence pour le premier et le dernier trajet. Seuls le responsable et l’intervenant le voient sur la tournée.</small>
        ${db.demo ? '<small>Démonstration locale. Utilisez des coordonnées fictives.</small>' : `<div class="grid">${field('address', 'Adresse à rechercher en France (facultatif)', '', 'text', 'autocomplete="off" maxlength="520" placeholder="Numéro, rue, code postal et ville"', true)}</div>${searchBox()}`}
        <div class="grid rt-coordinates">

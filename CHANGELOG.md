@@ -10,6 +10,7 @@ Les versions 0.1 à 0.3 regroupent les évolutions du pilote privé. La version 
 - La fiche d’un site indique son pays, sa position, le niveau de précision obtenu, la source et la date du calcul. Le responsable peut relancer le calcul des positions des sites existants par lots.
 - Une mini-carte permet de vérifier l’adresse et de déplacer le repère à la main. Un avertissement signale une adresse reconnue uniquement à la rue ou à la commune.
 - Les cartes utilisent le Plan IGN en France. Pour les autres pays, l’installateur peut configurer ses propres services d’adresse, d’itinéraire et de tuiles. L’option Pro `cartographie_europe` est réservée à un service futur.
+- À l’ajout d’un technicien, un rappel indique les démarches de l’employeur (note d’information, contrat ou note de service, CSE à partir de 50 salariés) avec un lien vers le kit employeur. La case **J’ai informé ce technicien** est exigée par le serveur pour toute création de compte. La confirmation est inscrite au [journal des actions](docs/DONNEES.md). Les comptes existants ne sont pas concernés.
 - Les [guides](docs/README.md) et les [consignes de contribution](CONTRIBUTING.md) accompagnent les modèles de tickets et de demandes de modification.
 
 ### Modifié

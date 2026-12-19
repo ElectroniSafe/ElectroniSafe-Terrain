@@ -410,6 +410,7 @@ test('création, validation et effacement du point personnel à la désactivatio
     email: 'depart@example.org',
     password: require('node:crypto').randomUUID(),
     departure: personal,
+    informed: true,
   });
   const user = async () => (await boss('state')).users.find((u) => u.id === id);
   const created = await user();

@@ -11,7 +11,7 @@ Une échéance fixe le jour souhaité. Elle apparaît dans **Planning → Mainte
 
 ## Choisir le point de départ d’un technicien
 
-1. Dans **Techniciens**, ouvrir la fiche ou ajouter une personne. Dans **Départ et retour**, cocher **Utiliser un point personnel**. Le responsable peut aussi configurer son propre compte s’il intervient sur site.
+1. Dans **Techniciens**, ouvrir la fiche ou ajouter une personne. Dans **Départ et retour**, cocher **Utiliser un point personnel**. Le responsable peut aussi configurer son propre compte s’il intervient sur site. Un rappel s’affiche alors : informer le technicien avant d’enregistrer ce point.
 2. En France, saisir une adresse, choisir **Rechercher avec l’IGN**, confirmer l’envoi et sélectionner le résultat. Il est également possible de saisir directement le pays à deux lettres et les coordonnées. En démonstration, utiliser des coordonnées fictives. Pour un départ à domicile, privilégier un point de rendez-vous proche lorsque cette précision suffit.
 3. Enregistrer la fiche. Dans **Planning**, choisir le technicien. Le pictogramme de maison indique le point de départ et de retour. La proposition inclut les deux trajets dans la plage demandée, même pour une seule visite. Pour rétablir le réglage de l’agence, décocher l’option et enregistrer.
 

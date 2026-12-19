@@ -113,6 +113,7 @@ test('abonnement : réservé au responsable, baisse impossible refusée avant le
           email: `tech${n}@example.org`,
           password,
           role: 'tech',
+          informed: true,
         })
       ).status,
       200,
@@ -174,7 +175,13 @@ test('abonnement : pendant un paiement, aucun compte n’est activé au-delà de
       email: 'patron@example.org',
       password,
     });
-    const tech = (n) => ({ name: 'Technicien ' + n, email: `tech${n}@example.org`, password, role: 'tech' });
+    const tech = (n) => ({
+      name: 'Technicien ' + n,
+      email: `tech${n}@example.org`,
+      password,
+      role: 'tech',
+      informed: true,
+    });
     assert.equal((await call('users', tech(1))).status, 200);
     const account = async () => (await call('state')).data.users.find((u) => u.role === 'tech');
     const put = async (changes) => {

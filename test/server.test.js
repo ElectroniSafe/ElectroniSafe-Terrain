@@ -114,7 +114,13 @@ test('création initiale, authentification, révocation, persistance et séparat
     email: 'admin@example.org',
     password: randomUUID(),
   };
-  const worker = { name: 'Jean', email: 'jean@example.org', password: randomUUID(), role: 'tech' };
+  const worker = {
+    name: 'Jean',
+    email: 'jean@example.org',
+    password: randomUUID(),
+    role: 'tech',
+    informed: true,
+  };
   assert.equal((await admin.state()).setup, true);
   await admin.post('demo', { id: 'u0' }, 404);
   await admin.post('users', worker, 401);
@@ -202,7 +208,7 @@ test('changement du mot de passe personnel et révocation des anciennes sessions
     tech = client(),
     other = client();
   const account = { company: 'Test', name: 'Dirigeant', email: 'admin@example.org', password: randomUUID() };
-  const worker = { name: 'Sami', email: 'sami@example.org', password: randomUUID() };
+  const worker = { name: 'Sami', email: 'sami@example.org', password: randomUUID(), informed: true };
   await tech.post('password', {}, 401);
   await admin.post('setup', account);
   const me = (await admin.state()).me;
@@ -400,7 +406,7 @@ test('session de production, seuls les responsables attribuent des droits, effet
     password: randomUUID(),
     email: 'admin@example.org',
   });
-  const login = { name: 'Test', email: 'tech@example.org', password: randomUUID() };
+  const login = { name: 'Test', email: 'tech@example.org', password: randomUUID(), informed: true };
   const { id } = await boss.post('users', login);
   const other = await boss.post('users', { ...login, email: 'autre@example.org' });
   await tech.post('login', login);
