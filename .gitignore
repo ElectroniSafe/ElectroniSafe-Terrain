@@ -36,3 +36,6 @@ licence*.json
 *.license.json
 *.p8
 *.local
+# Notices d’utilisation servies par Terrain : captures de données fictives et PDF générés.
+!/public/aide/*.pdf
+!/public/aide/img/*.jpg
