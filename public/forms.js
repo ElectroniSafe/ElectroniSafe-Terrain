@@ -69,7 +69,7 @@ function planSummary() {
     note = `<p class="plan-alert">Toutes les places sont utilisées. Une place supplémentaire coûte ${euros(p.extraPrice)} par mois.</p>`;
   if (p.cheaper)
     note += `<p class="plan-hint">La formule ${esc(p.cheaper.label)}${p.cheaper.extra ? ' avec ' + p.cheaper.extra + ' place' + (p.cheaper.extra > 1 ? 's' : '') + ' supplémentaire' + (p.cheaper.extra > 1 ? 's' : '') : ''} vous coûterait ${euros(p.cheaper.saving)} de moins par mois, pour le même nombre de places.</p>`;
-  return `<div class="plan-box"><p><b>Formule ${esc(p.label)}</b> · ${p.used} / ${p.seats} utilisateurs actifs · ${euros(p.monthly)} par mois</p><p class="plan-detail">Places : ${places}. Place supplémentaire : ${euros(p.extraPrice)} par mois. Changer de formule ne modifie aucune donnée : contactez ElectroniSafe.</p>${note}</div>`;
+  return `<div class="plan-box"><p><b>Formule ${esc(p.label)}</b> · ${p.used} / ${p.seats} utilisateurs actifs · ${euros(p.monthly)} par mois</p><p class="plan-detail">Places : ${places}. Place supplémentaire : ${euros(p.extraPrice)} par mois. Changer de formule ne modifie aucune donnée${db.billing ? '' : ' : contactez ElectroniSafe'}.</p>${note}</div>`;
 }
 function hostingNotice() {
   const h = db.hosting;

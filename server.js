@@ -46,6 +46,11 @@ function createServer({
   }
   const formules = require('./lib/formules');
   const hosting = demo ? null : require('./lib/hebergement').config(hostingEnv);
+  const billing = hosting?.plan
+    ? require('./lib/abonnement').create(hostingEnv, {
+        activeUsers: () => formules.activeUsers(database),
+      })
+    : null;
   const suspended = !!hosting?.suspended;
   const database = store(filename, demo ? demoData : null);
   if (publicOrigin && !database.setting('company')) {
@@ -134,6 +139,7 @@ function createServer({
         me?.role === 'admin' && hosting?.plan
           ? formules.summary(hosting.plan, formules.activeUsers(database))
           : undefined,
+      billing: me?.role === 'admin' && !!billing,
       suspended,
       automaticReports:
         !!me && rights.has(database, me, 'envoyer_rapport_client') && database.allowAutomatic(),
@@ -314,6 +320,15 @@ function createServer({
     if (pathname.startsWith('/api/droits/'))
       return rights.route(database, security, signedIn, req, res, pathname);
     if (pathname.startsWith('/api/licence/')) return licence.route(req, res, pathname);
+    if (pathname === '/api/abonnement' || pathname.startsWith('/api/abonnement/')) {
+      ensure(billing, 404, 'Route introuvable.');
+      return billing.route(req, res, pathname, {
+        admin: signedIn(req),
+        readJson,
+        json,
+        log: (actor, ...rest) => security.log(actor, ...rest),
+      });
+    }
     if (pathname.startsWith('/api/retention/')) return retention.route(req, res, pathname);
     if (pathname.startsWith('/api/security/')) return security.route(req, res, pathname);
     if (pathname.startsWith('/api/reports/')) return reports.route(req, res, pathname);

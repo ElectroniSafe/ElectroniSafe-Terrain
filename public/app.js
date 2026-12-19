@@ -848,7 +848,7 @@ function profile() {
 function settings() {
   show(
     'Paramètres',
-    `<div class="contact">${icon('building-2')}<b>${esc(db.company)}</b></div>${admin ? btn('edit:users:' + db.me.id, 'Modifier mon accès', 'user') + ' ' + btn('page:users', 'Gérer l’équipe', 'users') : btn('profile', 'Mon profil', 'user')}${admin ? planSummary() : ''}
+    `<div class="contact">${icon('building-2')}<b>${esc(db.company)}</b></div>${admin ? btn('edit:users:' + db.me.id, 'Modifier mon accès', 'user') + ' ' + btn('page:users', 'Gérer l’équipe', 'users') : btn('profile', 'Mon profil', 'user')}${admin ? planSummary() + Abonnement.settings() : ''}
  <h3>Accès et sécurité</h3>${terrainSecurity.buttons()}${admin ? Droits.settings() : ''}${Conservation.settings()}${ExportEntreprise.settings()}${Licence.settings()}${TerrainMobile.menu()}
  <p>Stockage · ${db.encrypted ? 'Base et fichiers photo chiffrés' : 'Base non chiffrée'}${db.hosted ? ' · Terrain Pro Hébergé' : ''}</p>
  <h3>Affichage</h3><p>Les rendez-vous sont saisis en heure locale. Les alertes signalent les contrats à renouveler sous 30 jours, les piles de plus de deux ans et les remplacements à vérifier. Les seuils de consommation se règlent sur les équipements. Vérifiez la durée recommandée par le fabricant.</p>
@@ -870,6 +870,7 @@ async function action(key) {
   if (a === 'droits' && admin) return Droits.action(k, id);
   if (a === 'export-entreprise' && admin) return ExportEntreprise.open();
   if (a === 'licence' && admin) return Licence.action(k);
+  if (a === 'abonnement' && admin) return Abonnement.action(k);
   if (a === 'retention' && admin) return Conservation.action(k, id);
   if (a === 'edit-sim') return Materiel.sim(k);
   if (a === 'usage' && can('exporter_consommations')) return navigate('consumption', k);
