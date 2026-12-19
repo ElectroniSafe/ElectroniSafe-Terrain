@@ -1,0 +1,3 @@
+# Faux positifs vérifiés : mot de passe fictif de tests, remplacé depuis par randomUUID().
+ad255b16f0b1fa1533bd93d93ad2dabaa436c4ba:test/formules.test.js:generic-api-key:69
+247bd6485d0a7939482db793acd255c72e96202a:test/abonnement.test.js:generic-api-key:59

@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { once } = require('node:events');
+const { randomUUID } = require('node:crypto');
 const { createServer } = require('../server');
 const abonnement = require('../lib/abonnement');
 
@@ -56,7 +57,7 @@ test('abonnement : réservé au responsable, baisse impossible refusée avant le
     return { status: res.status, data: await res.json() };
   };
   assert.equal((await call('abonnement')).status, 401);
-  const password = 'Phrase-de-test-longue-2099';
+  const password = randomUUID();
   assert.equal(
     (
       await call('setup', {

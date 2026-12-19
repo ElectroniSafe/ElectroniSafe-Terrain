@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
+const { randomUUID } = require('node:crypto');
 const { createServer } = require('../server');
 const formules = require('../lib/formules');
 
@@ -66,7 +67,7 @@ test('places : refus au-delà de la formule, désactivation libère une place, r
     if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0];
     return { status: res.status, data: await res.json() };
   };
-  const password = 'Phrase-de-test-longue-2099';
+  const password = randomUUID();
   const setup = await call('setup', {
     company: 'Entreprise fictive',
     name: 'Patron',
