@@ -32,3 +32,12 @@ test('compat.js est chargé juste après arrivee.js, avant les scripts différé
   assert.doesNotMatch(html.match(/<script[^>]*src="\/compat\.js"[^>]*>/)[0], /defer|async/);
   assert.match(fs.readFileSync(path.join(dir, 'sw.js'), 'utf8'), /'\/compat\.js'/);
 });
+
+test('aucune propriété CSS inset (inconnue d’Edge 86)', () => {
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.css'))) {
+    assert.ok(
+      !/(^|[\s;{])inset(-inline|-block)?\s*:/m.test(fs.readFileSync(path.join(dir, f), 'utf8')),
+      `${f} utilise inset`,
+    );
+  }
+});
