@@ -100,7 +100,10 @@ const Licence = (() => {
         Array.isArray(value) ||
         Object.keys(value).length !== 2 ||
         !['payload', 'signature'].every(
-          (k) => Object.hasOwn(value, k) && typeof value[k] === 'string' && /^[a-zA-Z0-9_-]+$/.test(value[k]),
+          (k) =>
+            Object.prototype.hasOwnProperty.call(value, k) &&
+            typeof value[k] === 'string' &&
+            /^[a-zA-Z0-9_-]+$/.test(value[k]),
         )
       )
         throw Error('Fichier de licence non reconnu. Utilisez le fichier JSON signé fourni par l’éditeur.');

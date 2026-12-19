@@ -196,7 +196,7 @@ const terrainSecurity = (() => {
       'wide',
     );
     if (previous.length)
-      $('#audit-back').onclick = () => audit(previous.at(-1), previous.slice(0, -1)).catch(failure);
+      $('#audit-back').onclick = () => audit(previous.slice(-1)[0], previous.slice(0, -1)).catch(failure);
     if (next) $('#audit-next').onclick = () => audit(next, [...previous, before]).catch(failure);
   }
   return { loginField, buttons, open: (key) => (key === 'audit' ? audit() : mfa()) };

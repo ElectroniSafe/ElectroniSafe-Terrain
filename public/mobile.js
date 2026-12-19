@@ -495,7 +495,7 @@ if (typeof window !== 'undefined')
           const d =
             (typeof day !== 'undefined' && dates.includes(day) ? day : null) ||
             dates.find((s) => s >= now()) ||
-            dates.at(-1);
+            dates.slice(-1)[0];
           box.innerHTML = `<h3>Préparer ma tournée</h3>${
             !d
               ? '<p>Aucune intervention ouverte.</p>'

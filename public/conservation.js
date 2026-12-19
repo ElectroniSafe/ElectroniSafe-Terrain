@@ -117,7 +117,8 @@ const Conservation = (() => {
     );
     const form = $('#retention-refusal');
     onSubmit(form, async ({ reason }) => {
-      if (!Object.hasOwn(refusalReasons, reason)) throw Error('Sélectionnez un motif de refus.');
+      if (!Object.prototype.hasOwnProperty.call(refusalReasons, reason))
+        throw Error('Sélectionnez un motif de refus.');
       await save(form, 'refuse', { reason }, 'Refus enregistré. L’effacement reste manuel.');
     });
   }
@@ -268,7 +269,8 @@ const Conservation = (() => {
       const { id, type, day } = item;
       if (erase) await save(form, 'erase', { id, type, day }, 'Effacement effectué', back);
       else {
-        if (!Object.hasOwn(reasons, reason)) throw Error('Sélectionnez le motif de conservation.');
+        if (!Object.prototype.hasOwnProperty.call(reasons, reason))
+          throw Error('Sélectionnez le motif de conservation.');
         await save(form, 'keep', { id, type, reason }, 'Réexamen reporté d’un an', back);
       }
     });

@@ -293,7 +293,7 @@ const Tournees = (() => {
        <span><b>${esc(j.time)}</b><small>${dur(j.duration)}</small></span></button>`,
          )
          .join('')}
-       ${base ? trip(legs.at(-1)) + `<b>Retour ${r.service ? clock(r.service.end) : ''} · ${join(base.name, base.city)}</b>` : ''}</div></div>`;
+       ${base ? trip(legs.slice(-1)[0]) + `<b>Retour ${r.service ? clock(r.service.end) : ''} · ${join(base.name, base.city)}</b>` : ''}</div></div>`;
   }
   function list() {
     const items = queue();

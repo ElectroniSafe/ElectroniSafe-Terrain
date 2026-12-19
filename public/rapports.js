@@ -78,8 +78,8 @@ const Rapports = (() => {
     canvas.onpointermove = (e) => {
       if (pointer !== e.pointerId) return;
       const pt = coordinate(e),
-        line = strokes.at(-1),
-        last = line.at(-1);
+        line = strokes.slice(-1)[0],
+        last = line.slice(-1)[0];
       if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 2) return;
       line.push(pt);
       ctx.lineTo(...pt);

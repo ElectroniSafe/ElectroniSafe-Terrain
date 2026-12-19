@@ -18,7 +18,7 @@ const Positions = (() => {
   const valid = (p) =>
     Number.isFinite(p?.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p?.lng) && Math.abs(p.lng) <= 180;
   const precision = (o) =>
-    Object.hasOwn(labels, o.precision) ? o.precision : valid(o) ? 'manual' : 'unknown';
+    Object.prototype.hasOwnProperty.call(labels, o.precision) ? o.precision : valid(o) ? 'manual' : 'unknown';
   const countries = ['FR', 'IT', 'CH', 'BE', 'LU', 'DE', 'ES', 'PT', 'GB', 'NL', 'AT', 'MC', 'AD'];
   const countryCode = (value) => value.trim().toUpperCase();
   function fields(o) {
@@ -63,7 +63,7 @@ const Positions = (() => {
     const stamp = manual
       ? 'À enregistrer'
       : join(
-          Object.hasOwn(sources, o.geoSource) ? sources[o.geoSource] : '',
+          Object.prototype.hasOwnProperty.call(sources, o.geoSource) ? sources[o.geoSource] : '',
           Number.isFinite(when) ? new Date(when).toLocaleDateString('fr-FR') : '',
         );
     let message = '';

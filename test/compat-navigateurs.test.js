@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const dir = path.join(__dirname, '..', 'public');
+const scripts = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'compat.js');
+
+// Fonctions absentes d'Edge 86 (Windows Server 2022 d'origine) : la démo ne s'ouvrait pas.
+const interdits = [
+  /\.at\(/,
+  /Object\.hasOwn\(/,
+  /\.findLast(Index)?\(/,
+  /\.toSorted\(/,
+  /\.toReversed\(/,
+  /Array\.fromAsync/,
+];
+
+test('aucune fonction trop récente pour Edge 86 dans l’interface', () => {
+  for (const f of scripts) {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    for (const re of interdits) assert.ok(!re.test(src), `${f} utilise ${re}`);
+  }
+});
+
+test('compat.js est chargé juste après arrivee.js, avant les scripts différés, et mis en cache', () => {
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const srcs = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepStrictEqual(srcs.slice(0, 2), ['/arrivee.js', '/compat.js']);
+  assert.doesNotMatch(html.match(/<script[^>]*src="\/compat\.js"[^>]*>/)[0], /defer|async/);
+  assert.match(fs.readFileSync(path.join(dir, 'sw.js'), 'utf8'), /'\/compat\.js'/);
+});

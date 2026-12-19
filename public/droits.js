@@ -139,7 +139,7 @@ const Droits = (() => {
   const team = () => db.users.filter((u) => u.role === 'tech');
   const profileById = (id) => db.permissions.profiles.find((p) => p.id === id);
   const assignment = (id) =>
-    Object.hasOwn(db.permissions.assignments, id)
+    Object.prototype.hasOwnProperty.call(db.permissions.assignments, id)
       ? db.permissions.assignments[id]
       : { profile: 'technicien', overrides: {} };
   const assignedCount = (id) => team().filter((u) => assignment(u.id).profile === id).length;
@@ -251,7 +251,9 @@ const Droits = (() => {
       open,
     );
     onSubmit(form, (data) => {
-      const rights = Object.fromEntries(keys.map((key) => [key, value(key, Object.hasOwn(data, key))]));
+      const rights = Object.fromEntries(
+        keys.map((key) => [key, value(key, Object.prototype.hasOwnProperty.call(data, key))]),
+      );
       const name = preset ? profile.name : data.name.trim();
       return save(form, 'profile', { ...(id ? { id } : {}), name, rights, version });
     });
@@ -279,7 +281,7 @@ const Droits = (() => {
         const input = form.elements[key];
         const reset = form.querySelector(`[data-reset="${key}"]`);
         input.checked = checked(overrides[key] ?? profile.rights[key]);
-        reset.hidden = !Object.hasOwn(overrides, key);
+        reset.hidden = !Object.prototype.hasOwnProperty.call(overrides, key);
         if (!reset.hidden) {
           reset.querySelector('span').textContent = scopes[key]
             ? 'Portée modifiée'

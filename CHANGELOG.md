@@ -24,6 +24,7 @@ Les versions 0.1 à 0.3 regroupent les évolutions du pilote privé. La version 
 
 ### Corrigé
 
+- L’interface s’ouvre aussi avec Edge 86, livré d’origine avec Windows Server 2022 : fonctions trop récentes remplacées, complément `public/compat.js`, test de garde.
 - Les cartes suivent tous les points des tracés routiers reçus, y compris les détours. En cas d’indisponibilité du calcul routier, un avertissement et des pointillés distinguent les trajets estimés.
 
 ### Sécurité

@@ -40,7 +40,7 @@ const Consommation = (() => {
           // Une date globale provenant d’une autre référence n’est pas sa date d’usage.
           const fallback =
             historicDate && previousKind.get(field) !== historicDate && plan ? historicDate : undefined;
-          const previous = [last.get(id), fallback].filter(Boolean).sort().at(-1);
+          const previous = [last.get(id), fallback].filter(Boolean).sort().slice(-1)[0];
           const flags = [];
           if (plan) {
             if (used.qty > plan.qty) flags.push(`${used.qty} au lieu de ${plan.qty}`);
