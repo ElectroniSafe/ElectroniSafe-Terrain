@@ -61,10 +61,11 @@ $env:TZ = "Europe/Paris"
 node server.js
 ```
 
-3. Placer un proxy HTTPS devant le port local 4317. Garder le port applicatif inaccessible depuis Internet. Le proxy doit préserver Host, Origin et les cookies sécurisés. Exemple de configuration [Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) à adapter au domaine et au réseau.
+3. Placer un proxy HTTPS devant le port local 4317. Garder le port applicatif inaccessible depuis Internet. Le proxy doit préserver Host, Origin et les cookies sécurisés. Installé sur la même machine, il doit aussi écrire l’adresse du visiteur dans `X-Forwarded-For`, ce que Caddy fait par défaut. Les limites de tentatives de connexion par adresse en dépendent. Exemple de configuration [Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) à adapter au domaine et au réseau.
 
 ```text
 terrain.exemple.fr {
+    respond /api/sante 404
     reverse_proxy 127.0.0.1:4317
 }
 ```

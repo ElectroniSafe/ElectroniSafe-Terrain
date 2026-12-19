@@ -5,15 +5,22 @@
 // ouverte par le portail de l'hébergeur. Terrain ne voit jamais de carte ni de clé de paiement.
 const Abonnement = (() => {
   const available = () => admin && db.billing;
-  const euros = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' € HT';
+  const euros = (n) =>
+    n.toLocaleString(
+      'fr-FR',
+      Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+    ) + ' € HT';
   let info = null;
   const settings = () =>
     available() ? btn('abonnement:open', 'Abonnement et paiement', 'file-check-2', 'btn') : '';
 
-  function total(code, places) {
+  const DUREES = { mois: { mois_payes: 1, mois: 1, libelle: 'mensuel' } };
+  const durees = () => info.durees || DUREES;
+  function total(code, places, duree = 'mois') {
     const f = info.grille[code];
-    return f.prix_ht + places * info.place_ht;
+    return (f.prix_ht + places * info.place_ht) * durees()[duree].mois_payes;
   }
+  const periode = (duree) => (duree === 'mois' ? 'par mois' : duree === 'an' ? 'pour 1 an' : 'pour 2 ans');
   function status(a) {
     if (!a) {
       const fin = info.essai_fin && new Date(info.essai_fin * 1000);
@@ -32,7 +39,8 @@ const Abonnement = (() => {
       a.application && a.application !== 'fait'
         ? '<p class="plan-hint">Changement payé, mise en place sur votre espace en cours.</p>'
         : '';
-    return `<p><b>Abonnement actif</b> · formule ${esc(label)}${a.places_sup ? ' + ' + a.places_sup + ' place' + (a.places_sup > 1 ? 's' : '') : ''}${fin && !a.resiliation ? ' · prochain prélèvement le ' + fin : ''}</p>${etat}${arret}${encours}`;
+    const duree = a.duree && a.duree !== 'mois' ? ' · ' + esc(durees()[a.duree]?.libelle || a.duree) : '';
+    return `<p><b>Abonnement actif</b> · formule ${esc(label)}${duree}${a.places_sup ? ' + ' + a.places_sup + ' place' + (a.places_sup > 1 ? 's' : '') : ''}${fin && !a.resiliation ? ' · prochain prélèvement le ' + fin : ''}</p>${etat}${arret}${encours}`;
   }
   function form() {
     const cur = db.plan || { code: 'equipe', extra: 0 };
@@ -44,17 +52,28 @@ const Abonnement = (() => {
       )
       .join('');
     const places = a ? a.places_sup : cur.extra;
+    const actuelle = a?.duree || 'mois';
+    const choix = Object.entries(durees())
+      .map(
+        ([code]) =>
+          `<option value="${code}"${code === actuelle ? ' selected' : ''}>${code === 'mois' ? 'Mensuel, sans engagement' : code === 'an' ? '1 an, 2 mois offerts' : '2 ans, −25 %'}</option>`,
+      )
+      .join('');
     return `<form id="abonnement-form"><label>Formule<select name="formule">${options}</select></label>
+      <label>Durée<select name="duree">${choix}</select></label>
       <label>Utilisateurs supplémentaires (${euros(info.place_ht)} par mois chacun)<input name="places" type="number" min="0" max="50" step="1" value="${places}"></label>
       <p class="plan-detail" id="abonnement-total"></p>
       ${btn('abonnement:payer', a ? 'Changer de formule' : 'S’abonner', 'file-check-2', 'btn primary')}</form>
-      <p class="plan-detail">${a ? 'Une hausse est facturée tout de suite au prorata du mois ; une baisse donne un avoir sur la facture suivante. Aucune donnée n’est modifiée.' : 'Paiement mensuel par carte, sans engagement. Vous serez redirigé vers la page de paiement sécurisée.'} TVA ${info.tva} % en sus.</p>`;
+      <p class="plan-detail">${a ? 'Une hausse est facturée tout de suite au prorata de la période ; une baisse donne un avoir sur les factures suivantes, sans remboursement. Aucune donnée n’est modifiée.' : 'Paiement par carte sur la page sécurisée du prestataire. Mensuel sans engagement ; 1 an et 2 ans payés d’avance, non remboursables, renouvelés pour la même durée sauf arrêt avant l’échéance.'} TVA ${info.tva} % en sus. <a href="https://terrain.electronisafe.cloud/cgv.html" target="_blank" rel="noopener">Conditions générales de vente</a>.</p>`;
   }
   function refreshTotal() {
     const f = $('#abonnement-form');
     if (!f) return;
     const places = Math.max(0, Math.min(50, Number(f.elements.places.value) || 0));
-    $('#abonnement-total').textContent = `Total : ${euros(total(f.elements.formule.value, places))} par mois`;
+    const duree = f.elements.duree.value;
+    const t = total(f.elements.formule.value, places, duree);
+    const parMois = duree === 'mois' ? '' : ` (soit ${euros(t / durees()[duree].mois)} par mois)`;
+    $('#abonnement-total').textContent = `Total : ${euros(t)} ${periode(duree)}${parMois}`;
   }
   async function open() {
     info = await request('abonnement', undefined);
@@ -80,7 +99,11 @@ const Abonnement = (() => {
     if (k === 'open') return open();
     if (k === 'payer') {
       const f = $('#abonnement-form');
-      const body = { formule: f.elements.formule.value, places: Number(f.elements.places.value) || 0 };
+      const body = {
+        formule: f.elements.formule.value,
+        places: Number(f.elements.places.value) || 0,
+        duree: f.elements.duree.value,
+      };
       const r = await request('abonnement/paiement', body);
       if (r.url) return void (location.href = r.url);
       toast(r.attente ? 'Paiement du changement en attente de validation.' : 'Formule changée.');
@@ -92,9 +115,10 @@ const Abonnement = (() => {
       return void (location.href = r.url);
     }
     if (k === 'arret') {
-      if (!confirm('Arrêter l’abonnement à la fin du mois payé ? Vos données restent exportables.')) return;
+      if (!confirm('Arrêter l’abonnement à la fin de la période payée ? Vos données restent exportables.'))
+        return;
       await request('abonnement/resiliation', {});
-      toast('Arrêt programmé à la fin du mois payé.');
+      toast('Arrêt programmé à la fin de la période payée.');
       return open();
     }
     if (k === 'reprise') {

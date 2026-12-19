@@ -261,10 +261,13 @@ function createServer({
         // Une place de plus que la formule : refus, la transaction est annulée.
         // Après une baisse de formule, les comptes déjà actifs restent actifs.
         const seatsAfter = formules.activeUsers(database);
+        const seats = billing ? billing.seatLimit(hosting.plan.seats) : hosting.plan.seats;
         ensure(
-          seatsAfter <= hosting.plan.seats || seatsAfter <= seatsBefore,
+          seatsAfter <= seats || seatsAfter <= seatsBefore,
           403,
-          `Toutes les places de la formule ${hosting.plan.label} sont utilisées (${hosting.plan.seats}). Ajoutez une place ou changez de formule.`,
+          seats < hosting.plan.seats
+            ? `Un paiement est en cours pour une formule de ${seats} place${seats > 1 ? 's' : ''} : aucun compte ne peut être activé au-delà avant sa mise en place. Terminez le paiement ou réessayez dans une heure.`
+            : `Toutes les places de la formule ${hosting.plan.label} sont utilisées (${hosting.plan.seats}). Ajoutez une place ou changez de formule.`,
         );
       }
       if (result.departureAction) security.log(actor, result.departureAction, 'users', result.id);
