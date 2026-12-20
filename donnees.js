@@ -39,9 +39,11 @@ function exclusive(file, mode) {
 
 // Comparer les enregistrements plutôt que les octets du fichier, réorganisés par VACUUM.
 // Les sessions ne sont jamais restaurées. Les images sont parcourues une par une.
-function fingerprint(db) {
+// options.conversion ajoute les tables recopiées par chiffrer seulement,
+// options.unknown les tables d’une autre version acceptées par --tables-inconnues.
+function fingerprint(db, options = {}) {
   const sha = createHash('sha256');
-  for (const table of transfer.tableNames(db)) {
+  for (const table of transfer.tableNames(db, options)) {
     sha.update(table);
     const order =
       table === 'settings'
@@ -63,10 +65,24 @@ function fingerprint(db) {
       sha.update(JSON.stringify(row));
     }
   }
+  // Contenu inconnu : empreinte de chaque ligne, indépendante de l’ordre de stockage.
+  // Les blocs binaires sont résumés pour comparer une base en clair et sa copie chiffrée.
+  const blob = (value) =>
+    ArrayBuffer.isView(value) ? 'blob:' + createHash('sha256').update(value).digest('hex') : value;
+  for (const table of transfer.extraTables(db, options)) {
+    const lines = [];
+    for (const row of db.prepare(`SELECT * FROM "${table}"`).iterate())
+      lines.push(
+        createHash('sha256')
+          .update(JSON.stringify(Object.entries(row).map(([key, value]) => [key, blob(value)])))
+          .digest('hex'),
+      );
+    sha.update(table + '\n' + lines.sort().join('\n'));
+  }
   return sha.digest('hex');
 }
 
-function snapshot(db, file, mode) {
+function snapshot(db, file, mode, options = {}) {
   check(path.extname(file) === '.sqlite', 'Utilisez un nouveau fichier .sqlite.');
   check(!fs.existsSync(file + '.photos'), 'EEXIST · Dossier de photos déjà présent.');
   const fd = fs.openSync(file, 'wx', 0o600);
@@ -87,9 +103,9 @@ function snapshot(db, file, mode) {
         if (copy.prepare('SELECT 1 FROM sqlite_schema WHERE name=?').get(table))
           copy.exec('DELETE FROM ' + table);
       }
-      transfer.files(db, copy);
+      transfer.files(db, copy, options);
       verify(copy, mode);
-      check(fingerprint(db) === fingerprint(copy), 'La sauvegarde diffère de la base.');
+      check(fingerprint(db, options) === fingerprint(copy, options), 'La sauvegarde diffère de la base.');
     } finally {
       copy.close();
     }
@@ -101,11 +117,14 @@ function snapshot(db, file, mode) {
   }
 }
 
-function restore(backup, folder, mode) {
+function restore(backup, folder, mode, options = {}) {
   const source = exclusive(backup, mode);
   try {
+    // Contrôler les tables avant de créer le dossier de destination.
+    transfer.tableNames(source, options);
     fs.mkdirSync(folder, { mode: 0o700 });
-    snapshot(source, path.join(folder, mode === 'demo' ? 'demo.sqlite' : 'terrain.sqlite'), mode);
+    snapshot(source, path.join(folder, mode === 'demo' ? 'demo.sqlite' : 'terrain.sqlite'), mode, options);
+    reportUnknown(source, options);
   } finally {
     source.close();
   }
@@ -225,9 +244,21 @@ async function confirmSite(db, id) {
   }
 }
 
+// Seules ces commandes acceptent les tables d’une autre version (retour arrière).
+const tolerant = ['chiffrer', 'externaliser', 'sauvegarder', 'restaurer'];
+
+function reportUnknown(db, options) {
+  const names = options.unknown ? transfer.unknownTables(db) : [];
+  if (names.length)
+    console.log('Tables d’une autre version recopiées sans contrôle métier :', names.join(', '));
+}
+
 async function main(args) {
   const mode = args.includes('--demo') ? 'demo' : 'production';
-  const [command, first, second, extra] = args.filter((arg) => arg !== '--demo');
+  const options = { unknown: args.includes('--tables-inconnues') };
+  const [command, first, second, extra] = args.filter(
+    (arg) => arg !== '--demo' && arg !== '--tables-inconnues',
+  );
   const directory = process.env.TERRAIN_DATA_DIR || path.join(__dirname, 'data');
   const file = path.resolve(directory, mode === 'demo' ? 'demo.sqlite' : 'terrain.sqlite');
   const count = {
@@ -243,8 +274,12 @@ async function main(args) {
     !extra && Object.hasOwn(count, command) && count[command] === [first, second].filter(Boolean).length,
     'Consultez DONNEES.md pour les commandes sites, sauvegarder, restaurer, exporter et purger.',
   );
+  check(
+    !options.unknown || tolerant.includes(command),
+    '--tables-inconnues est réservé à chiffrer, externaliser, sauvegarder et restaurer.',
+  );
   if (command === 'restaurer') {
-    restore(first, second, mode);
+    restore(first, second, mode, options);
     console.log('Base restaurée et vérifiée dans un nouveau dossier. Sessions révoquées.');
     return;
   }
@@ -253,17 +288,27 @@ async function main(args) {
     switch (command) {
       case 'chiffrer': {
         check(!vault.storage(db).photoKey, 'Base déjà chiffrée.');
+        transfer.tableNames(db, options);
         fs.mkdirSync(first, { mode: 0o700 });
         if (!fs.existsSync(vault.keyPath())) vault.generateKey(vault.keyPath());
         const target = vault.open(path.join(first, path.basename(file)), { secure: true });
         try {
-          transfer.copyInto(db, target);
+          transfer.copyInto(db, target, options);
           verify(target, mode);
-          check(fingerprint(db) === fingerprint(target), 'Échec de la vérification des données.');
+          const scope = { ...options, conversion: true };
+          check(
+            fingerprint(db, scope) === fingerprint(target, scope),
+            'Échec de la vérification des données.',
+          );
         } finally {
           target.close();
         }
-        console.log('Copie chiffrée et vérifiée. Sauvegardez séparément la clé', vault.keyPath());
+        reportUnknown(db, options);
+        console.log(
+          'Copie chiffrée et vérifiée, accords SMS, liens espace client et tickets de tournée compris.',
+          'Sauvegardez séparément la clé',
+          vault.keyPath(),
+        );
         break;
       }
       case 'externaliser': {
@@ -271,7 +316,7 @@ async function main(args) {
         const bak = vault.open(first, { readOnly: true, secure: vault.encrypted(first) });
         try {
           verify(bak, mode);
-          check(fingerprint(db) === fingerprint(bak), 'Sauvegarde différente.');
+          check(fingerprint(db, options) === fingerprint(bak, options), 'Sauvegarde différente.');
         } finally {
           bak.close();
         }
@@ -285,7 +330,8 @@ async function main(args) {
         }
         break;
       case 'sauvegarder':
-        snapshot(db, first, mode);
+        snapshot(db, first, mode, options);
+        reportUnknown(db, options);
         console.log('Sauvegarde vérifiée. Protégez ce fichier confidentiel.');
         break;
       case 'exporter':
@@ -307,4 +353,4 @@ if (require.main === module)
     console.error(error.message);
     process.exitCode = 1;
   });
-module.exports = { exclusive, snapshot, restore, exportSite, purge };
+module.exports = { exclusive, fingerprint, snapshot, restore, exportSite, purge };

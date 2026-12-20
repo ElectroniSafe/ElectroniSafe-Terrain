@@ -11,7 +11,7 @@ Le serveur de production utilise [SQLite3 Multiple Ciphers](https://github.com/m
 Par défaut, la première création de production enregistre une clé de stockage aléatoire sous `%LOCALAPPDATA%\ElectroniSafe\Terrain\stockage.key` ou `$XDG_STATE_HOME/ElectroniSafe/Terrain/stockage.key`. À défaut, le répertoire d’état est `~/.local/state`. Pour définir un chemin personnalisé, régler `TERRAIN_DB_KEY_FILE` sur un fichier .key externe au code. Cette clé et celle du [second facteur](SECURITE.md) sont indépendantes. Les mettre en sécurité séparément de la base et documenter leur restauration. La perte d’une clé de stockage rend les données chiffrées inaccessibles. L’accès aux clés dépend du compte de service et des permissions du système.
 
 1. Arrêter l’ancienne application et conserver une copie protégée du dossier de données entier, fichiers auxiliaires compris. Travailler sur une copie. Installer le logiciel dans un dossier neuf, exécuter `npm ci --include=optional --ignore-scripts` et définir `TERRAIN_DATA_DIR` sur la copie des données à convertir.
-2. Exécuter `node donnees.js chiffrer "D:\Coffre\nouvelle-instance"`. Le dossier cible doit être neuf. La commande recopie vers une base chiffrée, extrait les anciennes photos, retire les sessions et vérifie l’empreinte des données. Elle laisse les originaux intacts. Ne pas utiliser cette commande sur une base déjà chiffrée.
+2. Exécuter `node donnees.js chiffrer "D:\Coffre\nouvelle-instance"`. Le dossier cible doit être neuf. La commande recopie vers une base chiffrée, extrait les anciennes photos, retire les sessions, les demandes de mot de passe et le cache des trajets, puis vérifie l’empreinte des données. Les accords SMS (preuve du consentement), les liens d’espace client en cours et les tickets de tournée hors ligne sont recopiés et vérifiés : la nouvelle base remplace l’ancienne. Elle laisse les originaux intacts. Ne pas utiliser cette commande sur une base déjà chiffrée.
 3. Définir `TERRAIN_DATA_DIR` sur la nouvelle destination et lancer `node server.js`. À la première ouverture, la migration transactionnelle ajoute un titulaire par ancien site et préserve les identifiants. Contrôler les archives, essais de lecture des photos et rattachements avant toute reprise. Lancer les sauvegardes avec les mêmes variables que le serveur.
 4. Pour une base conservée dans son mode de chiffrement actuel, les anciennes photos peuvent aussi être transférées sur disque avec `node donnees.js externaliser "D:\Coffre\sauvegarde.sqlite"` après une sauvegarde vérifiée et serveur arrêté. Prévoir l’espace nécessaire au compactage. Contrôler les fichiers isolés éventuels après une panne. Ne jamais supprimer d’images à la main.
 
@@ -91,7 +91,27 @@ node server.js
 
 Lors d’un essai de restauration, désactiver physiquement tout envoi de messages et contrôler la file des rapports avant reprise. Contrôler la connexion, les dernières interventions, les archives et quelques photos. Fermer le serveur de test. Pour une reprise réelle, définir `TERRAIN_DATA_DIR` dans le service de production vers le dossier restauré avant de le relancer. Garder l’ancienne base isolée jusqu’à validation de la reprise, selon la politique de conservation applicable.
 
+Les accords SMS, les liens d’espace client et les tickets de tournée ne figurent pas dans les sauvegardes. Après une restauration, ils sont à recueillir ou à émettre de nouveau. Seule la conversion par `chiffrer` les recopie.
+
 Adapter la fréquence à la perte de données acceptable. Tester régulièrement la restauration et protéger les copies séparément, notamment sur un support hors ligne et sur un autre site. Voir les [précautions de sauvegarde de la CNIL](https://www.cnil.fr/fr/securite-sauvegarder).
+
+## Mettre à jour et revenir en arrière
+
+Une nouvelle version peut ajouter des tables à la base dès sa première ouverture. Une version antérieure ne les connaît pas : ses commandes `sauvegarder`, `restaurer`, `chiffrer`, `externaliser`, `exporter` et `purger` s’arrêtent alors sur « Table inconnue ». **Il n’existe pas de retour arrière sûr sans sauvegarde faite avant la mise à jour.**
+
+Avant chaque mise à jour :
+
+1. Arrêter le serveur. Avec la version **encore installée**, exécuter `node donnees.js sauvegarder` vers un nom inédit, par exemple `"D:\Coffre\avant-mise-a-jour-2026-12-20.sqlite"`. Conserver avec elle son dossier `.photos` et la clé de stockage en vigueur.
+2. Garder le dossier de l’ancienne version intact. Installer la nouvelle dans un dossier neuf, avec les mêmes variables d’environnement.
+3. Démarrer la nouvelle version, contrôler la connexion, les dernières interventions et quelques photos.
+
+Pour revenir à la version précédente :
+
+1. Arrêter le serveur de la nouvelle version.
+2. Avec l’**ancienne** version, restaurer la sauvegarde d’avant la mise à jour dans un dossier neuf : `node donnees.js restaurer "D:\Coffre\avant-mise-a-jour-2026-12-20.sqlite" "D:\Coffre\retour-arriere"`.
+3. Définir `TERRAIN_DATA_DIR` sur ce dossier et relancer l’ancienne version. Les saisies faites depuis la mise à jour ne sont pas reprises : les relever dans la nouvelle base, isolée, puis les ressaisir. Réappliquer les effacements intervenus entre-temps.
+
+Ne jamais rouvrir avec l’ancienne version la base déjà ouverte par la nouvelle. Une version antérieure à celle-ci n’a aucun moyen de lire ces tables : la sauvegarde préalable est alors la seule voie. À partir de cette version, si aucune sauvegarde préalable n’existe, l’option `--tables-inconnues` est acceptée pour `sauvegarder`, `restaurer`, `chiffrer` et `externaliser`. Elle affiche alors la liste des tables inconnues, les recopie telles quelles et vérifie leur empreinte ligne par ligne, sans en connaître le contenu : elles peuvent contenir des accès temporaires ou des données personnelles qu’une version récente aurait écartées. Protéger la copie en conséquence. L’option est refusée pour `exporter` et `purger`, qui pourraient oublier des données du site placées dans ces tables.
 
 ## Extraire un site
 
