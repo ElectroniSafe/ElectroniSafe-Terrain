@@ -24,6 +24,11 @@ const Conservation = (() => {
       'file-text',
       'Le rapport, sa signature éventuelle et les photos encore jointes seront effacés.',
     ],
+    invoice: [
+      'Facture',
+      'file-check-2',
+      'La facture, son éventuel avoir, leurs PDF et les règlements seront effacés.',
+    ],
     contract: ['Contrat', 'file-check-2', 'Ce contrat et ses informations de facturation seront effacés.'],
   };
   const reasons = {
@@ -60,7 +65,7 @@ const Conservation = (() => {
     !held(item) &&
     !item.linkedReports &&
     !(item.minDay > today()) &&
-    (!['report', 'contract'].includes(item.type) || !!item.minDay);
+    (!['report', 'contract', 'invoice'].includes(item.type) || !!item.minDay);
   const caption = (item) => categories[item.type][0];
   const deadline = (item) => (held(item) ? item.heldUntil : item.day);
   const later = (item) => held(item) && !item.canRenew;

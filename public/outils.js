@@ -46,6 +46,13 @@ const Outils = (() => {
     () => admin,
   );
   register(
+    'Facturation',
+    'Émettre les factures et avoirs, suivre les règlements.',
+    'file-check-2',
+    () => Facturation.open(),
+    () => admin,
+  );
+  register(
     'Espace client',
     'Gérer les accès par site, rendez-vous et demandes.',
     'users',

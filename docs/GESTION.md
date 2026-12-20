@@ -14,4 +14,4 @@ La marge soustrait ces coûts au montant HT du contrat, augmenté des heures exp
 
 ## Documents
 
-Créer un devis ou référencer une facture déjà émise. La case de partage ouvre l’accès aux personnes disposant du lien du site. L’export CSV inventorie les contrats, les temps facturables et les documents. Vérifier la couverture des prestations avant facturation et ne pas additionner toutes les lignes. La comptabilité et l’émission des factures restent dans le logiciel de facturation.
+Créer un devis ou référencer une facture déjà émise. La case de partage ouvre l’accès aux personnes disposant du lien du site. L’export CSV inventorie les contrats, les temps facturables et les documents. Vérifier la couverture des prestations avant facturation et ne pas additionner toutes les lignes. Le module [Facturation](FACTURATION.md) permet aussi d’émettre les factures et avoirs et de suivre les règlements. La comptabilité reste séparée.

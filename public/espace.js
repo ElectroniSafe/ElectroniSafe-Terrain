@@ -99,7 +99,7 @@ const Espace = (() => {
         throw Error(err.error || 'Demande impossible.');
       }
       if (!token) throw Error('Accès fermé.');
-      return path === 'pdf' ? response.blob() : response.json();
+      return ['pdf', 'invoice'].includes(path) ? response.blob() : response.json();
     }
     const sections = {
       visits: 'Rendez-vous',
@@ -140,13 +140,19 @@ const Espace = (() => {
       if (tab === 'documents')
         return (
           lines(
-            data.documents.map(
-              (
-                d,
-              ) => `<article><header><strong>${join({ devis: 'Devis', facture: 'Facture', renouvellement: 'Proposition de renouvellement' }[d.kind], d.number)}</strong><b>${money(d.amount)} HT</b></header><small>${date(d.date)}</small><p class="es-text">${h(d.description)}</p>
- ${d.accepted ? yn(true, 'Accord enregistré le ' + fr(d.accepted)) : d.kind !== 'facture' ? `<form data-doc="${h(d.id)}"><label class="es-agree"><input type="checkbox" required> J’accepte cette proposition de ${money(d.amount)} HT et je suis habilité à donner cet accord.</label><button class="btn primary" type="submit">Enregistrer mon accord</button></form>` : ''}</article>`,
+            (data.invoices || []).map(
+              (d) =>
+                `<article><header><strong>${h(d.number)} · ${date(d.day)}</strong><b>${money(d.total / 100)} TTC</b></header>${button('invoice', 'Télécharger ' + (d.total < 0 ? 'l’avoir' : 'la facture') + ' PDF', d.id)}</article>`,
             ),
-          ) || empty('Aucun devis, facture ou renouvellement partagé.')
+          ) +
+            lines(
+              data.documents.map(
+                (
+                  d,
+                ) => `<article><header><strong>${join({ devis: 'Devis', facture: 'Facture', renouvellement: 'Proposition de renouvellement' }[d.kind], d.number)}</strong><b>${money(d.amount)} HT</b></header><small>${date(d.date)}</small><p class="es-text">${h(d.description)}</p>
+ ${d.accepted ? yn(true, 'Accord enregistré le ' + fr(d.accepted)) : d.kind !== 'facture' ? `<form data-doc="${h(d.id)}"><label class="es-agree"><input type="checkbox" required> J’accepte cette proposition de ${money(d.amount)} HT et je suis habilité à donner cet accord.</label><button class="btn primary" type="submit">Enregistrer mon accord</button></form>` : ''}</article>`,
+              ),
+            ) || empty('Aucun devis, facture ou renouvellement partagé.')
         );
       return `<form id="es-sav"><h3>Demander une intervention</h3><label>Objet<input name="subject" required maxlength="120" placeholder="Défaut sur un détecteur"></label>
  <label>Description<textarea name="detail" required rows="4" maxlength="3000" placeholder="Expliquez ce que vous avez constaté et depuis quand."></textarea></label>
@@ -228,12 +234,12 @@ const Espace = (() => {
               : 'Accord pour les SMS enregistré.',
           );
         }
-        if (key === 'pdf') {
-          const blob = await send('pdf', { id });
+        if (key === 'pdf' || key === 'invoice') {
+          const blob = await send(key, { id });
           if (!token) return;
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob);
-          a.download = 'Rapport-' + id.slice(0, 8) + '.pdf';
+          a.download = (key === 'invoice' ? 'Document-' : 'Rapport-') + id.slice(0, 8) + '.pdf';
           a.click();
           setTimeout(() => URL.revokeObjectURL(a.href), 30000);
           return;
