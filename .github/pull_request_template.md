@@ -1,4 +1,4 @@
-**Confidentialité — jamais de données réelles ni de captures de clients.** Pour une faille, utilisez la [procédure privée](https://github.com/matt73200/ElectroniSafe-Terrain/blob/main/SECURITY.md).
+**Confidentialité — jamais de données réelles ni de captures de clients.** Pour une faille, utilisez la [procédure privée](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/blob/main/SECURITY.md).
 
 ## Changement proposé
 
@@ -23,6 +23,6 @@ Indiquez les vérifications non réalisées et les limites connues.
 
 Indiquez la provenance et la licence de tout nouvel élément tiers.
 
-- [ ] Pour une contribution externe, l’équipe a confirmé que le [CLA obligatoire](https://github.com/matt73200/ElectroniSafe-Terrain/blob/main/CONTRIBUTING.md) couvre les changements avant fusion.
+- [ ] Pour une contribution externe, l’équipe a confirmé que le [CLA obligatoire](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/blob/main/CONTRIBUTING.md) couvre les changements avant fusion.
 
 La case sert au suivi. La signature et les justificatifs sont échangés en privé.
