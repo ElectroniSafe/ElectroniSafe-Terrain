@@ -16,7 +16,7 @@ Le serveur conserve une empreinte, un identifiant distinct et la date d’expira
 
 Le client peut confirmer une intervention future attribuée. Avec **Demander un autre horaire**, il reçoit au plus neuf possibilités pour la même durée et le même intervenant, entre la date prévue et les quatorze jours suivants, dès le lendemain au plus tôt. Les horaires testés sont 9 h, 11 h, 14 h et 16 h. Le calcul vérifie les dates du contrat, les créneaux occupés et les contraintes de planning enregistrées. Sans horaires individuels, il utilise les jours ouvrés et une pause de midi à 13 h.
 
-La proposition ne réserve aucun créneau. Le rendez-vous initial tient jusqu’à la décision du responsable. Contrôler les trajets, les pièces et les autres engagements avant **Accepter le changement**. Terrain vérifie à nouveau le créneau avant de déplacer le rendez-vous. En cas de refus, le rendez-vous initial reste en place. Le client retrouve la réponse en actualisant son espace.
+La proposition ne réserve aucun créneau. Le rendez-vous initial tient jusqu’à la décision du responsable. Une simulation locale tient compte des trajets, du départ et du retour configurés, de la pause et des visites déjà affectées. Contrôler les temps routiers réels, les pièces et les autres engagements avant **Accepter le changement**. Terrain vérifie à nouveau le créneau avant de déplacer le rendez-vous. En cas de refus, le rendez-vous initial reste en place. Le client retrouve la réponse en actualisant son espace.
 
 ## Rapports, contrats et documents
 

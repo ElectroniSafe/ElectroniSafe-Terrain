@@ -158,7 +158,7 @@ const Espace = (() => {
     function draw(message = '') {
       if (!data || !token) return;
       const s = data.site;
-      root.innerHTML = `<div class="es-head"><div class="es-shell"><strong>${h(data.company)}</strong><div class="es-row">${button('reload', 'Actualiser')}${button('close', 'Fermer')}</div></div></div>
+      root.innerHTML = `<div class="es-head" ${/^#[a-f0-9]{6}$/i.test(data.color) ? 'style="border-color:' + data.color + ';border-bottom-width:3px"' : ''}><div class="es-shell"><strong>${data.logo ? '<img class="es-logo" alt="" src="data:image/jpeg;base64,' + h(data.logo) + '">' : ''}${h(data.company)}</strong><div class="es-row">${button('reload', 'Actualiser')}${button('close', 'Fermer')}</div></div></div>
  <main class="es-shell es-area"><div class="es-intro"><small>MON ESPACE CLIENT</small><h1>${h(s.name)}</h1><p>${join(s.address, [s.zip, s.city].filter(Boolean).join(' '))}</p></div>
  <nav aria-label="Rubriques">${lines(Object.entries(sections).map(([id, label]) => `<button type="button" data-es="tab" data-id="${id}" ${tab === id ? 'aria-current="page"' : ''}>${label}</button>`))}</nav>
  <div class="es-message" role="status">${h(message)}</div>

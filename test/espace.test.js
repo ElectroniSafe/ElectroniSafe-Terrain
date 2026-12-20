@@ -179,7 +179,10 @@ test('Un créneau est proposé, recontrôlé et accepté uniquement par le respo
   await assert.rejects(send('decide', request), { status: 409 });
   await send('decide', { ...request, decision: 'decline' });
   assert.equal((await p()).visits[0].answer.status, 'declined');
-  const next = await propose(slots[1]);
+  // Le conflit a pu aussi modifier la faisabilité des trajets suivants.
+  const refreshed = await p('slots', q);
+  assert.ok(!refreshed.slots.some((v) => v.time === slots[0].time && v.date === slots[0].date));
+  const next = await propose(refreshed.slots[0]);
   await send('decide', next);
   assert.equal(s.get('jobs', id).time, next.time);
   assert.equal((await p()).visits[0].answer.status, 'approved');
@@ -308,4 +311,17 @@ test('Portail isolé, fragment supprimé, contenu échappé et fermeture à la s
   assert.match(root.innerHTML, /&lt;Titre test&gt;/);
   events.pagehide();
   assert.doesNotMatch(root.innerHTML, /Titre test/);
+});
+
+test('L’espace client tient compte des trajets et garde privés les autres arrêts', async (t) => {
+  const { s, clientId, other, issue, portal, job } = fixture(t);
+  s.update('clients', clientId, { ...s.get('clients', clientId), lat: 45.56, lng: 5.92 });
+  s.update('clients', other, { ...s.get('clients', other), lat: 48.85, lng: 2.34 });
+  const id = job();
+  job({ clientId: other, time: '10:00' });
+  const p = portal((await issue()).token);
+  const { slots } = await p('slots', { id, version: 1 });
+  assert.ok(slots.length);
+  assert(!slots.some((o) => o.date === '2099-02-02' && o.time === '11:00'));
+  assert.deepEqual(Object.keys(slots[0]).sort(), ['date', 'time']);
 });
