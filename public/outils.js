@@ -32,5 +32,8 @@ const Outils = (() => {
     () => Fabricants.open(),
     () => admin,
   );
+  register('Stocks et chargement', 'Préparer les véhicules et contrôler les quantités.', 'box', () =>
+    Stocks.open(),
+  );
   return { open, register };
 })();
