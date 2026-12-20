@@ -26,6 +26,8 @@ npm run check:links
 git diff --check
 ```
 
+Pour une modification d’écran, rejouez aussi les deux parcours en navigateur. Ils démarrent un serveur de démonstration éphémère et pilotent Google Chrome installé sur le poste, sans télécharger de navigateur : `node scripts/recette.js` pour le responsable et `node scripts/recette-mobile.js` pour le technicien hors ligne.
+
 Pour isoler un test, utilisez par exemple `node --test test/temps.test.js`. Vérifiez la suite complète sous Node.js 24 et 26. Indiquez les environnements que vous avez réellement testés.
 
 ## Conventions du projet

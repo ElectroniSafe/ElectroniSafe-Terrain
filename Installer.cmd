@@ -9,7 +9,7 @@ echo Installation locale des modules Terrain via npm...
 rem npm renomme la fenetre en "npm ci" : scripts\titre-fenetre.js garde le titre de l installation.
 set "TERRAIN_TITRE_FENETRE=ElectroniSafe Terrain - installation"
 set "NODE_OPTIONS=--require ./scripts/titre-fenetre.js %NODE_OPTIONS%"
-call npm ci --include=optional --ignore-scripts --no-fund --no-audit
+call npm ci --omit=dev --include=optional --ignore-scripts --no-fund --no-audit
 if errorlevel 1 goto failed
 node -e "require('pdfkit'); require('nodemailer'); new (require('better-sqlite3-multiple-ciphers'))(':memory:').close()"
 if errorlevel 1 goto failed

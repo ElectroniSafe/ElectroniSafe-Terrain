@@ -192,12 +192,13 @@ async function run() {
       registration: '0'.repeat(14),
       address: 'Adresse fictive',
       legal: 'Exemple sans valeur commerciale',
-      terms: 'Conditions de démonstration',
+      terms: 'Pas d’escompte. Pénalités de retard : exemple de démonstration.',
     }))
       await field(key, value);
     await submit();
     await click('new');
     await p.selectOption('#bill-form [name=clientId]', clientId);
+    await p.selectOption('#bill-form [name=buyerType]', 'pro');
     await p.selectOption('#bill-form [name=origin]', { index: 1 });
     await p.selectOption('#bill-form [name=unit]', 'minutes');
     await field('qty', '45');
