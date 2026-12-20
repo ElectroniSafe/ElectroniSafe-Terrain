@@ -38,6 +38,7 @@ function mission(id) {
  <div class="site"><h2>${esc(c.name)}</h2><p>${esc(fullAddress(c))}</p><p>${esc(c.contact)}</p>${directions(c)}</div>
  <div class="jobtop">${avatar(worker(j))}<b>${esc(worker(j)?.name)}</b><span>${j.contractId ? 'Sous contrat' : 'À la demande'}</span>${admin || (can('creer_modifier_rendez_vous') && j.status === 'planned') ? ib('reschedule:' + id, 'pencil', 'Modifier le rendez-vous') : ''}</div>
  ${j.notes || c.notes ? `<div class="note preserve">${esc([c.notes, j.notes].filter(Boolean).join('\n'))}</div>` : ''}
+ ${Bibliotheque.reader()}
  ${
    j.status === 'planned'
      ? `<div class="actions">${j.date > now() ? `<p>Démarrage disponible le ${format(j.date)}.</p>` : btn('start:' + id, 'Démarrer l’intervention', 'play', 'btn primary')}</div><h3>Équipements du site</h3>${
@@ -65,10 +66,13 @@ function mission(id) {
     null,
     'wide',
   );
+  Bibliotheque.bindReader(modal);
   if (j.status === 'active') {
     Temps.bind(j);
     Remplacements.bind($('#lines'));
+    Controles.bind($('#lines'), forSite('equipment', j.clientId), draft.lines, db.controls);
     onSubmit($('#work'), async () => saveWork(true));
+    Dictee.bind($('#work [name=summary]'));
     for (const input of $$('#work input[type=file]')) input.onchange = () => addPhotos(input);
   }
 }
@@ -82,10 +86,10 @@ function lineFor(id) {
 }
 function lineForm(e) {
   const line = lineFor(e.id);
-  return `<details class="workline" data-equip="${e.id}"${line.action || line.replacement || line.battery || line.changes?.length || line.photos.length ? ' open' : ''}>
+  return `<details class="workline" data-equip="${e.id}"${line.action || line.checks?.length || line.replacement || line.battery || line.changes?.length || line.photos.length ? ' open' : ''}>
  <summary><span class="tile blue">${icon(e.kind === 'Vidéo' ? 'cctv' : 'siren')}</span><span class="info"><b>${esc(e.name)}</b><small>${join(e.brand, e.model, e.serial, e.location)}</small><small class="repl-badge"></small></span>${icon('chevron-down')}</summary>
  ${Remplacements.dates(e)}
- ${Materiel.remplacer(e, line)}
+ ${Bibliotheque.forDevice(e)}${Materiel.remplacer(e, line)}${Controles.editor(e, line, db.controls)}
  ${field('action-' + e.id, 'Travail effectué', line.action, 'area', 'maxlength="5000"')}${Remplacements.controls(e, line, 'battery-' + e.id)}
  <div class="photos" id="photos-${e.id}">${previews(line)}</div>
  <div class="directions"><label class="btn slim">${icon('camera')}Prendre une photo<input type="file" data-id="${e.id}" accept="image/*" capture="environment" hidden></label>
@@ -93,6 +97,7 @@ function lineForm(e) {
  </details>`;
 }
 function previews(line) {
+  if ($('#work')) Controles.photos($('#work'), line);
   return line.photos
     .map(
       (src, i) =>
@@ -129,6 +134,7 @@ async function addPhotos(input) {
       if (current !== draft || !input.isConnected) return;
       if (line.photos.length >= 6) throw Error('Six photos maximum par équipement.');
       line.photos.push(src);
+      Controles.photos($('#work'), line, Number(input.dataset.checkIndex));
       $('#photos-' + id).innerHTML = previews(line);
       editing = true;
     }
@@ -159,8 +165,11 @@ async function saveWork(done = false, adding = false, sign = false) {
       ...l,
       action: form.elements['action-' + l.equipmentId].value.trim(),
       ...records.get(l.equipmentId),
+      checks: Controles.read(form, l),
     }))
-    .filter((l) => l.action || l.replacement || l.changes.length || l.photos.length);
+    .filter(
+      (l) => l.action || l.checks !== undefined || l.replacement || l.changes.length || l.photos.length,
+    );
   if (done && form.elements.autoSend?.checked)
     record.autoRecipient = can('voir_coordonnees_client') ? customer(record).email : true;
   if (done && !can('cloturer_sans_signature')) sign = true;
@@ -190,6 +199,8 @@ async function saveWork(done = false, adding = false, sign = false) {
 function report(j) {
   const snap = j.snapshot,
     c = snap.client;
+  const linked =
+    !j.archivedOn && j.lines.some((l) => l.checks?.some((c) => c.state === 'defaut' && !c.resolved));
   const title = `Rapport ${j.type === 'Installation' ? 'd’installation' : j.type === 'Maintenance' ? 'de maintenance' : 'de dépannage'}`;
   show(
     'Rapport archivé',
@@ -203,7 +214,7 @@ function report(j) {
    .map((l) => {
      const e = snap.equipment.find((e) => e.id === l.equipmentId);
      return `<div class="reportLine"><b>${esc(e?.name)}</b><p>${join(e?.brand, e?.model, e?.serial && 'N° ' + e.serial, e?.location)}</p>
-  ${Materiel.rapport(l)}
+  ${Materiel.rapport(l)}${l.checks?.length ? Controles.report(l) : ''}
   <div class="preserve">${esc(l.action)}</div>${Remplacements.details(l, format(j.date))
     .map((s) => `<b class="repl-text">${esc(s)}</b>`)
     .join('')}
@@ -218,10 +229,13 @@ function report(j) {
  ${j.next ? `<p><b>Prochaine visite recommandée le ${format(j.next)}</b></p>` : ''}
  <div id="ink"></div><div class="reportFoot">ElectroniSafe Terrain · ${db.demo ? 'Démonstration · ' : ''}Document destiné au client</div></div>
  <div id="dispatch" class="noprint"></div>
+ ${linked ? '<button id="linked-sav" class="btn slim noprint" type="button">Suivi SAV du rapport</button>' : ''}
  <div class="actions">${j.next && admin && byId('clients', j.clientId) && !j.archivedOn && !hasFollowup(j) ? btn('follow:' + j.id, 'Planifier la suite', 'calendar-plus') : ''}${can('telecharger_pdf') ? `${btn('print', 'Imprimer', 'printer')}<a class="btn primary" download href="/api/reports/${j.id}/pdf">Télécharger le PDF</a>` : ''}</div>`,
     null,
     'wide',
   );
+  if (snap.brand) Marque.decorate(modal.querySelector('.report'), j);
+  if (linked) $('#linked-sav').onclick = () => void Controles.open(j.id);
   Rapports.loadReceipt(j);
 }
 
@@ -277,9 +291,9 @@ async function missionAction(a, k, id) {
     case 'print':
       if (!can('telecharger_pdf')) return;
       await Promise.all(
-        $$('.proof img').map((img) =>
+        $$('.proof img, .report-logo').map((img) =>
           img.decode().catch(() => {
-            throw Error('Photo inaccessible. Rechargez la fiche avant impression.');
+            throw Error('Image inaccessible. Rechargez la fiche avant impression.');
           }),
         ),
       );

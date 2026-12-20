@@ -2,7 +2,7 @@
 
 [![Tests et contrôles](https://github.com/matt73200/ElectroniSafe-Terrain/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/matt73200/ElectroniSafe-Terrain/actions/workflows/ci.yml)
 
-Application web en français de gestion des interventions d’alarme et de vidéosurveillance. Une installation correspond à une entreprise. Le responsable planifie les visites. Chaque technicien retrouve ses missions et publie ses comptes rendus depuis son navigateur.
+ElectroniSafe Terrain est un logiciel conçu en France pour gérer les interventions d’alarme et de vidéosurveillance. Une installation correspond à une entreprise. Le responsable planifie les visites. Chaque technicien retrouve ses missions et publie ses comptes rendus depuis son navigateur.
 
 **Version 0.4.0, première version publique.** [Télécharger](https://github.com/matt73200/ElectroniSafe-Terrain/releases/latest). L’édition libre fonctionne sans compte éditeur ni abonnement. Les dossiers sont conservés sur le serveur de l’installateur. En France, les services de l’IGN assurent le positionnement et le calcul des trajets sans clé. Avant de saisir des adresses, consultez les [données transmises](docs/DONNEES.md).
 
@@ -17,6 +17,10 @@ Application web en français de gestion des interventions d’alarme et de vidé
 | [![Présentation d’ElectroniSafe Terrain](docs/videos/ElectroniSafe-Terrain-presentation.jpg)](docs/videos/ElectroniSafe-Terrain-presentation.mp4) | [![Installer ElectroniSafe Terrain sur Windows](docs/videos/ElectroniSafe-Terrain-installation.jpg)](docs/videos/ElectroniSafe-Terrain-installation.mp4) |
 
 Images réelles du logiciel sur des données fictives. L’installation a été filmée sur un Windows Server 2022 neuf : quelques passages coupés, attentes accélérées.
+
+## Trouver les nouvelles fonctions
+
+Depuis **Planning → Plusieurs semaines**, comparer les propositions avant de valider les affectations. Le menu **Outils métier** regroupe les stocks, les contrôles et le SAV, les abonnements SIM, les plans, les imports, les contrats, la [facturation](docs/FACTURATION.md), les [SMS](docs/SMS.md) et les accès clients. Depuis **Catalogue**, le responsable peut importer des [bibliothèques de produits](docs/BIBLIOTHEQUE.md), activer chaque référence et fournir une fiche aux techniciens. La vue **Piles & batteries** aide à [repérer les remplacements précoces](docs/SURCONSOMMATION.md). Sur téléphone, ouvrir **Plus → Outils métier**. Les [guides par fonction](docs/README.md) décrivent les réglages et les limites.
 
 ## Essayer en cinq minutes
 
@@ -34,9 +38,9 @@ Au premier double-clic sur un lanceur, Windows peut afficher « L’éditeur n�
 
 1. Extraire entièrement l’archive. Sous Windows, double-cliquer sur **Demo.cmd**. Ailleurs, ouvrir un terminal dans ce dossier et lancer `node server.js --demo`. Garder la fenêtre ouverte. L’adresse de démonstration est [127.0.0.1 sur le port 4318](http://127.0.0.1:4318).
 2. Explorer le tableau de bord. Cliquer sur un repère de la carte, une intervention ou une alerte pour ouvrir la fiche. Les graphiques montrent les volumes des sept derniers jours, des sept prochains jours ou, pour les contrats, une mesure tous les 30 jours sur six mois.
-3. Choisir **Mode démo**, puis **Emma Laurent**. Sur un petit écran, toucher les initiales en haut à droite. Ouvrir la visite du Garage du Lac, déjà en cours. Déplier un équipement, saisir une action, joindre une image de test et cocher le remplacement des piles si nécessaire.
+3. Choisir **Mode démo**, puis le profil technique affecté à la visite en cours du Garage du Lac. Sur un petit écran, toucher les initiales en haut à droite. Ouvrir la visite du Garage du Lac, déjà en cours. Déplier un équipement, saisir une action, joindre une image de test et cocher le remplacement des piles si nécessaire.
 4. Écrire une conclusion et choisir **Dans 1 an** pour la prochaine maintenance. Enregistrer pour reprendre plus tard ou cliquer sur **Signer** pour essayer la validation avec un tracé fictif. La clôture est aussi possible sans signature. Utiliser **Télécharger le PDF**. Le rapport comprend les photos jointes. Vérifier le fichier et le destinataire avant la remise.
-5. Revenir au profil administrateur **Thomas Martin**. Vérifier la dernière date des piles dans Équipements et retrouver la visite dans Rapports. Ouvrir **Interventions → À affecter**. La nouvelle maintenance attend le choix d’un intervenant et d’un créneau. Pour arrêter le serveur, utiliser Ctrl+C.
+5. Revenir au profil administrateur. Vérifier la dernière date des piles dans Équipements et retrouver la visite dans Rapports. Ouvrir **Interventions → À affecter**. La nouvelle maintenance attend le choix d’un intervenant et d’un créneau. Pour arrêter le serveur, utiliser Ctrl+C.
 
 Les exemples locaux sont fictifs, les positions de démonstration sont approximatives et les dates sont calculées au premier lancement. L’instance de démonstration autorise le changement libre de profil. **Ne jamais y saisir de données réelles ni la partager sur le réseau.** Pour recommencer avec de nouveaux exemples, lancer le mode démo avec un répertoire `TERRAIN_DATA_DIR` neuf.
 
@@ -86,7 +90,7 @@ terrain.exemple.fr {
 ```
 
 4. Sur le téléphone, ouvrir le domaine HTTPS, se connecter et vérifier la tournée. Suivre la [fiche d’essai Android et iPhone](docs/ESSAI-TELEPHONE.md). La liste s’actualise au retour au premier plan et toutes les 45 secondes hors saisie. Dans la visite, ouvrir **Itinéraire** ou **Waze** pour transmettre la destination à l’application de navigation. En production, Terrain géocode les sites français et calcule les [tournées en voiture](docs/TOURNEES.md) avec l’IGN. Consulter les [données transmises](docs/DONNEES.md) avant de renseigner des adresses.
-5. Avant le pilote, tester sur les téléphones concernés la prise de vue, la récupération après coupure et l’impression. Consulter le [guide mobile](docs/MOBILE.md) pour installer la PWA, scanner une étiquette et préparer la tournée hors ligne chiffrée. Les brouillons se synchronisent volontairement au retour du réseau. Le chronomètre, la création de matériel, la signature et la clôture nécessitent le serveur. Aucune localisation du technicien n’est collectée par Terrain.
+5. Avant le pilote, tester sur les téléphones concernés la prise de vue, la récupération après coupure et l’impression. Consulter le [guide mobile](docs/MOBILE.md) pour installer la PWA, scanner une étiquette et préparer la tournée hors ligne chiffrée. Le technicien peut ajouter et remplacer du matériel, utiliser le chronomètre, vérifier les travaux et signer sur le téléphone. Les brouillons restent sur l’appareil jusqu’à une demande d’envoi. Les clôtures confirmées sont synchronisées au retour du réseau lorsque la tournée est déverrouillée. Le serveur vérifie la version et les droits avant de produire le rapport. Aucune localisation du technicien n’est collectée par Terrain.
 
 ## Sécurité, sauvegardes et RGPD
 
@@ -96,7 +100,7 @@ Le responsable peut [exporter toutes les données de l’entreprise](docs/EXPORT
 
 Lire le [guide des données](docs/DONNEES.md) pour les commandes d’administration hors ligne, l’export ciblé, l’effacement d’un dossier et la restauration. Les nouveaux clichés des bases sur disque sont externalisés. Les nouvelles bases de production et leurs fichiers photo sont chiffrés. Une ancienne base conserve son mode de stockage jusqu’à conversion. Sécuriser le volume, les appareils et les sauvegardes. Définir les droits, les notices et les durées, vérifier les habilitations, tester la restauration et organiser une revue de sécurité avant toute ouverture externe. Activer la double authentification du responsable et contrôler le [journal des actions](docs/SECURITE.md). Voir le [guide de sécurité de la CNIL](https://www.cnil.fr/fr/guide-de-la-securite-des-donnees-personnelles).
 
-Cette version s’adresse à une petite équipe. Elle charge en mémoire la liste des dossiers autorisés, puis récupère les photographies à la demande. Elle ne fournit ni service de facturation, ni sauvegarde planifiée, ni certification de conformité.
+Cette version s’adresse à une petite équipe. Elle charge en mémoire la liste des dossiers autorisés, puis récupère les photographies à la demande. Elle produit des factures et avoirs PDF. Les transmissions électroniques réglementées, la comptabilité et la sauvegarde planifiée ne sont pas incluses. Aucune certification de conformité n’est revendiquée.
 
 **Même logiciel en hébergement et chez vous.** Terrain Libre inclut les comptes techniciens sans plafond et l’envoi automatique des rapports avec un relais SMTP. Le responsable doit autoriser l’envoi site par site. La [licence de services](docs/LICENCE-PRO.md) concerne uniquement la cartographie européenne hébergée par ElectroniSafe, encore en préparation.
 

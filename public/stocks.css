@@ -1,0 +1,125 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+#st-root {
+  container-type: inline-size;
+  min-width: 0;
+}
+#st-root [hidden] {
+  display: none;
+}
+#st-root .field {
+  min-width: 0;
+  margin: 0;
+}
+#st-root input,
+#st-root select {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+#st-root h3 {
+  margin: 18px 0 8px;
+}
+#st-root .btn {
+  white-space: normal;
+}
+#st-root small {
+  color: var(--sub);
+  display: block;
+  margin: 4px 0 3px;
+  line-height: 1.55;
+}
+#st-root .st-bar,
+#st-root .st-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#st-root .st-bar {
+  margin: 16px 0;
+}
+#st-root .st-bar h3 {
+  margin: 0 auto 0 0;
+}
+#st-root .st-row {
+  padding: 12px 0;
+  justify-content: space-between;
+  border-top: 1px solid var(--stroke);
+  overflow-wrap: anywhere;
+}
+#st-root .st-row > div:first-child {
+  flex: 1;
+  min-width: 130px;
+}
+#st-root .st-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin: 12px 0 16px;
+}
+#st-root .span {
+  grid-column: 1/-1;
+}
+#st-root details {
+  padding: 10px 0;
+  color: var(--sub);
+}
+#st-root summary {
+  color: var(--mint);
+  cursor: pointer;
+}
+#st-root .st-note {
+  color: var(--sub);
+}
+#st-root .st-warn {
+  color: #ffd096;
+  overflow-wrap: anywhere;
+}
+#st-root .st-line .field {
+  max-width: 106px;
+}
+#st-root .st-card {
+  padding: 14px;
+  border: 1px solid var(--stroke);
+  border-radius: 13px;
+  margin: 10px 0;
+}
+#st-root .st-card h3 {
+  margin-top: 0;
+}
+@container (max-width:500px) {
+  #st-root .st-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #st-root .st-bar {
+    gap: 6px;
+  }
+  #st-root .st-bar button {
+    flex: 1 0 42%;
+  }
+  #st-root .st-bar h3 {
+    flex-basis: 100%;
+  }
+  #st-root .st-row {
+    align-items: flex-start;
+  }
+}
+.st-price,
+.st-device {
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--stroke);
+}
+.st-price {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+}
+.st-device .st-grid {
+  align-items: end;
+}
+#st-root .st-price .badge,
+#st-root .st-device .badge {
+  margin-top: 4px;
+}

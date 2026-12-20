@@ -72,6 +72,7 @@ const TerrainTour = (() => {
               'id',
               'version',
               'name',
+              'catalogId',
               'brand',
               'location',
               'model',
@@ -96,10 +97,10 @@ const TerrainTour = (() => {
               'next',
               'notes',
             ]),
-            // Le serveur conserve le détail du remplacement. Le téléphone
-            // garde seulement un repère pour exclure l'appareil des lots.
+            // Le serveur complète ce repère par le seul libellé du rapport
+            // après avoir vérifié les droits sur cet échange.
             lines: job.lines.map((line) => {
-              const copy = select(line, ['equipmentId', 'action', 'photos', 'battery', 'changes']);
+              const copy = select(line, ['equipmentId', 'action', 'photos', 'battery', 'changes', 'checks']);
               if (line.replacement) copy.replacement = { description: 'Remplacement prévu' };
               return copy;
             }),
@@ -119,9 +120,141 @@ const TerrainTour = (() => {
       }),
     };
   }
+
+  const jpegPrefix = 'data:image/jpeg;base64,';
+  const storedPhoto = /^\/api\/photos\/[A-Za-z0-9_-]{1,80}$/;
+
+  // Le canevas peut ajouter un profil ICC (APP2). Aligner l’image relue et
+  // signée sur le JPEG que lib/photos.decode conservera sans métadonnées.
+  // Le flux de pixels reste intact, sans deuxième compression.
+  function reportPhoto(src) {
+    if (!src.startsWith(jpegPrefix)) return src;
+    const raw = atob(src.slice(jpegPrefix.length));
+    const invalid = 'Photo JPEG illisible. Reprenez le cliché.';
+    if (raw.slice(0, 2) !== '\xff\xd8' || raw.slice(-2) !== '\xff\xd9') throw Error(invalid);
+    const parts = [];
+    let start = 0,
+      offset = 2;
+    while (offset + 4 <= raw.length) {
+      if (raw.charCodeAt(offset) !== 255) throw Error(invalid);
+      const marker = raw.charCodeAt(offset + 1);
+      const size = raw.charCodeAt(offset + 2) * 256 + raw.charCodeAt(offset + 3);
+      const end = offset + 2 + size;
+      if (size < 2 || end > raw.length) throw Error(invalid);
+      if (marker === 0xda) return start ? jpegPrefix + btoa(parts.join('') + raw.slice(start)) : src;
+      if (marker === 0xfe || (marker >= 0xe1 && marker <= 0xef)) {
+        parts.push(raw.slice(start, offset));
+        start = end;
+      }
+      offset = end;
+    }
+    throw Error(invalid);
+  }
+
+  function photoSource(item, ref) {
+    if (typeof ref !== 'string') return '';
+    if (ref.startsWith(jpegPrefix)) return reportPhoto(ref);
+    return storedPhoto.test(ref) && item.proofs?.[ref]?.startsWith(jpegPrefix) ? item.proofs[ref] : '';
+  }
+  async function collectProofs(data, read) {
+    // L’image reste chiffrée avec la visite. La ligne garde son URL d’origine
+    // et la synchronisation ne transporte jamais les octets déjà archivés.
+    for (const item of data.items) {
+      const proofs = {};
+      for (const line of item.job.lines)
+        for (const ref of line.photos) {
+          if (!storedPhoto.test(ref) || Object.hasOwn(proofs, ref))
+            throw Error('Référence de photo invalide dans cette tournée.');
+          const bytes = await read(ref);
+          if (
+            !(bytes instanceof Uint8Array) ||
+            bytes.length < 4 ||
+            bytes.length > 2 * 1024 * 1024 ||
+            bytes[0] !== 255 ||
+            bytes[1] !== 216 ||
+            bytes.at(-2) !== 255 ||
+            bytes.at(-1) !== 217
+          )
+            throw Error('Photo de la visite illisible. Recommencez le téléchargement.');
+          let raw = '';
+          for (let i = 0; i < bytes.length; i += 32768)
+            raw += String.fromCharCode(...bytes.subarray(i, i + 32768));
+          proofs[ref] = jpegPrefix + btoa(raw);
+        }
+      if (Object.keys(proofs).length) item.proofs = proofs;
+    }
+  }
+  function preparedExchange(data) {
+    return data.items.some((i) => i.job.lines.some((l) => l.replacement?.prepared));
+  }
+  function description(old, next, reason) {
+    const describe = (e) =>
+      [e.name, e.brand, e.model, e.serial && 'n° ' + e.serial].filter(Boolean).join(' ');
+    const zone = old.location ? ' (' + old.location + ')' : '';
+    const moved = next.location && old.location !== next.location ? ' (' + next.location + ')' : '';
+    return `Remplacement de « ${describe(old)} »${zone} par « ${describe(next)} »${moved}.\nMotif du retrait — ${reason}`;
+  }
+  // Comparer les travaux visibles, sans prix ni identifiants internes. Les
+  // références locales sont remplacées par des identifiants serveur à la pose.
+  function reviewContent(job, site, equipment, elapsed, photos) {
+    const text = (value) => (value || '').trim();
+    return [
+      job.id,
+      site.name,
+      site.address,
+      site.zip,
+      site.city,
+      job.type,
+      job.date,
+      job.time,
+      elapsed || 0,
+      text(job.summary),
+      job.next || '',
+      job.lines.map((l, i) => {
+        const e = equipment.find((device) => device.id === l.equipmentId);
+        if (!e) throw Error('Un appareil de la visite est introuvable.');
+        return [
+          ...[e.name, e.brand, e.model, e.serial, e.location].map(text),
+          text(l.action),
+          text(l.replacement?.description),
+          !!l.battery,
+          (l.changes || []).map((c) => [c.kind, text(c.ref).replace(/\s+/g, ' '), c.qty]),
+          (l.checks || []).map((c) => [c.label, c.state, text(c.note), !!c.resolved, c.photo || 0]),
+          photos[i],
+        ];
+      }),
+    ];
+  }
+  async function reviewDigest(item) {
+    if (item.reviewBlocked)
+      throw Error('Cette clôture nécessite les droits du responsable. Le brouillon reste disponible.');
+    const photos = [];
+    for (const line of item.job.lines) {
+      if (line.replacement && !line.replacement.local && !line.replacement.prepared)
+        throw Error('Téléchargez une nouvelle tournée pour vérifier ce remplacement.');
+      const hashes = [];
+      for (const ref of line.photos) {
+        const src = photoSource(item, ref);
+        if (!src)
+          throw Error('Photo manquante dans le coffre. Téléchargez une nouvelle tournée pour la relire.');
+        hashes.push(await hash(src));
+      }
+      photos.push(hashes);
+    }
+    const timer = clock(item.clock, item.events || []);
+    if (timer.state === 'running') throw Error('Arrêtez ou mettez en pause le chronomètre.');
+    return hash(reviewContent(item.job, item.site, item.equipment, timer.elapsedMs, photos));
+  }
+  async function hash(value) {
+    const digest = await crypto.subtle.digest('SHA-256', bytes.encode(JSON.stringify(value)));
+    return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('');
+  }
+
   function checkOwner(data, state) {
     if (!authorized(state) || state.me.id !== data.owner || state.demo !== data.demo)
       throw Error('Reconnectez-vous au compte technicien qui a préparé cette tournée.');
+    if (preparedExchange(data) && !state.me.rights?.remplacer_materiel)
+      throw Error('Droit de remplacement retiré. La tournée reste verrouillée.');
     if (hasContacts(data) && !state.me.rights?.voir_coordonnees_client)
       throw Error('Accès aux coordonnées retiré. La tournée reste verrouillée.');
   }
@@ -137,22 +270,32 @@ const TerrainTour = (() => {
     );
     return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('');
   }
+  async function acknowledgement(item) {
+    if (!item.ticket || !item.finish) return null;
+    const digest = await crypto.subtle.digest('SHA-256', bytes.encode(JSON.stringify(bundle(item))));
+    return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('');
+  }
   async function scope(data, salt) {
     return {
       owner: await fingerprint(salt, data.owner, data.demo),
       contacts: hasContacts(data),
+      exchanges: preparedExchange(data),
+      receipts: await Promise.all(data.items.map(acknowledgement)),
       jobs: await Promise.all(data.items.map(({ job, site }) => fingerprint(salt, job.id, site.id))),
     };
   }
-  async function permitted(record, state) {
+  async function permitted(record, state, accepted = []) {
     const { scope: saved, salt } = record;
     if (!saved || !authorized(state) || (saved.contacts && !state.me.rights?.voir_coordonnees_client))
       return false;
+    if (saved.exchanges && !state.me.rights?.remplacer_materiel) return false;
     if (saved.owner !== (await fingerprint(salt, state.me.id, state.demo))) return false;
     const active = new Set(
       await Promise.all(candidates(state).map((job) => fingerprint(salt, job.id, job.clientId))),
     );
-    return saved.jobs.every((id) => active.has(id));
+    return saved.jobs.every(
+      (id, i) => active.has(id) || (saved.receipts?.[i] && accepted.includes(saved.receipts[i])),
+    );
   }
   function upload(data, item, state) {
     checkOwner(data, state);
@@ -196,11 +339,54 @@ const TerrainTour = (() => {
       offlineActor: data.owner,
       summary: item.job.summary,
       next: item.job.next,
-      lines: item.job.lines.map((l) => select(l, ['equipmentId', 'action', 'photos', 'battery', 'changes'])),
+      lines: item.job.lines.map((l) =>
+        select(l, ['equipmentId', 'action', 'photos', 'battery', 'changes', 'checks']),
+      ),
     };
     if (bytes.encode(JSON.stringify(payload)).length > 15 * 1024 * 1024)
       throw Error('Retirez quelques photos pour passer sous la limite de 15 Mio.');
     return payload;
+  }
+  function clock(base, events) {
+    const timer = base
+      ? select(base, ['state', 'elapsedMs', 'runningSince'])
+      : { state: 'idle', elapsedMs: 0, runningSince: null };
+    for (const { op, at } of events) {
+      const { state, runningSince } = timer;
+      if ((op === 'start' && state === 'idle') || (op === 'resume' && state === 'paused')) {
+        timer.runningSince = at;
+        timer.state = 'running';
+      } else if (
+        (op === 'pause' && state === 'running') ||
+        (op === 'stop' && ['running', 'paused'].includes(state))
+      ) {
+        if (state === 'running') {
+          if (at < runningSince) throw Error('Heure du chronomètre incohérente.');
+          timer.elapsedMs += at - runningSince;
+        }
+        timer.runningSince = null;
+        timer.state = op === 'stop' ? 'stopped' : 'paused';
+      } else throw Error('Commande du chronomètre incohérente.');
+    }
+    return timer;
+  }
+  function bundle(item) {
+    if (!item.dirty || item.pendingPower) throw Error('Complétez le brouillon avant la synchronisation.');
+    const body = {
+      ticket: item.ticket,
+      id: item.job.id,
+      summary: item.job.summary,
+      next: item.job.next,
+      lines: item.job.lines.map((l) =>
+        select(l, ['equipmentId', 'action', 'photos', 'battery', 'changes', 'checks']),
+      ),
+      pending: item.pending || [],
+      events: item.events || [],
+      finish: item.finish || null,
+    };
+    if (bytes.encode(JSON.stringify(body)).length > 15 * 1024 * 1024)
+      throw Error('Retirez quelques photos pour passer sous la limite de 15 Mio.');
+    return body;
   }
   function cleanSerial(raw) {
     // Un QR peut aussi contenir un lien d’activation, un mot de passe Wi-Fi ou
@@ -251,7 +437,15 @@ const TerrainTour = (() => {
     candidates,
     checkOwner,
     upload,
+    clock,
+    bundle,
     cleanSerial,
+    collectProofs,
+    photoSource,
+    reportPhoto,
+    reviewDigest,
+    reviewContent,
+    description,
     readLabel,
     authorized,
     scope,
@@ -355,6 +549,7 @@ if (typeof window !== 'undefined')
       if (cryptoKey) timeout = setTimeout(lock, 5 * 60 * 1000);
     }
     function clear() {
+      clearTimeout(retryTimer);
       clearTimeout(timeout);
       data = cryptoKey = record = selected = null;
       touched = false;
@@ -378,6 +573,9 @@ if (typeof window !== 'undefined')
         if (type === 'lock') void suspend();
       };
     // Traiter les contrôles dans l'ordre des réponses reçues.
+    // Si la réponse à une clôture s’est perdue, l’intervention sort du
+    // planning. Vérifier son empreinte avant de bloquer les autres visites.
+    const acknowledged = new WeakMap();
     let checking = Promise.resolve();
     function refresh(state) {
       if (!serviceAvailable || !window.indexedDB) return;
@@ -386,12 +584,19 @@ if (typeof window !== 'undefined')
         .then(async () => {
           let saved = await storage();
           if (!saved) return;
-          const allowed = await TerrainTour.permitted(saved, state);
+          let allowed = await TerrainTour.permitted(saved, state);
+          const receipts = saved.scope?.receipts?.filter(Boolean);
+          if (!allowed && receipts?.length && TerrainTour.authorized(state)) {
+            const response = await request('tournee/sync', { receipts });
+            acknowledged.set(state, response.accepted);
+            allowed = await TerrainTour.permitted(saved, state, response.accepted);
+          }
           if (!allowed && data) await suspend();
           if (!!saved.blocked === !allowed) return;
           // Une sauvegarde de brouillon ou une autre fenêtre a pu changer la révision.
           saved = await storage();
-          if (!saved || allowed !== (await TerrainTour.permitted(saved, state))) return;
+          if (!saved || allowed !== (await TerrainTour.permitted(saved, state, acknowledged.get(state))))
+            return;
           const next = { ...saved, blocked: !allowed, rev: crypto.randomUUID() };
           await storage(next, saved.rev);
           if (!allowed) channel?.postMessage('lock');
@@ -500,7 +705,7 @@ if (typeof window !== 'undefined')
             !d
               ? '<p>Aucune intervention ouverte.</p>'
               : `
-      <p>Une journée sur cet appareil. Sites, consignes, équipements et brouillons seront chiffrés. Les anciennes photos restent sur le serveur.</p>
+      <p>Une journée sur cet appareil. Sites, consignes, équipements et brouillons seront chiffrés. Les photos déjà jointes à ces visites seront téléchargées dans le coffre.</p>
       <label class="field"><span>Jour de la tournée</span><select id="tour-date">${dates.map((s) => `<option value="${s}" ${s === d ? 'selected' : ''}>${longDate(s)}</option>`).join('')}</select></label>
       ${pass}
       <label class="field"><span>Confirmer la phrase secrète</span><input id="again" type="password" maxlength="256" autocomplete="new-password" /></label>
@@ -543,11 +748,31 @@ if (typeof window !== 'undefined')
       if (!techSession()) throw Error(revoked);
       const tour = await request('tournee?day=' + encodeURIComponent(tourDay));
       TerrainTour.checkOwner(tour, db);
+      tour.downloaded = Date.now();
+      await TerrainTour.collectProofs(tour, async (ref) => {
+        if (!dialog.open || !techSession()) throw Error(revoked);
+        const response = await fetch(ref, {
+          cache: 'no-store',
+          redirect: 'error',
+          credentials: 'same-origin',
+        });
+        if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'image/jpeg')
+          throw Error('Téléchargement des photos interrompu. Aucune tournée enregistrée.');
+        return new Uint8Array(await response.arrayBuffer());
+      });
+      const fresh = await request('state');
+      TerrainTour.checkOwner(tour, fresh);
+      for (const item of tour.items) {
+        const job = TerrainTour.candidates(fresh).find((x) => x.id === item.job.id);
+        const site = fresh.clients.find((x) => x.id === item.site.id);
+        if (!job || job.version !== item.job.version || site?.version !== item.site.version)
+          throw Error('Le dossier a changé pendant le téléchargement. Recommencez la préparation.');
+      }
       const salt = TerrainTour.random(16);
       const key = await TerrainTour.derive(pass, salt);
       const sealed = await TerrainTour.seal(tour, key, salt);
       sealed.scope = await TerrainTour.scope(tour, salt);
-      if (!dialog.open || !(await TerrainTour.permitted(sealed, db))) throw Error(revoked);
+      if (!dialog.open || !(await TerrainTour.permitted(sealed, fresh))) throw Error(revoked);
       await storage(sealed, undefined);
       cryptoKey = key;
       record = sealed;
@@ -582,7 +807,7 @@ if (typeof window !== 'undefined')
       }
       if (known) {
         TerrainTour.checkOwner(opened.data, known);
-        if (!(await TerrainTour.permitted(saved, known))) throw Error(revoked);
+        if (!(await TerrainTour.permitted(saved, known, acknowledged.get(known)))) throw Error(revoked);
       }
       await checking;
       const latest = await storage();
@@ -591,7 +816,25 @@ if (typeof window !== 'undefined')
       record = latest;
       data = opened.data;
       cryptoKey = opened.key;
+      const accepted = acknowledged.get(known);
+      if (accepted?.length) {
+        const verified = await TerrainTour.scope(data, saved.salt);
+        const items = data.items.filter((item, i) => !accepted.includes(verified.receipts[i]));
+        if (!items.length) {
+          await storage(null, record.rev);
+          clear();
+          return panel(
+            'Synchronisation terminée',
+            '<p>Clôture déjà enregistrée. Copie locale supprimée.</p>' +
+              button('exit', 'Retour au planning', 'btn primary'),
+          );
+        }
+        const updated = { ...data, items };
+        await replace(updated);
+        data = updated;
+      }
       list();
+      await flush();
     }
     function list(note = '') {
       selected = null;
@@ -606,10 +849,10 @@ if (typeof window !== 'undefined')
         (item, i) => `<section class="tour-row">
     <button type="button" class="row" data-tour="edit" data-n="${i}"><strong>${esc(item.job.time)}</strong>
     <span class="info"><b>${esc(item.site.name)}</b><small>${join(item.job.type, item.site.city)}</small></span>${icon('chevron-right')}</button>
-    ${item.pendingPower ? '<p>Rouvrez la visite pour compléter les remplacements.</p>' : item.dirty ? `<button type="button" class="btn slim" data-tour="sync" data-n="${i}">${icon('arrow-up-right', 16)} Synchroniser le brouillon</button>` : ''}</section>`,
+    ${item.finish ? `<p>Clôture en attente · ${item.finish.signature ? 'signée' : 'sans signature'}</p><button class="btn slim" data-tour="sync" data-n="${i}">Réessayer la synchronisation</button>` : item.pendingPower ? '<p>Rouvrez la visite pour compléter les remplacements.</p>' : item.dirty ? `<button type="button" class="btn slim" data-tour="sync" data-n="${i}">${icon('arrow-up-right', 16)} Synchroniser le brouillon</button>` : ''}</section>`,
       )
       .join('')}
-    <p>Seuls les brouillons choisis seront envoyés. Terminez et signez l’intervention en ligne. Le chronomètre se commande en ligne et continue de tourner s’il a déjà été lancé.</p>
+    <p>Les clôtures confirmées se synchronisent au retour du réseau. Laissez cette liste ouverte ou déverrouillez à nouveau la tournée. Les brouillons restent sur ce téléphone jusqu’à votre demande.</p>
     <div class="directions">${button('remove', 'Effacer cette tournée', 'link tour-remove')}</div>`,
       );
     }
@@ -619,10 +862,167 @@ if (typeof window !== 'undefined')
         .map((src, i) =>
           src.startsWith('data:image/jpeg;base64,')
             ? `<span><img src="${esc(src)}" alt="Photo ${i + 1}"><button type="button" class="ib" data-tour="delete" data-n="${n}" data-photo="${i}" aria-label="Retirer la photo">${icon('x')}</button></span>`
-            : `<small>Photo ${i + 1} conservée sur le serveur.</small>`,
+            : TerrainTour.photoSource(selected, src)
+              ? `<span><img data-existing-photo src="${esc(TerrainTour.photoSource(selected, src))}" alt="Photo ${i + 1} déjà enregistrée"></span>`
+              : `<small>Photo ${i + 1} conservée sur le serveur.</small>`,
         )
         .join('');
     }
+
+    const localTime = () => Math.round(data.created + Date.now() - data.downloaded);
+    const localClock = (item) => TerrainTour.clock(item.clock, item.events || []);
+    function readClock(item) {
+      const t = localClock(item);
+      const seconds = Math.floor(
+        (t.elapsedMs + (t.state === 'running' ? Math.max(0, localTime() - t.runningSince) : 0)) / 1000,
+      );
+      return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+        .map((n) => String(n).padStart(2, '0'))
+        .join(':');
+    }
+    function timerTools(item) {
+      if (!item.ticket) return '';
+      const status = localClock(item).state;
+      return `<section class="vault"><div class="tour-heading"><strong>Chronomètre</strong><output id="local-time">${readClock(item)}</output></div>
+    <div class="directions">${status === 'idle' ? button('start', 'Démarrer', 'btn primary') : status === 'stopped' ? '<b>Arrêté</b>' : (status === 'running' ? button('pause', 'Pause') : button('resume', 'Reprendre')) + button('stop', 'Arrêter')}</div>
+    <small>Temps déclaré hors connexion. Le serveur vérifiera les heures à la synchronisation.</small></section>`;
+    }
+    setInterval(() => {
+      const output = el('#local-time');
+      if (selected && output) output.textContent = readClock(selected);
+    }, 1000);
+    function deviceTools(item) {
+      const c = data.capabilities;
+      if (!item.ticket || (!c.add && !c.replace)) return '';
+      const old = c.replace
+        ? item.equipment.filter((e, i) => !e.local && !item.job.lines[i].replacement)
+        : [];
+      if (!old.length && !c.add) return '';
+      return `<details class="vault mobile-extras"><summary>${c.add && c.replace ? 'Ajouter ou remplacer' : c.add ? 'Ajouter' : 'Remplacer'} un appareil</summary>
+      <form id="mobile-device" autocomplete="off">
+      <label class="field"><span>Opération</span><select name="oldId">
+      ${c.add ? '<option value="">Installer un appareil</option>' : ''}
+      ${old.map((e) => `<option value="${esc(e.id)}">Remplacer · ${join(e.name, e.serial, e.location)}</option>`).join('')}</select></label>
+      ${field('reason', 'Motif du retrait', '', 'text', 'maxlength="250"')}
+      <label class="field"><span>Nouveau matériel</span><select name="catalogId"><option value="">Saisie manuelle</option>
+      ${data.catalog
+        .filter(Bibliotheque.active)
+        .map((e) => `<option value="${esc(e.id)}">${join(e.name, e.brand, e.model)}</option>`)
+        .join('')}</select></label>
+      <div id="mobile-sheet"></div><div id="mobile-manual"><label class="field"><span>Famille</span><select name="kind"><option>Alarme</option><option>Vidéo</option><option>Autre</option></select></label>
+      ${field('deviceName', 'Nom du matériel', '', 'text', 'maxlength="180"')}${field('brand', 'Marque', '', 'text', 'maxlength="180"')}${field('model', 'Référence', '', 'text', 'maxlength="180"')}</div>
+      ${field('serial', 'N° de série', '', 'text', 'maxlength="180"')}${field('location', 'Lieu d’installation', '', 'text', 'maxlength="350"')}
+      ${button('add-device', 'Inscrire dans le brouillon', 'btn primary')}</form></details>
+      `;
+    }
+    function bindDevice() {
+      const form = el('#mobile-device');
+      if (!form) return;
+      const f = form.elements;
+      form.onsubmit = (e) => e.preventDefault();
+      f.oldId.onchange = () => {
+        const old = selected.equipment.find((e) => e.id === f.oldId.value);
+        f.reason.closest('label').hidden = !old;
+        f.location.value = old?.location || '';
+      };
+      f.catalogId.onchange = () => {
+        const model = data.catalog.find((e) => e.id === f.catalogId.value);
+        el('#mobile-manual').hidden = !!model;
+        el('#mobile-sheet').innerHTML = Bibliotheque.details(model, true);
+        f.brand.value = model?.brand || '';
+        f.brand.dispatchEvent(new Event('input'));
+      };
+      f.oldId.onchange();
+      serial(form);
+    }
+    function addDevice(item) {
+      const form = el('#mobile-device');
+      const value = (name) => form.elements[name].value.trim();
+      const oldId = value('oldId'),
+        catalogId = value('catalogId'),
+        serial = value('serial'),
+        reason = value('reason');
+      const model = data.catalog.find((e) => e.id === catalogId && Bibliotheque.active(e));
+      if (catalogId && !model) throw Error('Modèle désactivé pour la pose.');
+      const device = {
+        localId: crypto.randomUUID(),
+        oldId,
+        catalogId,
+        catalogVersion: model?.version,
+        serial,
+        location: value('location'),
+        reason: oldId ? reason : '',
+        name: model?.name || value('deviceName'),
+        brand: model?.brand || value('brand'),
+        model: model?.model || value('model'),
+        kind: model?.kind || value('kind'),
+      };
+      if (!device.name || (!reason && oldId) || !serial)
+        throw Error('Renseignez le matériel, son numéro de série et le motif en cas de remplacement.');
+      if (
+        [...item.equipment, ...item.pending].some(
+          (e) => e.serial?.trim().toLowerCase() === serial.toLowerCase(),
+        )
+      )
+        throw Error('Ce numéro figure déjà sur ce site.');
+      if (oldId) {
+        let line = item.job.lines.find((l) => l.equipmentId === oldId);
+        if (!line) {
+          line = { equipmentId: oldId, action: '', photos: [], changes: [], battery: false };
+          item.job.lines.push(line);
+        }
+        line.replacement = {
+          description: TerrainTour.description(
+            item.equipment.find((e) => e.id === oldId),
+            device,
+            reason,
+          ),
+          local: true,
+        };
+      } else {
+        item.equipment.push({ ...device, power: model?.power || [], id: device.localId, local: true });
+        item.job.lines.push({
+          equipmentId: device.localId,
+          action: 'Installation du matériel.',
+          photos: [],
+          changes: [],
+          battery: false,
+        });
+      }
+      item.pending.push(device);
+    }
+    async function alter(action, index) {
+      if (
+        action === 'undo-device' &&
+        !confirm('Retirer cette opération du brouillon ? Les photos d’un nouvel appareil seront supprimées.')
+      )
+        return;
+      if (action === 'stop' && !confirm('Arrêter définitivement le chronomètre de cette intervention ?'))
+        return;
+      const position = data.items.findIndex((i) => i.job.id === selected.job.id);
+      await save(false, (item) => {
+        item.pending ??= [];
+        if (action === 'add-device') addDevice(item);
+        else if (action === 'undo-device') {
+          const [device] = item.pending.splice(index, 1);
+          if (device.oldId) delete item.job.lines.find((l) => l.equipmentId === device.oldId).replacement;
+          else {
+            item.job.lines = item.job.lines.filter((l) => l.equipmentId !== device.localId);
+            item.equipment = item.equipment.filter((e) => e.id !== device.localId);
+          }
+        } else {
+          if (
+            ['start', 'resume'].includes(action) &&
+            data.items.some((e) => e.job.id !== item.job.id && localClock(e).state === 'running')
+          )
+            throw Error('Mettez en pause le chronomètre de l’autre intervention.');
+          (item.events ??= []).push({ op: action, at: localTime() });
+          localClock(item);
+        }
+      });
+      editCopy(position);
+    }
+
     function editCopy(n) {
       const item = structuredClone(data.items[n]);
       selected = item;
@@ -642,7 +1042,10 @@ if (typeof window !== 'undefined')
         'Brouillon local',
         `<div class="site"><h2>${esc(site.name)}</h2><p>${esc(fullAddress(site))}<br>${join(site.contact, site.phone)}</p><b>${join(job.time, job.type)}</b></div>
     ${job.notes || site.notes ? `<p class="preserve">${esc([site.notes, job.notes].filter(Boolean).join('\n'))}</p>` : ''}
-    <h3>Travaux par équipement</h3>
+    ${timerTools(item)}
+    ${Bibliotheque.reader(data.catalog || data.catalogSheets || [])}<h3>Travaux par équipement</h3>
+    ${deviceTools(item)}
+    ${(item.pending || []).map((d, i) => `<div class="tour-row"><p>${join(d.oldId ? 'Remplacement' : 'Installation', d.name, d.serial, d.location)}</p><button class="link" data-tour="undo-device" data-n="${i}">Annuler cette opération</button></div>`).join('')}
     ${
       equipment.some((e) => e.serial)
         ? `<label class="btn slim">${icon('camera', 16)} Trouver par QR ou code-barres<input type="file" accept="image/*" capture="environment" data-find hidden></label>
@@ -654,10 +1057,10 @@ if (typeof window !== 'undefined')
     ${equipment
       .map((e, i) => {
         const l = job.lines[i];
-        return `<details class="workline" ${l.action || l.replacement || l.photos.length || l.battery || l.changes?.length ? 'open' : ''}>
+        return `<details class="workline" ${l.action || l.checks?.length || l.replacement || l.photos.length || l.battery || l.changes?.length ? 'open' : ''}>
         <summary><span class="info"><b>${esc(e.name)}</b><small>${join(e.brand, e.model, e.serial, e.location)}</small><small class="repl-badge"></small></span>${icon('chevron-down')}</summary>
         ${Remplacements.dates(e)}
-        ${Materiel.rapport(l)}
+        ${Bibliotheque.forDevice(e, data.catalog || data.catalogSheets || [], true)}${Materiel.rapport(l)}${Controles.editor(e, l, data.controls)}
         ${field('offline-' + i, 'Travail effectué', l.action, 'area', 'maxlength="5000"')}${Remplacements.controls(e, l, 'cell-' + i)}
         <div class="photos" id="localphotos-${i}">${previewsFor(i)}</div>
         <div class="directions"><label class="btn slim">${icon('camera')}Photo<input type="file" accept="image/*" capture="environment" data-n="${i}" hidden></label>
@@ -666,10 +1069,14 @@ if (typeof window !== 'undefined')
       .join('')}
     ${field('local-summary', 'Conclusion', job.summary, 'area', 'maxlength="10000"')}
     ${field('local-next', 'Prochaine maintenance souhaitée', job.next, 'date', `min="${shift(job.date, 1)}"`)}
-    <div class="actions sticky">${button('save', 'Enregistrer sur ce téléphone', 'btn primary')}</div>`,
+    <div class="actions sticky">${button('save', 'Enregistrer sur ce téléphone')}${item.ticket ? button('review', 'Vérifier et signer', 'btn primary') : ''}</div>`,
         true,
       );
       Remplacements.bind(el('.inside'));
+      Controles.bind(dialog, equipment, job.lines, data.controls, true);
+      Dictee.bind(el('[name=local-summary]'));
+      Bibliotheque.bindReader(dialog, data.catalog || data.catalogSheets || [], true);
+      bindDevice();
     }
     async function findEquipment(input) {
       if (!input.files.length) return;
@@ -709,9 +1116,10 @@ if (typeof window !== 'undefined')
       try {
         for (const f of input.files) {
           if (target.length >= 6) throw Error('Six photos maximum par référence.');
-          const image = await convertPhoto(f);
+          const image = TerrainTour.reportPhoto(await convertPhoto(f));
           if (!input.isConnected) return;
           target.push(image);
+          Controles.photos(dialog, selected.job.lines[n], Number(input.dataset.checkIndex));
           touched = true;
           el('#localphotos-' + n).innerHTML = previewsFor(n);
         }
@@ -728,7 +1136,7 @@ if (typeof window !== 'undefined')
       await storage(encrypted, record.rev);
       record = encrypted;
     }
-    async function save(render = true) {
+    async function save(render = true, transform) {
       const item = structuredClone(selected);
       const next = el('[name=local-next]');
       if (!next.checkValidity()) throw Error('La prochaine date doit suivre celle de la visite.');
@@ -742,8 +1150,18 @@ if (typeof window !== 'undefined')
           ...l,
           action: el(`[name=offline-${i}]`).value.trim(),
           ...records.get(l.equipmentId),
+          checks: Controles.read(dialog, l),
         }))
-        .filter((l) => l.action || l.replacement || l.changes.length || l.photos.length);
+        .filter(
+          (l) =>
+            l.action ||
+            l.replacement ||
+            l.changes.length ||
+            l.checks !== undefined ||
+            l.photos.length ||
+            item.pending?.some((d) => !d.oldId && d.localId === l.equipmentId),
+        );
+      if (transform) transform(item);
       if (new TextEncoder().encode(JSON.stringify(item.job)).length > 14 * 1024 * 1024)
         throw Error('Ce brouillon dépasse 14 Mio. Retirez quelques photos.');
       item.dirty = true;
@@ -752,10 +1170,191 @@ if (typeof window !== 'undefined')
       data = updated;
       if (render) list('Brouillon chiffré sur cet appareil. Synchronisez-le au retour du réseau.');
     }
+
+    function signature(canvas) {
+      const context = canvas.getContext('2d');
+      context.lineWidth = 3;
+      context.strokeStyle = '#102341';
+      context.lineCap = 'round';
+      const strokes = [];
+      let active = null,
+        count = 0;
+      function point(event) {
+        const box = canvas.getBoundingClientRect();
+        return [
+          Math.round(Math.max(0, Math.min(800, (800 * (event.clientX - box.left)) / box.width))),
+          Math.round(Math.max(0, Math.min(240, (240 * (event.clientY - box.top)) / box.height))),
+        ];
+      }
+      canvas.onpointerdown = (e) => {
+        if (active !== null || strokes.length >= 100 || count >= 5999) return;
+        renew();
+        canvas.setPointerCapture(e.pointerId);
+        active = e.pointerId;
+        strokes.push([point(e)]);
+        count++;
+      };
+      canvas.onpointermove = (e) => {
+        if (e.pointerId !== active || count >= 6000) return;
+        const line = strokes.at(-1),
+          p = point(e);
+        context.beginPath();
+        context.moveTo(...line.at(-1));
+        context.lineTo(...p);
+        context.stroke();
+        line.push(p);
+        count++;
+      };
+      canvas.onlostpointercapture = (e) => {
+        if (e.pointerId !== active) return;
+        if (strokes.at(-1).length < 2) {
+          strokes.pop();
+          count--;
+        }
+        active = null;
+      };
+      el('#reset-ink').onclick = () => {
+        strokes.length = 0;
+        count = 0;
+        active = null;
+        context.clearRect(0, 0, 800, 240);
+      };
+      canvas.readSignature = () => {
+        const name = el('[name=signer]').value.trim();
+        if (
+          !name ||
+          active !== null ||
+          count < 4 ||
+          !strokes.some((s) => s.some(([x, y]) => s[0][0] !== x || s[0][1] !== y))
+        )
+          throw Error('Indiquez le nom du signataire et tracez sa signature.');
+        return { name, strokes: structuredClone(strokes) };
+      };
+    }
+    async function review() {
+      const n = data.items.findIndex((i) => i.job.id === selected.job.id);
+      await save(false);
+      const item = data.items[n];
+      const { job, equipment } = item;
+      if (!job.summary.trim() || item.pendingPower)
+        throw Error('Complétez la conclusion et les changements de piles ou batteries.');
+      if (localClock(item).state === 'running') throw Error('Arrêtez ou mettez en pause le chronomètre.');
+      const reviewed = await TerrainTour.reviewDigest(item);
+      touched = false;
+      selected = null;
+      panel(
+        'Vérification des travaux',
+        `<h3>${esc(item.site.name)}</h3><p>${esc(fullAddress(item.site))}</p><p>${join(job.type, format(job.date), job.time, readClock(item))}</p>
+     ${job.lines
+       .map((l) => {
+         const e = equipment.find((d) => d.id === l.equipmentId);
+         return `<section class="tour-row"><b>${join(e.name, e.brand, e.model, e.serial, e.location)}</b>
+       ${Materiel.rapport(l)}${Controles.report(l)}
+       <p class="preserve">${esc([l.action, ...Remplacements.details(l, format(job.date))].filter(Boolean).join('\n'))}</p>
+       <div class="tour-proofs">${l.photos.map((p, i) => `<figure><img data-review-photo alt="Photo de l’intervention ${i + 1}" src="${esc(TerrainTour.photoSource(item, p))}"><figcaption>Photo ${i + 1}</figcaption></figure>`).join('')}</div></section>`;
+       })
+       .join('')}
+     ${Remplacements.summary(job.lines)}
+     <h3>Conclusion</h3><p class="preserve">${esc(job.summary)}</p>${job.next ? `<p>Prochaine visite souhaitée le ${format(job.next)}</p>` : ''}
+     <h3>Signature du client</h3><p>La signature confirme ces travaux. Le rapport définitif et les éventuels montants seront établis après synchronisation.</p>
+     ${field('signer', 'Nom du signataire', '', 'text', 'maxlength="140" autocomplete="off"')}
+     <canvas id="mobile-ink" aria-label="Signature du client" width="800" height="240"></canvas>
+     <button type="button" class="link" id="reset-ink">Effacer le tracé</button>
+     ${data.capabilities.unsigned ? check('unsigned', 'Clôturer sans signature') : ''}
+     ${item.mailable ? check('send-report', 'Envoyer le rapport à l’adresse enregistrée du site après synchronisation') : ''}
+     <p>La clôture sera transmise dès que la tournée sera déverrouillée et connectée. Elle sera définitive après validation par le serveur.</p>
+     <button type="button" class="btn primary" data-tour="finish" data-n="${n}">Confirmer la clôture et synchroniser</button>`,
+        true,
+      );
+      const pad = el('#mobile-ink');
+      try {
+        await Promise.all([...dialog.querySelectorAll('[data-review-photo]')].map((img) => img.decode()));
+      } catch {
+        throw Error('Impossible d’afficher une photo. Revenez au brouillon avant de signer.');
+      }
+      if (!pad.isConnected || !dialog.open) return;
+      signature(pad);
+      pad.reviewed = reviewed;
+    }
+    async function finish(n) {
+      const item = data.items[n];
+      const reviewed = el('#mobile-ink').reviewed;
+      if (!reviewed) throw Error('Vérification des photos incomplète.');
+      const unsigned = el('[name=unsigned]')?.checked;
+      if (unsigned && !confirm('Confirmer la clôture sans signature du client ?')) return;
+      const finish = {
+        at: localTime(),
+        send: !!el('[name=send-report]')?.checked,
+        signature: unsigned ? null : el('#mobile-ink').readSignature(),
+        reviewed,
+      };
+      const updated = structuredClone(data);
+      updated.items[n].finish = finish;
+      TerrainTour.bundle(updated.items[n]);
+      await replace(updated);
+      data = updated;
+      list('Clôture enregistrée sur ce téléphone. En attente de synchronisation.');
+      await flush();
+    }
+    async function reopen(n) {
+      if (data.items[n].finish) {
+        if (
+          !confirm(
+            'Annuler la clôture en attente et effacer la signature ? Le client devra vérifier et signer à nouveau.',
+          )
+        )
+          return;
+        const updated = structuredClone(data);
+        delete updated.items[n].finish;
+        await replace(updated);
+        data = updated;
+      }
+      editCopy(n);
+    }
+    let retryTimer;
+    function retryOnce() {
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => void connected(false), 2200);
+    }
+    async function flush(retry = true) {
+      clearTimeout(retryTimer);
+      if (!navigator.onLine || !data || !dialog.open || selected || !el('[data-tour=lock]')) return;
+      const errors = [];
+      for (const item of data.items.filter((i) => i.finish)) {
+        if (!data || !dialog.open || !navigator.onLine) break;
+        try {
+          await sync(data.items.indexOf(item));
+        } catch (error) {
+          if (retry && error instanceof TypeError) retryOnce();
+          errors.push(
+            `${item.site.name} · ${error.message === 'Failed to fetch' ? 'Réseau indisponible. Clôture conservée.' : error.message}`,
+          );
+        }
+      }
+      if (errors.length && data) message(errors.join(' / '));
+    }
+    async function connected(retry = true) {
+      if (!data || !dialog.open) return;
+      if (busy || photosInProgress) {
+        if (retry && data.items.some((item) => item.finish)) retryOnce();
+        return;
+      }
+      busy = true;
+      dialog.inert = true;
+      try {
+        await flush(retry);
+        await recheck();
+      } finally {
+        busy = false;
+        dialog.inert = false;
+      }
+    }
+
     async function sync(i) {
       if (db?.me && !techSession()) throw Error(revoked);
       const item = data.items[i];
       if (
+        !item.finish &&
         !confirm(
           `Envoyer les travaux et les photos du site « ${item.site.name} » puis retirer cette visite de la tournée locale ?`,
         )
@@ -764,23 +1363,31 @@ if (typeof window !== 'undefined')
       const current = await request('state');
       await refresh(current);
       if (!data || !TerrainTour.authorized(current)) throw Error(revoked);
-      const body = TerrainTour.upload(data, item, current);
+      TerrainTour.checkOwner(data, current);
+      const body = item.ticket ? TerrainTour.bundle(item) : TerrainTour.upload(data, item, current);
       if ((await storage())?.rev !== record.rev)
         throw Error('Copie modifiée dans un autre onglet. Rouvrez la tournée.');
-      await request('jobs/' + item.job.id, body, 'PUT');
+      if (item.ticket) await request('tournee/sync', body);
+      else await request('jobs/' + item.job.id, body, 'PUT');
       dirtyServer = true;
       const updated = { ...data, items: data.items.filter((o) => o !== item) };
       try {
         if (updated.items.length) {
           await replace(updated);
           data = updated;
-          list('Brouillon transmis. Contrôlez et clôturez la visite en ligne.');
+          list(
+            item.finish
+              ? 'Intervention clôturée et rapport archivé.'
+              : 'Brouillon transmis. Contrôlez et clôturez la visite en ligne.',
+          );
         } else {
           await storage(null, record.rev);
           clear();
           panel(
             'Synchronisation terminée',
-            '<p>Le brouillon a été transmis et la copie locale supprimée. Ouvrez la visite en ligne pour la contrôler et la clôturer.</p>' +
+            (item.finish
+              ? '<p>Intervention clôturée et rapport archivé. Copie locale supprimée.</p>'
+              : '<p>Le brouillon a été transmis et la copie locale supprimée. Ouvrez la visite en ligne pour la contrôler et la clôturer.</p>') +
               button('exit', 'Retour au planning', 'btn primary'),
           );
         }
@@ -804,8 +1411,19 @@ if (typeof window !== 'undefined')
           return prepare();
         case 'unlock':
           return unlock();
+        case 'add-device':
+        case 'undo-device':
+        case 'start':
+        case 'resume':
+        case 'stop':
+        case 'pause':
+          return alter(target.dataset.tour, n);
+        case 'review':
+          return review();
+        case 'finish':
+          return finish(n);
         case 'edit':
-          return editCopy(n);
+          return reopen(n);
         case 'save':
           return save();
         case 'back':
@@ -825,6 +1443,7 @@ if (typeof window !== 'undefined')
           break;
         case 'delete':
           selected.job.lines[n].photos.splice(Number(target.dataset.photo), 1);
+          Controles.photos(dialog, selected.job.lines[n]);
           el('#localphotos-' + n).innerHTML = previewsFor(n);
           touched = true;
           break;
@@ -860,6 +1479,7 @@ if (typeof window !== 'undefined')
     });
     dialog.addEventListener('change', (event) => {
       event.stopPropagation();
+      if (event.target.closest('.serial-scan')) return;
       if (event.target.matches('[data-find]')) findEquipment(event.target);
       else if (event.target.type === 'file') collect(event.target);
     });
@@ -870,9 +1490,9 @@ if (typeof window !== 'undefined')
     dialog.addEventListener('keydown', (event) => event.stopPropagation());
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && cryptoKey && Date.now() >= lockAt) lock();
-      if (!document.hidden && data) void recheck();
+      if (!document.hidden && data) void connected();
     });
-    window.addEventListener('online', recheck);
+    window.addEventListener('online', () => void connected());
     window.addEventListener('beforeunload', (event) => {
       if (touched || busy) {
         event.preventDefault();

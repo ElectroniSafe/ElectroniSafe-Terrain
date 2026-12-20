@@ -296,13 +296,13 @@ function alarms() {
   }
   if (admin) Consommation.alerts(warn);
   db.equipment
-    .filter((e) => e.battery && e.battery <= shift(now(), -730))
+    .filter((e) => e.battery && e.battery <= Consommation.anniversary(now(), -24))
     .forEach((e) =>
       warn(
         'edit:equipment:' + e.id,
         'battery-low',
         customer(e).name,
-        `${e.name} · piles de plus de 2 ans`,
+        `${e.name} · piles de 2 ans ou plus (repère d’âge)`,
         'red',
       ),
     );
@@ -335,7 +335,7 @@ function render() {
  <aside>
  ${wordmark()}
  <nav><h4>Activité</h4>${nav(['home', 'planning', 'jobs', 'reports'])}
- <h4>Gestion</h4>${nav(['clients', 'equipment', 'catalog', 'consumption', 'contracts', 'users'])}</nav>
+ <h4>Gestion</h4>${nav(['clients', 'equipment', 'catalog', 'consumption', 'contracts', 'users'])}${btn('outils', 'Outils métier', 'box', 'navlink')}</nav>
  <div class="sidefoot">
  ${db.demo ? act('profile', `${icon('repeat-2', 17)} Mode démo ${icon('chevrons-up-down', 14)}`, 'demo', 'Changer de profil en démonstration') : ''}
  ${btn('settings', 'Paramètres', 'settings-2', 'navlink')}
@@ -650,8 +650,8 @@ function directory() {
       ['Alarme', 'Alarme'],
       ['Vidéo', 'Vidéo'],
       ['Autre', 'Autre'],
-      ['battery', 'Piles de plus de 2 ans'],
-      ['accumulator', 'Batteries de plus de 2 ans'],
+      ['battery', 'Piles de 2 ans ou plus'],
+      ['accumulator', 'Batteries de 2 ans ou plus'],
       ...(admin ? [['retired', 'Équipements remplacés']] : []),
     ],
     contracts: [
@@ -677,7 +677,7 @@ function directory() {
   if (page === 'users' && db.plan)
     descriptions.users += ` ${db.plan.used} / ${db.plan.seats} places utilisées (formule ${db.plan.label}).`;
   return `${titlebar(pages[page][1], descriptions[page], (admin || (page === 'clients' && can('creer_modifier_sites_clients')) || (page === 'jobs' && can('creer_modifier_rendez_vous'))) && addLabels[page] ? btn('edit:' + page, addLabels[page], 'plus', 'btn primary') : '')}
- <section class="panel"><div class="toolbar"><label class="find">${icon('search')}<input id="query" type="search" placeholder="Rechercher…" aria-label="Rechercher dans cette liste" value="${esc(query)}"></label>
+ <section class="panel"><div class="toolbar">${page === 'equipment' && admin ? btn('fabricants', 'Relevés fabricants', 'inbox') : ''}<label class="find">${icon('search')}<input id="query" type="search" placeholder="Rechercher…" aria-label="Rechercher dans cette liste" value="${esc(query)}"></label>
  ${choices[page] ? `<select id="filter" aria-label="Filtre">${choices[page].map(([v, t]) => option(v, t, filter)).join('')}</select>` : ''}${['jobs', 'reports'].includes(page) && filter !== 'waiting' ? personnel() : ''}</div><div id="results">${results()}</div></section>`;
 }
 function results() {
@@ -698,11 +698,11 @@ function results() {
       case 'week':
         return !waiting(o) && o.date > now() && o.date <= shift(now(), 7) && o.status !== 'done';
       case 'accumulator':
-        return o.accumulator && o.accumulator <= shift(now(), -730);
+        return o.accumulator && o.accumulator <= Consommation.anniversary(now(), -24);
       case 'retired':
         return !!o.retiredOn;
       case 'battery':
-        return o.battery && o.battery <= shift(now(), -730);
+        return o.battery && o.battery <= Consommation.anniversary(now(), -24);
       case 'valid':
         return inForce(o);
       case 'unpaid':
@@ -891,6 +891,8 @@ async function action(key) {
   if (a === 'licence' && admin) return Licence.action(k);
   if (a === 'abonnement' && admin) return Abonnement.action(k);
   if (a === 'retention' && admin) return Conservation.action(k, id);
+  if (a === 'outils') return Outils.open();
+  if (a === 'fabricants' && admin) return Fabricants.open();
   if (a === 'edit-sim') return Materiel.sim(k);
   if (a === 'usage' && can('exporter_consommations')) return navigate('consumption', k);
   if (a === 'replace-device' || a === 'cancel-device') return Materiel.preparer(k, a === 'cancel-device');
@@ -917,6 +919,7 @@ async function action(key) {
           .filter(([p]) => allowedPage(p))
           .map(([p, [i, t]]) => btn('page:' + p, t, i, 'navlink'))
           .join('') +
+          btn('outils', 'Outils métier', 'box', 'navlink') +
           btn('settings', 'Paramètres', 'settings-2', 'navlink') +
           btn('help', 'Aide', 'circle-help', 'navlink'),
       );

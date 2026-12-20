@@ -64,8 +64,104 @@ function createServer({
   const cache = require('./lib/cache-trajets').cache(database.db);
   const cartography = { database, signedIn, security, fetcher: mapFetch, services, cache };
   const tiles = require('./lib/tuiles').service(cartography);
-  const routing = require('./lib/routes').service(cartography);
+  database.stockCosts = require('./lib/stocks').costs;
+  const routing = require('./lib/routes').service({
+    ...cartography,
+    availability: require('./lib/stocks').availability,
+  });
+  const fabricants = require('./lib/fabricants').service({ database, signedIn, security, demo });
   const mail = demo ? null : mailTransport || require('./lib/rapports').mailConfig(process.env);
+  const bibliothequeApi = require('./lib/bibliotheque').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    mail,
+    publicOrigin,
+  });
+  const facturationApi = require('./lib/facturation').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    mail,
+    publicOrigin,
+  });
+  const smsApi = require('./lib/sms').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    suspended,
+    publicOrigin,
+    schedule: true,
+  });
+  const marqueApi = require('./lib/marque').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    mail,
+    publicOrigin,
+  });
+  const importationApi = require('./lib/importation').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    mail,
+    publicOrigin,
+  });
+  const plansApi = require('./lib/plans').service({ database, signedIn, security, demo, mail, publicOrigin });
+  const abonnementsApi = require('./lib/abonnements').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    mail,
+    publicOrigin,
+  });
+  const equipeApi = require('./lib/equipe').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    mail,
+    publicOrigin,
+  });
+  const espaceApi = require('./lib/espace').service({
+    sms: smsApi,
+    database,
+    signedIn,
+    security,
+    demo,
+    mail,
+    publicOrigin,
+  });
+  const controlesApi = require('./lib/controles').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    mail,
+    publicOrigin,
+  });
+  const stocksApi = require('./lib/stocks').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    mail,
+    publicOrigin,
+  });
+  const gestionApi = require('./lib/gestion').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    mail,
+    publicOrigin,
+  });
   const enterpriseExport = require('./lib/export').service({ database, filename, demo, signedIn, security });
   const recovery = require('./lib/recuperation').service({ database, security, mail, publicOrigin });
   const reports = require('./lib/rapports').service({
@@ -98,7 +194,7 @@ function createServer({
   function current(req) {
     const id = auth.current(req);
     const user = id && database.get('users', id);
-    return user?.active ? user : null;
+    return require('./lib/equipe').allowed(database, user) ? user : null;
   }
 
   function signedIn(req) {
@@ -177,7 +273,9 @@ function createServer({
     database.atomic(() => {
       const now = database.credentials(email);
       ensure(
-        now?.id === account.id && now.hash === account.hash && database.get('users', account.id).active,
+        now?.id === account.id &&
+          now.hash === account.hash &&
+          require('./lib/equipe').allowed(database, database.get('users', account.id)),
         401,
         'Identifiants incorrects.',
       );
@@ -227,7 +325,11 @@ function createServer({
     if (pathname === '/api/demo') {
       ensure(demo, 404, 'Route introuvable.');
       const id = valid.identifier(body.id);
-      ensure(database.get('users', id)?.active, 404, 'Compte de démonstration introuvable.');
+      ensure(
+        require('./lib/equipe').allowed(database, database.get('users', id)),
+        404,
+        'Compte de démonstration introuvable.',
+      );
       auth.replace(req, res, id);
     }
     json(res, { ok: true });
@@ -294,6 +396,11 @@ function createServer({
       if (table === 'jobs') {
         if (body.timerAction) security.log(actor, 'timer', 'jobs', result.id);
         if (body.status === 'done') security.log(actor, 'close', 'jobs', result.id);
+        if (
+          body.status === 'done' &&
+          database.db.prepare('SELECT 1 FROM service_cases WHERE originId=?').get(result.id)
+        )
+          security.log(actor, 'sav', 'jobs', result.id);
         if (body.status === 'done' && body.signature) security.log(actor, 'signature', 'jobs', result.id);
       }
       if (result.followup) {
@@ -309,6 +416,8 @@ function createServer({
   async function route(req, res) {
     headers(res, !!publicOrigin);
     const pathname = req.url.split('?', 1)[0];
+    if (pathname === '/' || pathname === '/index.html')
+      res.setHeader('Permissions-Policy', 'microphone=(self), geolocation=(), camera=(self)');
     if (pathname === '/api/sante') {
       ensure(req.method === 'GET', 405, 'Méthode non autorisée.');
       const { version } = require('./package.json');
@@ -331,6 +440,19 @@ function createServer({
     if (pathname.startsWith('/api/tiles/')) return tiles(req, res, pathname);
     if (pathname === '/api/positions/recalculate') return positions.recalculate(cartography, req, res);
     if (pathname.startsWith('/api/routes/')) return routing(req, res, pathname);
+    if (pathname.startsWith('/api/fabricants/')) return fabricants(req, res, pathname);
+    if (pathname.startsWith('/api/bibliotheque/')) return bibliothequeApi(req, res, pathname);
+    if (pathname.startsWith('/api/facturation/')) return facturationApi(req, res, pathname);
+    if (pathname.startsWith('/api/sms/')) return smsApi.route(req, res, pathname);
+    if (pathname.startsWith('/api/marque/')) return marqueApi(req, res, pathname);
+    if (pathname.startsWith('/api/importation/')) return importationApi(req, res, pathname);
+    if (pathname.startsWith('/api/plans/')) return plansApi(req, res, pathname);
+    if (pathname.startsWith('/api/abonnements/')) return abonnementsApi(req, res, pathname);
+    if (pathname.startsWith('/api/equipe/')) return equipeApi(req, res, pathname);
+    if (pathname.startsWith('/api/espace/')) return espaceApi(req, res, pathname);
+    if (pathname.startsWith('/api/controles/')) return controlesApi(req, res, pathname);
+    if (pathname.startsWith('/api/stocks/')) return stocksApi(req, res, pathname);
+    if (pathname.startsWith('/api/gestion/')) return gestionApi(req, res, pathname);
     if (pathname.startsWith('/api/droits/'))
       return rights.route(database, security, signedIn, req, res, pathname);
     if (pathname.startsWith('/api/licence/')) return licence.route(req, res, pathname);
@@ -377,6 +499,8 @@ function createServer({
       ensure(item !== undefined, 404, 'Ressource introuvable.');
       return json(res, item);
     }
+    if (pathname === '/api/tournee/sync')
+      return require('./lib/tournee').sync(req, res, database, signedIn, security);
     if (req.method === 'GET' && pathname === '/api/tournee') {
       const actor = signedIn(req);
       const params = new URLSearchParams(req.url.split('?')[1]);
@@ -453,7 +577,7 @@ function createServer({
     retention.stop();
     licence.stop();
     automation?.stop();
-    const tasks = [sender?.stop(), recovery.stop()].filter(Boolean);
+    const tasks = [sender?.stop(), recovery.stop(), smsApi.stop()].filter(Boolean);
     const remaining = tasks.length && Promise.allSettled(tasks);
     if (remaining)
       remaining.then(

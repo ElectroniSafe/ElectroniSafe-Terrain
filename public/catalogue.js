@@ -13,6 +13,7 @@ const Catalogue = (() => {
     const terms = search.trim().split(/\s+/);
     return db.catalog
       .filter((o) => {
+        if (!Bibliotheque.active(o)) return false;
         if (family && o.kind !== family) return false;
         const text = [o.name, o.model, o.brand, o.kind, ...o.power.map((p) => p.ref)].join(' ');
         return terms.every((t) => findText(text, t));
@@ -45,7 +46,7 @@ const Catalogue = (() => {
       </button>
       <div class="cat-power">${icon('battery', 17)}<span>${esc(powerText(o.power) || 'Aucune pile ou batterie indiquée')}</span></div>
       <div class="cat-tools"><small>${many(counts.get(o.id) || 0, 'exemplaire installé', 'exemplaires installés')}</small>
-      ${button('edit', 'Modifier', 'pencil')}${admin ? button('install', 'Installer', 'plus') : ''}</div>
+      ${o.library ? button('edit', admin && o.power?.length ? 'Fiche et seuils' : 'Fiche technique', 'file-text') : button('edit', 'Modifier', 'pencil')}${admin ? button('install', 'Installer', 'plus') : ''}</div>
     </article>`,
       )
       .join('')}</div>`;
@@ -55,7 +56,7 @@ const Catalogue = (() => {
       titlebar(
         'Catalogue',
         'Réglez les quantités de piles et de batteries par modèle avant l’installation.',
-        button('create', 'Nouveau modèle', 'plus', 'btn primary'),
+        `<div class="cat-header-actions">${admin ? button('library', 'Bibliothèque constructeurs', 'box', 'btn') : ''}${button('create', 'Nouveau modèle', 'plus', 'btn primary')}</div>`,
       ) +
       `<div class="toolbar panel cat-bar">${searchBox(query)}
       <select aria-label="Famille d’équipements" data-cat-family>${option('', 'Toutes les familles') + families.map((f) => option(f, f, filter)).join('')}</select>
@@ -79,10 +80,11 @@ const Catalogue = (() => {
       const key = event.target.closest('[data-cat]')?.dataset.cat;
       if (!key) return;
       if (key === 'create') return editor();
+      if (admin && key === 'library') return Bibliotheque.open();
       const model = byId('catalog', event.target.closest('[data-model]')?.dataset.model);
       if (!model) return;
-      if (key === 'edit') editor(model);
-      if (admin && key === 'install')
+      if (key === 'edit') return model.library ? Bibliotheque.view(model) : editor(model);
+      if (admin && key === 'install' && Bibliotheque.active(model))
         edit('equipment', '', '', next({ ...model, catalogId: model.id, installed: now() }));
     };
   }
@@ -105,8 +107,13 @@ const Catalogue = (() => {
       <label class="field"><span>Type</span><select data-power="kind">${option('pile', 'Pile', p.kind)}${option('batterie', 'Batterie', p.kind)}</select></label>
       <label class="field"><span>Référence *</span><input data-power="ref" value="${esc(p.ref)}" required maxlength="80" placeholder="Ex. CR123A"></label>
       <label class="field"><span>Quantité *</span><input data-power="qty" type="number" inputmode="numeric" min="1" max="99" required value="${esc(p.qty)}"></label>
-      <label class="field"><span>Durée (mois)</span><input data-power="months" type="number" inputmode="numeric" min="0" max="240" value="${esc(p.months ?? 0)}"></label>
+      <label class="field"><span>Seuil entreprise (mois)</span><input data-power="months" type="number" inputmode="numeric" min="0" max="240" value="${esc(p.months ?? 0)}"></label>
       <button class="ib" data-cat="remove-row" type="button" title="Retirer cette référence" aria-label="Retirer cette référence">${icon('x')}</button>
+      <div class="cat-documentation">
+       <label class="field"><span>Remplacement fabricant (mois)</span><input type="number" min="0" max="240" inputmode="numeric" data-power="replacementMonths" value="${esc(p.replacementMonths || '')}"></label>
+       <label class="field"><span>Autonomie annoncée (mois)</span><input type="number" min="0" max="240" inputmode="numeric" data-power="autonomyMonths" value="${esc(p.autonomyMonths || '')}"></label>
+       <label class="field"><span>Source documentaire</span><input maxlength="500" data-power="source" placeholder="Notice, page ou lien" value="${esc(p.source || '')}"></label>
+      </div>
     </div>`;
   }
   function powerEditor(o) {
@@ -114,7 +121,7 @@ const Catalogue = (() => {
       <div class="cat-heading"><h3>Piles et batteries par appareil</h3>
       <div>${button('pile', 'Pile', 'plus', 'btn')}${button('batterie', 'Batterie', 'plus', 'btn')}</div></div>
       <div class="cat-rows">${(o.power || []).map(powerLine).join('')}</div>
-      <small>La durée prévue permet de repérer un remplacement anticipé. Laissez 0 pour désactiver cette alerte.</small>
+      <small>Le seuil de l’entreprise signale un remplacement anticipé. Zéro désactive cette alerte. Renseignez une source pour les préconisations ou l’autonomie du fabricant. L’autonomie ne détermine pas la date de remplacement.</small>
     </section>`;
   }
   function watchPower(form) {
@@ -154,7 +161,24 @@ const Catalogue = (() => {
         );
       }
       seen.add(key);
-      return { kind, ref, qty: Number(val('qty')), months: Number(val('months')) };
+      const replacementMonths = Number(val('replacementMonths')),
+        autonomyMonths = Number(val('autonomyMonths')),
+        source = val('source');
+      if ((replacementMonths || autonomyMonths) && !source) {
+        const panel = line.closest('details');
+        if (panel) panel.open = true;
+        line.querySelector('[data-power=source]').focus();
+        throw Error('Indiquez le document du fabricant qui justifie ces délais.');
+      }
+      return {
+        kind,
+        ref,
+        qty: Number(val('qty')),
+        months: Number(val('months')),
+        replacementMonths,
+        autonomyMonths,
+        source,
+      };
     });
   }
   // Réencoder avant envoi pour supprimer les métadonnées et limiter le poids des miniatures.
@@ -197,7 +221,10 @@ const Catalogue = (() => {
       <div><input hidden type="file" accept="image/*" aria-label="Photo du modèle">
       ${button('photo', 'Choisir une photo', 'image', 'btn')}${button('clear-photo', 'Retirer', 'trash-2')}
       <small role="status">Photo du matériel seul, sans étiquette ni code d’accès.</small></div></div>
-      <div class="grid">${identity(o)}${powerEditor(o)}</div>
+      <div class="grid">${identity(o)}
+      ${field('sheetDescription', 'Fiche technique · éléments utiles sur place', o.sheet?.description || '', 'area', 'maxlength="5000" rows="5"', true)}
+      ${field('sheetUrl', 'Lien HTTPS vers le document du fabricant', o.sheet?.url || '', 'url', 'maxlength="1000" placeholder="https://…"', true)}
+      ${powerEditor(o)}</div>
       ${used ? '<p>Ce modèle est lié à une fiche. Les changements de configuration concernent les prochains ajouts. Les équipements existants conservent leurs réglages.</p>' : ''}
       ${errorBox}
       <div class="actions sticky">${o.id && !used ? '<button type="button" class="ib" data-cat="delete" title="Supprimer le modèle" aria-label="Supprimer le modèle">' + icon('trash-2') + '</button>' : ''}
@@ -259,16 +286,29 @@ const Catalogue = (() => {
       };
     onSubmit(form, async (data) => {
       if (pick.disabled) throw Error('Patientez pendant le traitement de la photo.');
-      await mutate('catalog', { ...data, version: o.version, photo, power: readPower(form) }, o.id);
+      const { sheetDescription, sheetUrl, ...model } = data;
+      await mutate(
+        'catalog',
+        {
+          ...model,
+          sheet: { description: sheetDescription.trim(), url: sheetUrl.trim() },
+          version: o.version,
+          photo,
+          power: readPower(form),
+        },
+        o.id,
+      );
       hide();
       toast(o.id ? 'Modèle enregistré' : 'Modèle ajouté au catalogue');
     });
   }
   function picker(o) {
     const linked = o.catalogId && byId('catalog', o.catalogId);
-    if (!db.catalog.length) return '';
+    if (!db.catalog.length) return Bibliotheque.forDevice(o);
     if (!admin && o.id)
-      return linked ? `<div class="cat-picked cat-view">${picture(linked)}${description(o)}</div>` : '';
+      return linked
+        ? `<div class="cat-picked cat-view">${picture(linked)}${description(o)}</div>${Bibliotheque.details(linked, false, o)}`
+        : '';
     return `<section class="cat-chooser">
       <div class="cat-choice"></div>
       <div class="cat-menu" ${linked || o.name ? 'hidden' : ''}>
@@ -348,7 +388,7 @@ const Catalogue = (() => {
       selected.innerHTML = current
         ? `<div class="cat-picked">${picture(current)}
         <div>${description(actual)}<small>${esc(powerText(power))}</small></div></div>
-        <div class="cat-links">${button('detach', 'Dissocier')}${button('change', 'Changer de modèle', 'repeat-2')}</div>`
+        <div class="cat-links">${button('detach', 'Dissocier')}${button('change', 'Changer de modèle', 'repeat-2')}</div>${Bibliotheque.details(current, false, o.id ? o : null)}`
         : button('change', 'Choisir un modèle du catalogue', 'box');
     }
     function showItems(all = false) {
@@ -421,7 +461,7 @@ const Catalogue = (() => {
         return;
       }
       const m = byId('catalog', target.dataset.pick);
-      if (!m) return;
+      if (!m || !Bibliotheque.active(m)) return;
       if (
         modified &&
         !confirm(

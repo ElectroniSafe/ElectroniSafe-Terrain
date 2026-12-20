@@ -314,3 +314,43 @@ fieldset[disabled] .cat-cells [data-cat] {
     justify-content: space-between;
   }
 }
+
+.cat-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cat-documentation {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  align-items: end;
+  gap: 8px;
+  margin-top: 5px;
+}
+.cat-line .cat-documentation .field:nth-child(2) {
+  grid-column: auto;
+}
+.cat-line .field,
+.cat-documentation .field {
+  min-width: 0;
+}
+.cat-spec .field input,
+.cat-line .field input {
+  width: 100%;
+}
+@media (max-width: 700px) {
+  .cat-header-actions {
+    width: 100%;
+  }
+  .cat-header-actions .btn {
+    flex: 1 1 195px;
+  }
+  .cat-documentation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cat-documentation .field:last-child {
+    grid-column: 1/-1;
+  }
+}

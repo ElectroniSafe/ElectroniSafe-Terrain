@@ -1,0 +1,96 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.control-box {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+}
+.control-box summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.control-box summary small {
+  color: var(--mint);
+}
+.control-test,
+.control-event {
+  margin: 12px 0;
+  padding: 6px 12px;
+  border-left: 3px solid var(--stroke);
+}
+.control-test[data-state='conforme'] {
+  border-left-color: var(--mint);
+}
+.control-test[data-state='defaut'] {
+  border-left-color: #ff9568;
+}
+.control-test[data-state='non_teste'] {
+  border-left-color: #8ea8d7;
+}
+.control-extra[hidden],
+.control-extra [hidden],
+#control-plan[hidden] {
+  display: none;
+}
+.control-test textarea {
+  min-height: 62px;
+}
+.control-fields,
+.control-picture {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.control-picture {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.control-photo {
+  display: block;
+  max-width: 100%;
+  max-height: 250px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.control-report {
+  margin: 12px 0;
+}
+.control-report > div {
+  padding: 4px 10px;
+  border-left: 2px solid currentColor;
+}
+.control-report p,
+.control-event p {
+  margin: 5px 0;
+}
+.control-haute {
+  color: #ffd080;
+}
+.control-urgente {
+  color: #ff9568;
+}
+#control-plan {
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  margin: 1em 0;
+  min-width: 0;
+}
+#control-results button {
+  width: 100%;
+  text-align: left;
+}
+#control-results .info,
+.control-event,
+.control-test {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#control-models textarea {
+  min-height: 140px;
+}

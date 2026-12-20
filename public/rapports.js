@@ -32,7 +32,7 @@ const Rapports = (() => {
         const e = byId('equipment', l.equipmentId);
         return `<div class="recap"><b>${esc(e?.name)}</b>
         <p>${join(e?.brand, e?.model, e?.serial && 'N° ' + e.serial, e?.location)}</p>
-        ${Materiel.rapport(l)}
+        ${Materiel.rapport(l)}${Controles.report(l)}
         <p class="preserve">${esc(l.action)}</p>
         ${Remplacements.details(l, format(saved.date))
           .map((s) => `<b class="repl-text">${esc(s)}</b>`)

@@ -43,12 +43,23 @@ function fingerprint(db) {
   const sha = createHash('sha256');
   for (const table of transfer.tableNames(db)) {
     sha.update(table);
-    const order = table === 'settings' ? 'key' : 'id';
+    const order =
+      table === 'settings'
+        ? 'key'
+        : db
+              .prepare(`PRAGMA table_info(${table})`)
+              .all()
+              .some((c) => c.name === 'id')
+          ? 'id'
+          : 'rowid';
     for (const row of db.prepare(`SELECT * FROM ${table} ORDER BY ${order}`).iterate()) {
       if (transfer.isImage(table))
         row.jpeg = createHash('sha256')
           .update(vault.photoBytes(db, row.id, row.jpeg))
           .digest('hex');
+      if (['site_plans', 'espace_photos', 'report_logos'].includes(table) && row.jpeg)
+        row.jpeg = createHash('sha256').update(row.jpeg).digest('hex');
+      if (table === 'billing_docs' && row.pdf) row.pdf = createHash('sha256').update(row.pdf).digest('hex');
       sha.update(JSON.stringify(row));
     }
   }
@@ -60,15 +71,33 @@ function snapshot(db, file, mode) {
   check(!fs.existsSync(file + '.photos'), 'EEXIST · Dossier de photos déjà présent.');
   const fd = fs.openSync(file, 'wx', 0o600);
   fs.closeSync(fd);
-  db.prepare('VACUUM INTO ?').run(file);
-  const copy = vault.open(file, { secure: !!vault.storage(db).photoKey });
+  const created = fs.statSync(file, { bigint: true });
   try {
-    transfer.files(db, copy);
-    copy.exec('PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON; DELETE FROM sessions;');
-    verify(copy, mode);
-    check(fingerprint(db) === fingerprint(copy), 'La sauvegarde diffère de la base.');
-  } finally {
-    copy.close();
+    db.prepare('VACUUM INTO ?').run(file);
+    const copy = vault.open(file, { secure: !!vault.storage(db).photoKey });
+    try {
+      copy.exec('PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON; DELETE FROM sessions;');
+      for (const table of [
+        'mobile_tickets',
+        'password_resets',
+        'espace_links',
+        'route_cache',
+        'sms_optins',
+      ]) {
+        if (copy.prepare('SELECT 1 FROM sqlite_schema WHERE name=?').get(table))
+          copy.exec('DELETE FROM ' + table);
+      }
+      transfer.files(db, copy);
+      verify(copy, mode);
+      check(fingerprint(db) === fingerprint(copy), 'La sauvegarde diffère de la base.');
+    } finally {
+      copy.close();
+    }
+  } catch (error) {
+    // Ne jamais retirer un fichier existant ou substitué par un autre processus.
+    const current = fs.lstatSync(file, { bigint: true, throwIfNoEntry: false });
+    if (current?.isFile() && current.ino === created.ino && current.dev === created.dev) fs.unlinkSync(file);
+    throw error;
   }
 }
 
@@ -169,6 +198,7 @@ function purge(db, id, name, backup, mode) {
     for (const table of ['jobs', 'contracts', 'equipment']) {
       db.prepare(`DELETE FROM ${table} WHERE clientId=?`).run(id);
     }
+    db.prepare('DELETE FROM settings WHERE key=?').run('contraintes.v1.site.' + id);
     check(db.prepare('DELETE FROM clients WHERE id=?').run(id).changes === 1, 'Site introuvable.');
     db.exec('COMMIT');
     vault.finish(db, true);

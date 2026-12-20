@@ -1,0 +1,112 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.bill-line,
+.bill-item,
+.bill-preview {
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  background: var(--raised);
+  color: var(--ink);
+}
+.bill-item header,
+.bill-preview header {
+  height: auto;
+  padding: 0 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.bill-preview h3 {
+  margin: 0;
+  color: var(--mint);
+}
+.bill-preview p,
+.bill-item p {
+  color: #c6d6e8;
+}
+.bill-item header,
+.bill-preview header,
+.bill-preview div,
+.bill-preview footer {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.bill-preview div {
+  border-top: 1px solid var(--stroke);
+  padding: 10px 0;
+}
+.bill-preview span {
+  flex: 1;
+}
+.bill-item small,
+.bill-preview small {
+  display: block;
+  color: var(--sub);
+  margin: 6px 0;
+  line-height: 1.55;
+}
+.bill-preview footer {
+  background: var(--mint);
+  color: var(--deep);
+  padding: 13px;
+  border-radius: 8px;
+  font-size: 1.1rem;
+}
+.bill-line {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(4, 1fr);
+  gap: 10px;
+  align-items: end;
+  background: var(--card);
+}
+.bill-line .field,
+.bill-line input,
+.bill-line select,
+.bill-line textarea,
+#billing input {
+  width: 100%;
+  min-width: 0;
+}
+.bill-line textarea {
+  min-height: 44px;
+}
+.bill-line .span {
+  grid-column: 1/-1;
+}
+.bill-line .btn {
+  grid-column: -3/-1;
+  justify-self: end;
+}
+#bill-form > section {
+  min-width: 0;
+}
+#bill-form .actions {
+  flex-wrap: wrap;
+}
+#billing input {
+  border: 1px solid var(--stroke);
+  padding: 10px;
+  border-radius: 10px;
+}
+@media (max-width: 750px) {
+  .bill-line {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px;
+  }
+  .bill-line .btn {
+    grid-column: 2;
+  }
+  .bill-preview {
+    padding: 10px;
+  }
+  .bill-item .metier-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
