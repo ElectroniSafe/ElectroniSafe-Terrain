@@ -41,3 +41,18 @@ test('aucune propriété CSS inset (inconnue d’Edge 86)', () => {
     );
   }
 });
+
+test('compat.js fournit crypto.randomUUID quand le navigateur ne l’a pas (Edge 86)', () => {
+  const vm = require('node:vm');
+  const { getRandomValues } = require('node:crypto');
+  const crypto = { getRandomValues: (a) => getRandomValues(a) };
+  const sandbox = { crypto, Uint8Array, Array, JSON };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(fs.readFileSync(path.join(dir, 'compat.js'), 'utf8'), sandbox);
+  assert.strictEqual(typeof crypto.randomUUID, 'function');
+  const ids = new Set(Array.from({ length: 50 }, () => crypto.randomUUID()));
+  assert.strictEqual(ids.size, 50);
+  for (const id of ids)
+    assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.strictEqual(typeof sandbox.structuredClone, 'function');
+});

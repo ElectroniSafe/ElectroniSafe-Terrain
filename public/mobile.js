@@ -163,7 +163,7 @@ const TerrainTour = (() => {
       const proofs = {};
       for (const line of item.job.lines)
         for (const ref of line.photos) {
-          if (!storedPhoto.test(ref) || Object.hasOwn(proofs, ref))
+          if (!storedPhoto.test(ref) || Object.prototype.hasOwnProperty.call(proofs, ref))
             throw Error('Référence de photo invalide dans cette tournée.');
           const bytes = await read(ref);
           if (
@@ -172,8 +172,8 @@ const TerrainTour = (() => {
             bytes.length > 2 * 1024 * 1024 ||
             bytes[0] !== 255 ||
             bytes[1] !== 216 ||
-            bytes.at(-2) !== 255 ||
-            bytes.at(-1) !== 217
+            bytes[bytes.length - 2] !== 255 ||
+            bytes[bytes.length - 1] !== 217
           )
             throw Error('Photo de la visite illisible. Recommencez le téléchargement.');
           let raw = '';
@@ -1196,10 +1196,10 @@ if (typeof window !== 'undefined')
       };
       canvas.onpointermove = (e) => {
         if (e.pointerId !== active || count >= 6000) return;
-        const line = strokes.at(-1),
+        const line = strokes[strokes.length - 1],
           p = point(e);
         context.beginPath();
-        context.moveTo(...line.at(-1));
+        context.moveTo(...line[line.length - 1]);
         context.lineTo(...p);
         context.stroke();
         line.push(p);
@@ -1207,7 +1207,7 @@ if (typeof window !== 'undefined')
       };
       canvas.onlostpointercapture = (e) => {
         if (e.pointerId !== active) return;
-        if (strokes.at(-1).length < 2) {
+        if (strokes[strokes.length - 1].length < 2) {
           strokes.pop();
           count--;
         }
