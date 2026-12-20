@@ -57,9 +57,9 @@ const Sms = (() => {
  ${
    configured
      ? `<form id="sms-consent"><label>Origine de l’accord<select name="method" required><option value="">Choisir…</option><option value="written">Accord écrit</option><option value="recorded">Accord téléphonique consigné</option></select></label>
- <label class="es-agree"><input type="checkbox" required name="consent"> Le client a explicitement autorisé les invitations, confirmations et rappels par SMS au numéro indiqué. Je dispose de son accord.</label>
+ <label class="es-agree"><input type="checkbox" required name="consent"> Le client a reçu l’information ci-dessous (prestataire, durée, droits) et a explicitement autorisé les invitations, confirmations et rappels par SMS au numéro indiqué. Je dispose de son accord.</label>
  <button class="btn slim primary" type="submit">Enregistrer l’accord</button></form>
- <small>Le client peut aussi accepter ou retirer les SMS dans son espace personnel.</small>`
+ <small>Le client peut retirer son accord à tout moment dans son espace personnel.</small>`
      : ''
  }`;
   }
@@ -87,10 +87,10 @@ const Sms = (() => {
       'SMS de rendez-vous',
       `<section class="es-area" id="sms-admin">
  <label>Site<select id="sms-site">${sites.map((s) => option(s.id, [s.name, s.city].filter(Boolean).join(' · '), clientId)).join('')}</select></label>
- ${info.configured ? '' : '<p role="status">Envois désactivés. La démonstration n’envoie aucun SMS. En production, la passerelle et une origine HTTPS doivent être configurées sur le serveur.</p>'}
+ ${info.configured ? '' : '<p role="status">Envois désactivés. La démonstration n’envoie aucun SMS. En production, la passerelle, son prestataire, son pays et une origine HTTPS doivent être configurés sur le serveur.</p>'}
  <article><header><strong>Téléphone du site</strong><b>${esc(info.masked || 'À vérifier')}</b></header>
  ${permission(info)}
- <small>Le prestataire reçoit le numéro et le contenu du message. Toute modification du numéro ou du contact exige un nouvel accord.</small></article>
+ <small>${esc(info.notice || 'Le prestataire reçoit le numéro et le contenu du message.')} Toute modification du numéro ou du contact exige un nouvel accord.</small></article>
  ${schedule(info)}
  <h3>Rendez-vous à venir</h3>
  ${info.visits.map((j) => card(j, enabled)).join('') || '<p>Aucun rendez-vous attribué à venir.</p>'}

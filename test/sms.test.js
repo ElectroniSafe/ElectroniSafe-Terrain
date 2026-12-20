@@ -49,7 +49,7 @@ function fixture(t, overrides = {}) {
     schedule: false,
     clock: () => now,
     publicOrigin: origin,
-    env: { TERRAIN_SMS_ENABLED: '1' },
+    env: { TERRAIN_SMS_ENABLED: '1', TERRAIN_SMS_PROVIDER: 'Passerelle test', TERRAIN_SMS_COUNTRY: 'FR' },
     signedIn: (req) => s.get('users', req.user),
     security: {
       log: (actor, action, resource, id) => events.push({ actor: actor.id, action, resource, id }),
