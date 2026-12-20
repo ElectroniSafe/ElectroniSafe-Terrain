@@ -52,5 +52,8 @@ const Outils = (() => {
     () => Abonnements.open(),
     () => admin,
   );
+  register('Plans des sites', 'Repérer les équipements sur le plan d’installation.', 'map-pin', () =>
+    Plans.open(),
+  );
   return { open, register };
 })();

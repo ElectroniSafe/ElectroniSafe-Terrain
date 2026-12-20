@@ -1,0 +1,92 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+#plan-list .row {
+  width: 100%;
+  text-align: left;
+}
+.plan-controls {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.plan-controls .field {
+  flex: 1 1 270px;
+  min-width: 0;
+  margin: 0;
+}
+.plan-controls select,
+#plan-file {
+  max-width: 100%;
+}
+.plan-settings {
+  padding: 14px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.plan-settings summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.plan-settings .checkbox {
+  margin: 10px 0;
+}
+.plan-zoom {
+  background: #0b1c2d;
+  border-radius: 12px;
+  padding: 20px;
+  overflow: auto;
+}
+.plan-board {
+  position: relative;
+  line-height: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.plan-board img {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 1px;
+}
+.plan-pin {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  min-width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #153557;
+  color: white;
+  box-shadow: 0 2px 6px #0007;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.plan-pin[aria-pressed='true'] {
+  background: var(--mint);
+  color: #08233c;
+  border-color: #0a2b47;
+  box-shadow: 0 0 0 3px #fff;
+  z-index: 2;
+}
+.plan-pin.movable {
+  touch-action: none;
+  cursor: grab;
+}
+.plan-pin.movable:active {
+  cursor: grabbing;
+}
+.plan-caption {
+  overflow-wrap: anywhere;
+}
+@media print {
+  #plan-site {
+    display: none !important;
+  }
+}

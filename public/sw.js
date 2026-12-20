@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 // Incrémenter à chaque publication de l’interface. Aucun fichier métier ne figure dans ces listes.
-const CACHE = 'terrain-interface-v3-29';
+const CACHE = 'terrain-interface-v3-30';
 const shell = [
   '/',
   '/index.html',
@@ -12,6 +12,8 @@ const shell = [
   '/mobile.css',
   '/catalogue.css',
   '/catalogue.js',
+  '/plans.js',
+  '/plans.css',
   '/abonnements.js',
   '/equipe.js',
   '/espace.js',
