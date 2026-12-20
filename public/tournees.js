@@ -575,7 +575,7 @@ const Tournees = (() => {
     <p class="rt-note" role="status">Simulation sans réservation. ${db.demo ? 'Estimation locale en démonstration.' : 'Après comparaison locale, chaque trajet retenu est vérifié sur le réseau routier.'}</p>
     ${errorBox}<div class="actions">${btn('close', 'Annuler')}${submit('Simuler la période')}</div></form>`,
       null,
-      'wide',
+      'wide rt-period-wide',
     );
     const form = $('#rt-period'),
       f = form.elements;

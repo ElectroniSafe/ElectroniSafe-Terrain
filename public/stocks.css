@@ -87,6 +87,24 @@
 #st-root .st-card h3 {
   margin-top: 0;
 }
+/* Edge 86 ne connaît pas @container : même règle sur la largeur de l’écran. */
+@media (max-width: 540px) {
+  #st-root .st-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #st-root .st-bar {
+    gap: 6px;
+  }
+  #st-root .st-bar button {
+    flex: 1 0 42%;
+  }
+  #st-root .st-bar h3 {
+    flex-basis: 100%;
+  }
+  #st-root .st-row {
+    align-items: flex-start;
+  }
+}
 @container (max-width:500px) {
   #st-root .st-grid {
     grid-template-columns: minmax(0, 1fr);

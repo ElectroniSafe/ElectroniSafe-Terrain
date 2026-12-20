@@ -74,11 +74,21 @@ label.fab-line {
   justify-content: flex-start;
   cursor: pointer;
 }
-.fab-line:has(:checked) {
+.fab-line.fab-on {
   background: #10363490;
 }
 .fab-line input {
   flex-shrink: 0;
+}
+/* Edge 86 ne connaît pas @container : même règle sur la largeur de l’écran. */
+@media (max-width: 460px) {
+  .fab-columns > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #fab-history .fab-line {
+    flex-wrap: wrap;
+    gap: 0;
+  }
 }
 @container (max-width:420px) {
   .fab-columns > div {

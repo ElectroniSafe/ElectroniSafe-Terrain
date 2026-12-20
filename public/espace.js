@@ -172,7 +172,8 @@ const Espace = (() => {
  ${
    tab === 'visits' && (data.sms?.consented || (data.sms?.configured && data.sms.masked))
      ? `<article id="es-sms"><strong>SMS de rendez-vous</strong>
- <p>${h(data.sms.masked)} · ${data.sms.consented ? 'Accord actif. Vous pouvez le retirer à tout moment.' : 'Pour recevoir les invitations, confirmations et rappels sur le téléphone du site, demandez-le à votre installateur : il enregistre l’accord du titulaire de ce numéro. Le numéro et les messages sont transmis au prestataire SMS. Cette option est facultative.'}</p>
+ <p>${h(data.sms.masked)} · ${data.sms.consented ? 'Accord actif. Vous pouvez le retirer à tout moment.' : 'Pour recevoir les invitations, confirmations et rappels sur le téléphone du site, demandez-le à votre installateur : il enregistre l’accord du titulaire de ce numéro. Le numéro et les messages sont transmis au prestataire SMS' + (data.sms.provider ? ' ' + data.sms.provider.name + ' (' + data.sms.provider.country + ')' : '') + '. Cette option est facultative.'}</p>
+ ${data.sms.notice ? `<p class="es-sms-notice">${h(data.sms.notice)}</p>` : ''}
  ${data.sms.consented ? button('consent-sms', 'Retirer mon accord SMS') : ''}</article>`
      : ''
  }

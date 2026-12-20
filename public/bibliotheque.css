@@ -188,7 +188,7 @@
   #lib-manager .lib-actions {
     position: static;
   }
-  .lib-filters .field:has(input) {
+  .lib-filters .lib-search {
     grid-column: 1/-1;
   }
 }

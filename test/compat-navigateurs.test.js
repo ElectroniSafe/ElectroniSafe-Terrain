@@ -63,3 +63,37 @@ test('aucun sélecteur :is() ni :where() dans les feuilles de style (règle enti
     assert.ok(!/:(is|where)\(/.test(css), `${f} utilise :is() ou :where()`);
   }
 });
+
+// Feuilles ajoutées en 0.5 : Edge 86 ignore :has() et @container.
+const nouvelles05 = ['bibliotheque.css', 'fabricants.css', 'stocks.css', 'espace.css'];
+
+test('aucun :has() dans les feuilles ajoutées en 0.5, ni pour le planning sur plusieurs semaines', () => {
+  for (const f of nouvelles05) {
+    const css = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.ok(!/:has\(/.test(css), `${f} utilise :has()`);
+  }
+  assert.ok(!/:has\(#rt-period\)/.test(fs.readFileSync(path.join(dir, 'tournees.css'), 'utf8')));
+});
+
+test('chaque @container des feuilles 0.5 a un repli @media juste avant (Edge 86)', () => {
+  for (const f of ['fabricants.css', 'stocks.css']) {
+    const css = fs.readFileSync(path.join(dir, f), 'utf8');
+    const n = (css.match(/@container \(/g) || []).length;
+    const replis = css.match(/Edge 86 ne connaît pas @container[^@]*@media \(max-width: \d+px\) \{/g) || [];
+    assert.ok(n > 0, f);
+    assert.strictEqual(replis.length, n, f);
+  }
+});
+
+test('compat.js figure dans l’archive des sources AGPL', () => {
+  assert.match(
+    fs.readFileSync(path.join(__dirname, '..', 'lib', 'source.js'), 'utf8'),
+    /'public\/compat\.js'/,
+  );
+});
+
+test('le portail client affiche le prestataire SMS et son information', () => {
+  const js = fs.readFileSync(path.join(dir, 'espace.js'), 'utf8');
+  assert.match(js, /data\.sms\.notice/);
+  assert.match(js, /data\.sms\.provider\.name/);
+});

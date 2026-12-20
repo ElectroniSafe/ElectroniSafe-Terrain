@@ -216,7 +216,7 @@ const Fabricants = (() => {
      .map(
        (
          r,
-       ) => `<label class="fab-line"><input type="checkbox" value="${r.index}" ${r.warning ? 'disabled' : r.existingId ? 'checked' : ''}>
+       ) => `<label class="fab-line${!r.warning && r.existingId ? ' fab-on' : ''}"><input type="checkbox" value="${r.index}" ${r.warning ? 'disabled' : r.existingId ? 'checked' : ''}>
    <span><b>${join(r.name, r.location)}</b><small>${join(r.model, r.serial)}</small>${indicators(r)}<small class="${r.warning ? 'fab-alert' : 'fab-result'}">${r.warning ? esc(r.warning) : r.existingId ? 'Fiche · ' + join(r.existingName, r.existingModel) : 'Nouvel appareil'}</small></span></label>`,
      )
      .join('')}</div>
@@ -402,8 +402,13 @@ const Fabricants = (() => {
         plan.innerHTML = preview(response);
         const inputs = plan.querySelectorAll('#fab-check input:not(:disabled)');
         const all = $('#fab-all');
+        const mark = (input) => input.closest('.fab-line').classList.toggle('fab-on', input.checked);
+        for (const input of inputs) input.onchange = () => mark(input);
         all.onchange = () => {
-          for (const input of inputs) input.checked = all.checked;
+          for (const input of inputs) {
+            input.checked = all.checked;
+            mark(input);
+          }
         };
         plan.scrollIntoView({ block: 'nearest' });
         const save = $('#fab-save');

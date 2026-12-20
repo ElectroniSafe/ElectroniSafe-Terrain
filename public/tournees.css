@@ -653,8 +653,17 @@
   white-space: normal;
 }
 @media (min-width: 800px) {
-  dialog.wide:has(#rt-period) {
+  dialog.wide.rt-period-wide {
     width: min(940px, 94vw);
+  }
+}
+/* Edge 86 ne connaît pas @container : même règle sur la largeur de l’écran. */
+@media (max-width: 720px) {
+  .rt-period-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rt-people {
+    grid-template-columns: 1fr;
   }
 }
 @container (max-width:680px) {
@@ -663,6 +672,19 @@
   }
   .rt-people {
     grid-template-columns: 1fr;
+  }
+}
+/* Edge 86 ne connaît pas @container : même règle sur la largeur de l’écran. */
+@media (max-width: 455px) {
+  .rt-rule-line,
+  #rt-rules .grid,
+  .rt-period-grid {
+    grid-template-columns: 1fr;
+  }
+  .rt-rule-line {
+    padding: 10px;
+    background: var(--raised);
+    border-radius: 8px;
   }
 }
 @container (max-width:415px) {

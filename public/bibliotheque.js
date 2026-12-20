@@ -180,7 +180,7 @@ const Bibliotheque = (() => {
     ${preview ? '<label class="checkbox lib-reserve"><input type="checkbox" id="lib-reserve"> Conserver aussi les nouvelles références non cochées dans la bibliothèque, désactivées. Les conflits sont ignorés.</label>' : ''}
  <div class="lib-filters">
  ${!preview && suppliers.length ? `<label class="field"><span>Fournisseur</span><select id="lib-supplier">${option('', 'Tous') + suppliers.map((s) => option(s, s)).join('')}</select></label>` : ''}
-      <label class="field"><span>Rechercher</span><input id="lib-query" type="search" placeholder="Nom, modèle ou pile…"></label>
+      <label class="field lib-search"><span>Rechercher</span><input id="lib-query" type="search" placeholder="Nom, modèle ou pile…"></label>
       <label class="field"><span>Marque</span><select id="lib-brand">${option('', 'Toutes') + brands.map((b) => option(b, b)).join('')}</select></label>
       <label class="field"><span>Famille</span><select id="lib-family">${option('', 'Toutes') + ['Alarme', 'Vidéo', 'Autre'].map((k) => option(k, k)).join('')}</select></label>
       ${preview ? '' : `<label class="field"><span>État</span><select id="lib-state"><option value="">Tous</option><option value="yes">Actives</option><option value="no">Désactivées</option></select></label>`}
