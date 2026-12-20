@@ -62,5 +62,12 @@ const Outils = (() => {
     () => Importation.open(),
     () => admin,
   );
+  register(
+    'Présentation des rapports',
+    'Logo et couleur de l’entreprise.',
+    'image',
+    () => Marque.open(),
+    () => admin,
+  );
   return { open, register };
 })();

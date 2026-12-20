@@ -231,6 +231,7 @@ function report(j) {
     null,
     'wide',
   );
+  if (snap.brand) Marque.decorate(modal.querySelector('.report'), j);
   if (linked) $('#linked-sav').onclick = () => void Controles.open(j.id);
   Rapports.loadReceipt(j);
 }
@@ -287,9 +288,9 @@ async function missionAction(a, k, id) {
     case 'print':
       if (!can('telecharger_pdf')) return;
       await Promise.all(
-        $$('.proof img').map((img) =>
+        $$('.proof img, .report-logo').map((img) =>
           img.decode().catch(() => {
-            throw Error('Photo inaccessible. Rechargez la fiche avant impression.');
+            throw Error('Image inaccessible. Rechargez la fiche avant impression.');
           }),
         ),
       );
