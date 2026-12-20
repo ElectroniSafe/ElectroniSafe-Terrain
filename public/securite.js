@@ -73,6 +73,7 @@ const terrainSecurity = (() => {
     'espace-invitation': 'Invitation client',
     sav: 'Suivi après intervention',
     controle: 'Modèle de contrôles',
+    'stock-retour-sav': 'Retour fournisseur',
     'stock-reference': 'Référence de stock',
     'stock-entree': 'Entrée en stock',
     'stock-sortie': 'Sortie de stock',

@@ -36,3 +36,15 @@ Une rupture de stock théorique laisse la clôture possible. Le solde négatif d
 Le coût retenu à la clôture correspond au prix d’achat en centimes multiplié par les quantités. Une modification ultérieure du prix n’affecte pas la visite. Le compteur de coûts inconnus inclut les unités non suivies ou sans prix et compte une occurrence pour un ancien changement sans quantité. Les anciennes visites sans prix figé restent sans valorisation rétrospective. Le prix de vente reste indicatif.
 
 Les opérations manuelles et confirmations sont tracées au journal. Les données de chargement, les réservations et les coûts sont séparés du rapport client. L’archivage des visites ou du site retire les liens correspondants sans remettre artificiellement des unités dans le véhicule. La dernière confirmation est conservée par véhicule et par jour jusqu’à son remplacement ou à la suppression de son rattachement.
+
+## Tarifs et garanties
+
+Le responsable consulte **Dépôt → Historique des tarifs** sur la référence concernée. La création et chaque modification du fournisseur, de son code article, du prix d’achat, du prix de vente ou de la garantie enregistrent les conditions datées. Un changement de seuil seul ne crée aucune ligne. Pour les références préexistantes, le tarif repris est signalé sans date connue.
+
+Dans **Garanties**, rechercher un site, un modèle ou un numéro de série. Terrain rapproche la référence du modèle de la famille « Pièce ou appareil » et recherche les conditions connues à la date d’installation. La fin estimée correspond au jour de pose augmenté de la durée en mois, avec ajustement au dernier jour du mois si nécessaire. L’écran utilise la date du jour du serveur et inclut le dernier jour de la période estimée.
+
+**À vérifier** signale notamment une date de pose ou une durée manquante, une référence non suivie, plusieurs marques pour le même modèle, des durées différentes sur le jour de pose ou une installation antérieure aux tarifs connus. Dans ce dernier cas, la première durée connue peut fournir une estimation indicative. Contrôler les justificatifs et les conditions du fournisseur avant toute prise en charge.
+
+Lorsqu’un matériel a été retiré, le responsable peut enregistrer une fois son **retour fournisseur**. Sélectionner l’état physique de l’appareil puis confirmer. La date, l’état de l’appareil et l’estimation de garantie du jour restent consultables même après expiration. Cette opération documente le retour dans Terrain. Elle n’envoie aucune demande au fournisseur et n’ajoute aucune unité au dépôt. Le retour d’un stock disponible depuis un véhicule se fait toujours dans **Mouvements**.
+
+L’historique tarifaire, les garanties et les retours fournisseur sont réservés au responsable. Les retours disparaissent à la suppression ou à l’archivage du matériel ou de son site. Une correction de modèle, de numéro de série ou de site supprime le rattachement au retour pour éviter toute attribution à un autre appareil.

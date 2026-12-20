@@ -17,7 +17,7 @@ const job = {
   status: 'planned',
   lines: [],
 };
-function fixture(t) {
+function fixture(t, day) {
   const s = store(':memory:');
   t.after(() => s.db.close());
   for (const id of ['admin', 't1', 't2'])
@@ -41,6 +41,7 @@ function fixture(t) {
   const log = [];
   const route = stocks.service({
     database: s,
+    day,
     signedIn: (req) => s.get('users', req.actor),
     security: { log: (...args) => log.push(args) },
   });
@@ -352,4 +353,97 @@ test('Parcours métier de pose et clôture, sans montant dans les données du ra
   assert.deepEqual(stocks.costs(s, 'j1'), { cents: 1150, unknown: 0 });
   assert.doesNotMatch(JSON.stringify(s.get('jobs', 'j1')), /stock_usage|1150|supplier|warranty|cost/);
   assert.equal((await get()).vehicle.length, 2);
+});
+test('Historique fournisseur et tarifs horodatés, seuil exclu, reprise de tarifs sans date inventée', async (t) => {
+  let day = '2028-01-31';
+  const { s, item, request, get } = fixture(t, () => day);
+  const fields = { supplier: 'Fournisseur A', supplierRef: 'R1', cost: 120, sale: 180, warranty: 12 };
+  const id = await item(fields);
+  const history = async () => (await request('admin', 'terms/' + id)).entries;
+  assert.equal((await history()).length, 1);
+  await item({ ...fields, id, minDepot: 15 });
+  assert.equal((await history()).length, 1);
+  day = '2028-02-01';
+  await item({ ...fields, id, cost: 130 });
+  day = '2028-02-02';
+  await item({ ...fields, id, cost: 130, supplier: 'Fournisseur B' });
+  const entries = await history();
+  assert.deepEqual(
+    entries.map((row) => [row.supplier, row.cost, row.day]),
+    [
+      ['Fournisseur B', 130, '2028-02-02'],
+      ['Fournisseur A', 130, '2028-02-01'],
+      ['Fournisseur A', 120, '2028-01-31'],
+    ],
+  );
+  assert.equal(
+    entries.every((row) => Number.isFinite(Date.parse(row.at))),
+    true,
+  );
+  await assert.rejects(request('t1', 'terms/' + id), { status: 403 });
+  await assert.rejects(request('admin', 'terms/missing'), { status: 404 });
+  assert.doesNotMatch(JSON.stringify(await get('t1')), /Fournisseur A|Fournisseur B|supplier|warranty/);
+  s.db.exec('DROP TABLE stock_terms');
+  stocks.service({ database: s });
+  stocks.service({ database: s });
+  assert.deepEqual(await history(), [
+    { ...fields, cost: 130, supplier: 'Fournisseur B', at: null, day: null },
+  ]);
+});
+test('Garantie sur le tarif à la pose, fin de mois, estimation incertaine et contrôles d’accès', async (t) => {
+  let day = '2028-01-01';
+  const { s, item, request } = fixture(t, () => day);
+  const fields = { kind: 'piece', ref: 'M1', supplier: 'Origine', warranty: 1 };
+  const id = await item(fields);
+  const device = { clientId: 's1', name: 'Élément', model: 'M1' };
+  const insert = (id, installed) => s.insert('equipment', { ...device, installed }, id);
+  insert('installed', '2028-01-31');
+  insert('old', '2027-10-25');
+  insert('none', '');
+  day = '2028-02-15';
+  await item({ ...fields, id, warranty: 24, supplier: 'Nouveau fournisseur' });
+  day = '2028-02-29';
+  const coverage = async (id) =>
+    (await request('admin', 'guarantees')).rows.find((row) => row.id === id).coverage;
+  const current = await coverage('installed');
+  assert.equal(current.months, 1);
+  assert.equal(current.supplier, 'Origine');
+  assert.equal(current.status, 'covered');
+  assert.equal(current.until, day);
+  assert.equal((await coverage('old')).status, 'unknown');
+  assert.equal((await coverage('none')).status, 'unknown');
+  assert.equal((await coverage('e1')).reason, 'Référence non suivie');
+  day = '2028-03-01';
+  assert.equal((await coverage('installed')).status, 'expired');
+  await assert.rejects(request('t1', 'guarantees'), { status: 403 });
+  await assert.rejects(request('t1', 'return', {}), { status: 403 });
+});
+test('Retour fournisseur réservé au matériel retiré, état figé, sans restockage et avec purge', async (t) => {
+  let day = '2029-01-01';
+  const { s, item, request, get, log } = fixture(t, () => day);
+  await item({ kind: 'piece', ref: 'M1', warranty: 12 });
+  const device = { clientId: 's1', name: 'Détecteur', model: 'M1', installed: '2029-01-10' };
+  s.insert('equipment', device, 'r1');
+  const view = async () => (await request('admin', 'guarantees')).rows.find((row) => row.id === 'r1');
+  const send = (token, condition = 'defect') =>
+    request('admin', 'return', { equipmentId: 'r1', condition, confirm: true, token });
+  day = '2029-07-14';
+  await assert.rejects(send((await view()).token), { status: 409 });
+  s.update('equipment', 'r1', { ...device, retiredOn: '2029-07-07' });
+  const { token } = await view();
+  await assert.rejects(send(token, 'other'), { status: 400 });
+  const before = await get();
+  await send(token);
+  assert.deepEqual(await get(), before);
+  assert.equal(log.at(-1)[1], 'stock-retour-sav');
+  await assert.rejects(send(token), { status: 409 });
+  await assert.rejects(send((await view()).token), { status: 409 });
+  day = '2030-07-14';
+  const after = await view();
+  assert.equal(after.coverage.status, 'expired');
+  assert.equal(after.returned.coverage.status, 'covered');
+  assert.equal(after.returned.day, '2029-07-14');
+  assert.equal(after.returned.condition, 'defect');
+  s.update('clients', 's1', { ...s.get('clients', 's1'), archivedOn: day });
+  assert.equal(s.db.prepare('SELECT count(*) n FROM stock_returns').get().n, 0);
 });

@@ -104,3 +104,22 @@
     align-items: flex-start;
   }
 }
+.st-price,
+.st-device {
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--stroke);
+}
+.st-price {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+}
+.st-device .st-grid {
+  align-items: end;
+}
+#st-root .st-price .badge,
+#st-root .st-device .badge {
+  margin-top: 4px;
+}

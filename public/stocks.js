@@ -47,13 +47,144 @@ const Stocks = (() => {
       ) => `<article class="st-row" data-st-filter="${esc([row.ref, row.supplier, row.supplierRef].join(' ').toLowerCase())}">
    <div><b>${esc(label(row))}</b>
    <small>${join(row.supplier || 'Fournisseur à renseigner', row.supplierRef, row.warranty ? `Garantie ${row.warranty} mois` : '')}</small>
-   <small>Achat HT · ${cost(row.cost)} / Vente HT · ${cost(row.sale)}</small></div>
+   <small>Achat HT · ${cost(row.cost)} / Vente HT · ${cost(row.sale)}</small><details data-st-terms="${i}"><summary>Historique des tarifs</summary><div></div></details></div>
    <div>${tag(`${row.free} disponible(s)`, row.free <= row.minDepot)}
    <small>${row.depot} au dépôt · ${row.reserved} réservé(s) · ${row.van} en véhicule</small></div>
    ${db.suspended ? '' : `<button type="button" class="btn slim" data-st-edit="${i}">Modifier</button>`}</article>`,
     )
     .join('')}`
   }`;
+  }
+  async function prices(el, id) {
+    const box = el.querySelector('div');
+    if (!el.open || box.dataset.ready) return;
+    box.textContent = 'Lecture des tarifs…';
+    try {
+      const { entries } = await request('stocks/terms/' + id);
+      if (!box.isConnected) return;
+      box.innerHTML = entries
+        .map(
+          (t) => `<div class="st-price">
+    <b>${t.at ? esc(new Date(t.at).toLocaleString('fr-FR')) : 'Tarif antérieur · date inconnue'}</b>
+    <small>${join(t.supplier || 'Fournisseur inconnu', t.supplierRef, t.warranty ? `Garantie ${t.warranty} mois` : '')}</small>
+    <small>Achat HT ${cost(t.cost)} · Vente HT ${cost(t.sale)}</small></div>`,
+        )
+        .join('');
+      box.dataset.ready = 'true';
+    } catch (error) {
+      if (box.isConnected) box.textContent = error.message;
+    }
+  }
+  const conditions = { defect: 'Défectueux', check: 'À contrôler', intact: 'Intact' };
+  function coverage(c) {
+    const status =
+      c.status === 'unknown' ? 'À vérifier' : c.status === 'expired' ? 'Garantie échue' : 'Dans la période';
+    return `${tag(status, c.status !== 'covered')}
+    <small>${join(c.installed ? 'Pose le ' + format(c.installed) : '', c.months ? c.months + ' mois' : '', c.until ? 'Fin estimée le ' + format(c.until) : '', c.reason)}</small>
+    <small>${join(c.supplier, c.supplierRef)}</small>`;
+  }
+  async function guarantees(box) {
+    try {
+      const { day, rows } = await request('stocks/guarantees');
+      if (!box.isConnected) return;
+      box.innerHTML = `<h3>Garanties des appareils</h3>
+    <p>Estimation au ${format(day)} selon la date de pose et les conditions du fournisseur. Vérifiez la facture avant tout retour. Les retours au fournisseur ne modifient pas le stock disponible.</p>
+    <div class="st-grid">${field('query', 'Site, modèle, numéro de série', '', 'search')}
+    ${select(
+      'scope',
+      'Afficher',
+      [
+        ['all', 'Tous les appareils'],
+        ['unknown', 'À vérifier'],
+        ['covered', 'Dans la période'],
+        ['expired', 'Garantie échue'],
+        ['retired', 'Retirés sans retour'],
+        ['returned', 'Retours enregistrés'],
+      ]
+        .map(([key, title]) => option(key, title))
+        .join(''),
+    )}</div>
+    <div id="st-devices"></div>`;
+      const query = box.querySelector('[name=query]'),
+        scope = box.querySelector('[name=scope]'),
+        list = box.querySelector('#st-devices');
+      const draw = () => {
+        list.innerHTML =
+          rows
+            .map((r, i) => {
+              const filter = scope.value;
+              if (
+                ![r.site, r.brand, r.name, r.serial, r.model]
+                  .join(' ')
+                  .toLowerCase()
+                  .includes(query.value.toLowerCase().trim())
+              )
+                return '';
+              if (
+                filter === 'retired'
+                  ? !r.retired || r.returned
+                  : filter === 'returned'
+                    ? !r.returned
+                    : filter !== 'all' && filter !== r.coverage.status
+              )
+                return '';
+              return `<article class="st-device">
+      <b>${join(r.site, r.name, r.brand, r.model, r.serial)}</b>
+      <small>${r.retired ? 'Retiré le ' + format(r.retired) : 'Installé'}</small>${coverage(r.coverage)}
+      ${
+        r.returned
+          ? `<div class="st-price"><b>Retour du ${format(r.returned.day)} · ${esc(conditions[r.returned.condition])}</b>
+       <small>État de la garantie lors du retour</small>${coverage(r.returned.coverage)}</div>`
+          : r.retired && r.retired <= day && !db.suspended
+            ? `<details><summary>Enregistrer un retour fournisseur</summary>
+      <div class="st-grid">${select(
+        'condition',
+        'État du matériel',
+        option('', 'Choisir…') +
+          Object.entries(conditions)
+            .map(([v, n]) => option(v, n))
+            .join(''),
+      )}
+      <button type="button" class="btn" data-st-return="${i}">Confirmer le retour</button></div></details>`
+            : ''
+      }
+     </article>`;
+            })
+            .join('') || emptyState('Aucun appareil correspondant.');
+      };
+      query.oninput = draw;
+      scope.onchange = draw;
+      draw();
+      list.onclick = async (e) => {
+        const button = e.target.closest('[data-st-return]');
+        if (!button) return;
+        const select = button.closest('details').querySelector('select');
+        if (
+          !select.reportValidity() ||
+          !window.confirm('Enregistrer ce retour au fournisseur et figer l’état de la garantie ?')
+        )
+          return;
+        const r = rows[button.dataset.stReturn];
+        button.disabled = true;
+        try {
+          await request('stocks/return', {
+            equipmentId: r.id,
+            token: r.token,
+            condition: select.value,
+            confirm: true,
+          });
+          if (!box.isConnected) return;
+          toast('Retour fournisseur enregistré');
+          await guarantees(box);
+        } catch (error) {
+          if (box.isConnected) failure(error);
+        } finally {
+          button.disabled = false;
+        }
+      };
+    } catch (error) {
+      if (box.isConnected) failure(error);
+    }
   }
   function reference(item = {}) {
     const options = Object.entries(families)
@@ -193,7 +324,13 @@ const Stocks = (() => {
       editingItem,
       seq = 0;
     const tabs = admin
-      ? { inventory: 'Dépôt', transfers: 'Mouvements', reserves: 'Réservations', route: 'Chargement' }
+      ? {
+          inventory: 'Dépôt',
+          transfers: 'Mouvements',
+          reserves: 'Réservations',
+          route: 'Chargement',
+          guarantees: 'Garanties',
+        }
       : { route: 'Chargement' };
     show(admin ? 'Stocks et chargement' : 'Mon chargement', '<div id="st-root"></div>', null, 'wide');
     const root = $('#st-root');
@@ -223,13 +360,15 @@ const Stocks = (() => {
         .join('');
       const page = editingItem
         ? reference(editingItem)
-        : current === 'inventory'
-          ? inventory(data)
-          : current === 'transfers'
-            ? transfers(data, selected)
-            : current === 'reserves'
-              ? reserves(data)
-              : route(data);
+        : current === 'guarantees'
+          ? '<div id="st-guarantees"><p>Chargement…</p></div>'
+          : current === 'inventory'
+            ? inventory(data)
+            : current === 'transfers'
+              ? transfers(data, selected)
+              : current === 'reserves'
+                ? reserves(data)
+                : route(data);
       root.innerHTML = `${
         editingItem
           ? ''
@@ -264,6 +403,13 @@ const Stocks = (() => {
           current = el.dataset.stTab;
           draw();
         };
+      for (const el of root.querySelectorAll('[data-st-terms]'))
+        el.ontoggle = () => prices(el, data.items[el.dataset.stTerms].id);
+      if (current === 'guarantees') {
+        if (filters) filters.hidden = true;
+        void guarantees($('#st-guarantees'));
+        return;
+      }
       const search = $('#st-search');
       if (search)
         search.oninput = () => {

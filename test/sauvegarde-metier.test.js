@@ -28,6 +28,8 @@ const business = [
   'espace_requests',
   'espace_photos',
   'stock_items',
+  'stock_terms',
+  'stock_returns',
   'stock_balances',
   'stock_usage',
   'stock_movements',
@@ -144,6 +146,8 @@ function populate(s) {
  INSERT INTO sim_history(id,subscriptionId,at,action,data) VALUES('suivi','abonnement','2099-01-01','ajout','{}');
  INSERT INTO service_cases(id,originId,equipmentId,checkId,data) VALUES('controle','visite','element','test','{}');
  INSERT INTO stock_items(id,kind,ref,norm,supplier,supplierRef,cost,sale,warranty,minDepot,minVan) VALUES('article','pile','TEST','pile:TEST','','',100,200,0,5,1);
+ INSERT INTO stock_terms(id,itemId,supplier,supplierRef,cost,sale,warranty) VALUES('tarif','article','','',100,200,0);
+ INSERT INTO stock_returns(id,equipmentId,at,day,data) VALUES('retour','element','2099-01-02','2099-01-02','{}');
  INSERT INTO stock_balances(id,itemId,userId,qty) VALUES('stock','article','u1',7);
  INSERT INTO stock_reservations(id,jobId,itemId,qty) VALUES('reservation','visite','article',2);
  INSERT INTO stock_movements(id,at,action,qty,itemId,destination,jobId) VALUES('entree','2099-01-01','entree',7,'article','u1','visite');
