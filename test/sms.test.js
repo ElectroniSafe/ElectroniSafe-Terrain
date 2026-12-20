@@ -240,8 +240,15 @@ test('Invitation limitée au lien courant du site, retrait par le client et conf
   const view = await f.client(a.token, 'view');
   assert.equal(view.sms.masked, '•••• 0000');
   assert.ok(!JSON.stringify(view).includes(number));
-  await f.client(a.token, 'sms', { ...view.sms, confirm: true, consent: true, clientId: 'b' });
-  assert.equal((await f.view()).method, 'portal');
+  // Le détenteur du lien n’est pas forcément le titulaire du mobile : l’accord
+  // passe par le responsable, qui en garde l’origine ; le portail ne fait que le retirer.
+  await assert.rejects(
+    f.client(a.token, 'sms', { ...view.sms, confirm: true, consent: true, clientId: 'b' }),
+    { status: 403 },
+  );
+  assert.equal((await f.view()).consented, false);
+  await f.consent();
+  assert.equal((await f.view()).method, 'written');
   assert.equal((await f.admin('status', { clientId: 'b' })).consented, false);
   await assert.rejects(f.send('invitation', { linkId: b.id, token: b.token }), { status: 409 });
   await f.send('invitation', { linkId: a.id, token: a.token });

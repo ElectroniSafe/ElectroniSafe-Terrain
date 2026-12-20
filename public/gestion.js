@@ -191,8 +191,9 @@ const Gestion = (() => {
               await post(a, { id, shared: !doc.shared });
             if (a === 'cancel' && confirm('Retirer ce document ?')) await post(a, { id });
             if (a === 'remind') {
-              const email = customer(c).email;
-              if (!email) throw Error('Aucun courriel de site.');
+              // Destinataire choisi par le serveur : courriel du client, sinon celui du site.
+              const email = d.contracts.find((x) => x.id === id)?.recipient;
+              if (!email) throw Error('Aucun courriel du client ni du site.');
               if (confirm(`Relancer ${email} pour le contrat ${c.number} de ${money(c.amount)} HT ?`))
                 await post(a, { id, version: c.version, confirm: email });
             }

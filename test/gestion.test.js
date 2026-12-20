@@ -119,3 +119,43 @@ test('Gestion réservée au responsable et relance limitée sur un relais fictif
   await assert.rejects(post(), { status: 409 });
   assert.equal(sent, 1);
 });
+test('Relance de règlement adressée au client qui paie, le courriel du site en repli', async (t) => {
+  const { s, actor, clientId, doc } = setup(t);
+  const site = s.get('clients', clientId);
+  s.update('clients', clientId, { ...site, email: 'occupant@example.test' });
+  const account = s.get('customers', site.customerId);
+  const recipients = [];
+  const route = service({
+    database: s,
+    signedIn: () => actor,
+    security: { log() {} },
+    mail: {
+      from: 'bureau@example.test',
+      transport: {
+        async sendMail(message) {
+          recipients.push(message.to[0].address);
+          return { accepted: [message.to[0].address] };
+        },
+      },
+    },
+  });
+  const post = (confirm) =>
+    route(
+      Object.assign(
+        Readable.from([Buffer.from(JSON.stringify({ id: doc.contractId, version: 1, confirm }))]),
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+        },
+      ),
+      { writeHead() {}, end() {} },
+      '/api/gestion/remind',
+    );
+  const shown = () => snapshot(s).contracts.find((c) => c.id === doc.contractId).recipient;
+  assert.equal(shown(), 'occupant@example.test');
+  s.update('customers', account.id, { ...account, email: 'payeur@example.test' });
+  assert.equal(shown(), 'payeur@example.test');
+  await assert.rejects(post('occupant@example.test'), { status: 409 });
+  await post('payeur@example.test');
+  assert.deepEqual(recipients, ['payeur@example.test']);
+});

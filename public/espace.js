@@ -172,8 +172,8 @@ const Espace = (() => {
  ${
    tab === 'visits' && (data.sms?.consented || (data.sms?.configured && data.sms.masked))
      ? `<article id="es-sms"><strong>SMS de rendez-vous</strong>
- <p>${h(data.sms.masked)} · ${data.sms.consented ? 'Accord actif. Vous pouvez le retirer à tout moment.' : 'Recevoir les invitations, confirmations et rappels sur le téléphone du site. Le numéro et les messages sont transmis au prestataire SMS. Cette option est facultative.'}</p>
- ${button('consent-sms', data.sms.consented ? 'Retirer mon accord SMS' : 'Autoriser les SMS sur ce numéro')}</article>`
+ <p>${h(data.sms.masked)} · ${data.sms.consented ? 'Accord actif. Vous pouvez le retirer à tout moment.' : 'Pour recevoir les invitations, confirmations et rappels sur le téléphone du site, demandez-le à votre installateur : il enregistre l’accord du titulaire de ce numéro. Le numéro et les messages sont transmis au prestataire SMS. Cette option est facultative.'}</p>
+ ${data.sms.consented ? button('consent-sms', 'Retirer mon accord SMS') : ''}</article>`
      : ''
  }
  <footer>Accès personnel jusqu’au ${fr(data.expires)}. Fermez cet espace après utilisation.</footer></main>`;
@@ -216,23 +216,11 @@ const Espace = (() => {
         }
         if (key === 'reload') return refresh();
         if (key === 'consent-sms') {
-          const { siteVersion, revision, masked, consented } = data.sms;
-          if (
-            !confirm(
-              consented
-                ? 'Arrêter les SMS sur ce numéro ?'
-                : 'Je confirme pouvoir autoriser les invitations, confirmations et rappels SMS sur le numéro ' +
-                    masked +
-                    '.',
-            )
-          )
-            return;
-          await send('sms', { siteVersion, revision, consent: !consented, confirm: true });
-          return refresh(
-            consented
-              ? 'Accord retiré. Les prochains SMS sont désactivés.'
-              : 'Accord pour les SMS enregistré.',
-          );
+          // Le portail ne sert qu’au retrait : l’accord est enregistré par le responsable.
+          const { siteVersion, revision, consented } = data.sms;
+          if (!consented || !confirm('Arrêter les SMS sur ce numéro ?')) return;
+          await send('sms', { siteVersion, revision, consent: false, confirm: true });
+          return refresh('Accord retiré. Les prochains SMS sont désactivés.');
         }
         if (key === 'pdf' || key === 'invoice') {
           const blob = await send(key, { id });
