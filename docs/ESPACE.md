@@ -2,6 +2,10 @@
 
 Le responsable donne un accès temporaire à un site. Le client retrouve le nom de l’entreprise, l’adresse du site, ses rendez-vous, les rapports disponibles, les contrats et les documents partagés. Chaque autre site nécessite son propre lien, y compris pour un même client.
 
+## Changement de client sur le site
+
+Seul le responsable peut réaffecter un site. Clôturer les visites et attendre la fin des contrats en cours, ou créer une nouvelle fiche. Un transfert coupe l’envoi automatique, retire les anciens liens et isole les rapports, contrats et devis de l’ancien titulaire. Les coordonnées et notes inchangées sont effacées. Le responsable conserve les archives. Vérifier les coordonnées, le matériel et les documents avant d’inviter le nouveau titulaire. Les transferts antérieurs à cette version demandent une vérification manuelle, faute d’historique fiable.
+
 ## Donner et retirer un accès
 
 1. Ouvrir **Espace client** puis sélectionner le site. Les sites avec une demande en attente remontent en tête de liste.
