@@ -120,3 +120,29 @@ label.field:has([name='serial']) {
     display: none !important;
   }
 }
+#mobile-ink {
+  display: block;
+  background: white;
+  touch-action: none;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+#terrain-mobile .mobile-extras {
+  margin-bottom: 16px;
+}
+#terrain-mobile .mobile-extras summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--mint);
+}
+#terrain-mobile #local-time {
+  font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
+}
+#terrain-mobile .actions.sticky {
+  flex-wrap: wrap;
+}
+#terrain-mobile .actions.sticky .btn {
+  flex: 1 1 200px;
+}

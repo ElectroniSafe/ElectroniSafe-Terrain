@@ -323,6 +323,8 @@ function createServer({
       ensure(item !== undefined, 404, 'Ressource introuvable.');
       return json(res, item);
     }
+    if (pathname === '/api/tournee/sync')
+      return require('./lib/tournee').sync(req, res, database, signedIn, security);
     if (req.method === 'GET' && pathname === '/api/tournee') {
       const actor = signedIn(req);
       const params = new URLSearchParams(req.url.split('?')[1]);

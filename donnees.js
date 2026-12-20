@@ -65,6 +65,8 @@ function snapshot(db, file, mode) {
   try {
     transfer.files(db, copy);
     copy.exec('PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON; DELETE FROM sessions;');
+    if (copy.prepare("SELECT 1 FROM sqlite_schema WHERE name='mobile_tickets'").get())
+      copy.exec('DELETE FROM mobile_tickets');
     verify(copy, mode);
     check(fingerprint(db) === fingerprint(copy), 'La sauvegarde diffère de la base.');
   } finally {
