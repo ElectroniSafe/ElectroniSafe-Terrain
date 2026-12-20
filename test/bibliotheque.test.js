@@ -306,3 +306,28 @@ test('Gamme conservée en réserve puis activée sans réimport, sans toucher au
   assert.equal(models().length, 2);
   assert.equal(log.filter((entry) => entry.includes('bibliotheque-reserve')).length, 2);
 });
+
+test('Tableur fournisseur, deux alimentations réunies sur une fiche et contrôle des préconisations', async (t) => {
+  const { review, save, models } = fixture(t);
+  const head =
+    'Fournisseur;Marque;Modèle;Famille;Nom;Description;Lien;Type;Référence;Quantité;Seuil interne;Remplacement;Autonomie;Source';
+  const device = 'Démonstration;Test;001;ALARME;Centrale;"Exemple; fictif";;';
+  const csv = [head, device + 'pile;X;2;;12;24;Notice fictive', device + 'batterie;Y;1;20;;;'].join('\r\n');
+  const plan = await review({ csv: '\uFEFF' + csv });
+  assert.equal(plan.rows.length, 1);
+  await save(plan);
+  const [m] = models();
+  assert.equal(m.model, '001');
+  assert.equal(m.power.length, 2);
+  assert.equal(m.power[0].replacementMonths, 12);
+  assert.equal(m.power[1].months, 20);
+  for (const bad of [
+    csv.replace('Notice fictive', ''),
+    csv.replace(';20;', ';-1;'),
+    csv.replace('Fournisseur', 'Détail'),
+    csv.replace('Démonstration', 'Autre'),
+    csv.replace(';X;2;', ';X;2;1;'),
+  ]) {
+    await assert.rejects(review({ csv: bad }), { status: 400 });
+  }
+});

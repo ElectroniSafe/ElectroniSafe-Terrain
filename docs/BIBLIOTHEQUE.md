@@ -5,11 +5,17 @@ Le responsable ouvre **Catalogue → Bibliothèque constructeurs**. Un import aj
 ## Importer et gérer les références
 
 1. Télécharger le modèle vierge. Pour un essai sur données fictives, utiliser [la bibliothèque de démonstration](../exemples/bibliotheque.json). Ses références, sources et durées sont inventées pour les essais. Ne pas les appliquer à du matériel réel.
-2. Préparer un fichier JSON UTF-8 d’un seul fournisseur, limité à 2 Mio et 500 modèles. Vérifier les informations sur les documents autorisés du fabricant. Conserver des descriptions utiles au technicien, sans coordonnées, codes de connexion ni données propres à un site.
+2. Préparer un fichier d’un seul fournisseur en CSV ou en JSON UTF-8. Le JSON est limité à 2 Mio et 500 modèles. Vérifier les informations sur les documents autorisés du fabricant. Conserver des descriptions utiles au technicien, sans coordonnées, codes de connexion ni données propres à un site.
 3. Choisir le fichier. L’aperçu ne modifie pas le catalogue. Filtrer par marque, famille ou texte, vérifier les fiches et cocher uniquement les modèles à ajouter ou réactiver. L’option **Conserver aussi les nouvelles références non cochées** les range dans la bibliothèque, désactivées. Elle permet de charger toute une gamme puis d’activer des références plus tard sans rouvrir le fichier. Les conflits et modèles existants non sélectionnés restent inchangés. Confirmer les éventuelles mises à jour documentaires avant **Importer la sélection**.
 4. Le responsable peut ensuite filtrer les références actives ou désactivées et changer leur état individuellement ou par lot. Une désactivation retire le modèle des choix pour les prochaines poses et les remplacements. Elle préserve les équipements déjà installés, leurs alimentations, leurs rapports et l’accès à leur fiche technique. Une sélection hors ligne devenue périmée doit être vérifiée avant synchronisation.
 
 L’aperçu est personnel et valable au plus dix minutes à usage unique. Huit aperçus au maximum restent en mémoire. Si le catalogue change avant confirmation, ouvrir un nouvel aperçu. Une sélection incohérente entraîne l’annulation du lot entier.
+
+## Avec un tableur
+
+Télécharger **Modèle CSV pour tableur**. Remplir au minimum les colonnes Fournisseur, Marque, Modèle, Famille et Nom. La famille doit être Alarme, Vidéo ou Autre. Renseigner la description technique et, si nécessaire, le lien HTTPS du fabricant. Conserver les références comme texte pour préserver les zéros en tête.
+
+Pour les alimentations, prévoir une ligne par type et référence avec le même descriptif du produit. Indiquer pile ou batterie dans Type, puis Référence et Quantité. Les colonnes Seuil interne, Remplacement et Autonomie s’expriment en mois entiers. Saisir dans Source le titre et la version de la notice pour toute durée constructeur. Laisser les durées inconnues vides. Enregistrer en CSV UTF-8, limité à 1 Mio et 500 lignes de données. Le séparateur peut être une virgule, un point-virgule ou une tabulation.
 
 ## Format JSON
 

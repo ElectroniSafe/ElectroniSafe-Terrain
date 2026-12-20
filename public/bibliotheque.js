@@ -170,9 +170,9 @@ const Bibliotheque = (() => {
       preview
         ? `<p>Les références cochées seront créées ou réactivées dans le catalogue. Une mise à jour nécessite votre accord et conserve les seuils de l’entreprise.</p>`
         : `<section class="lib-import"><h3>Importer un catalogue constructeur</h3>
-       <p>Fichier JSON de 2 Mio et 500 modèles maximum. Vous pourrez choisir les références avant enregistrement.</p>
-       <div class="directions"><label class="btn primary">Choisir un fichier<input id="lib-file" type="file" accept=".json,application/json" hidden></label>
-       <button id="lib-template" type="button" class="link">Télécharger le modèle vierge</button></div>
+       <p>JSON de 2 Mio ou CSV de 1 Mio en UTF-8. Jusqu’à 500 lignes. Vous pourrez choisir les références avant enregistrement.</p>
+       <div class="directions"><label class="btn primary">Choisir un fichier<input id="lib-file" type="file" accept=".json,.csv,.tsv,application/json,text/csv" hidden></label>
+       <button id="lib-csv" type="button" class="link">Modèle CSV pour tableur</button><button id="lib-template" type="button" class="link">Modèle JSON</button></div>
        <p>Renseignez le fournisseur, les noms, marques, familles et références. Pour chaque délai ou autonomie du fabricant, indiquez une source documentaire.</p></section>
        <h3>Références importées</h3><p>Une référence désactivée disparaît des choix de pose. Sa fiche reste accessible sur les appareils déjà installés.</p>`
     }
@@ -340,12 +340,32 @@ const Bibliotheque = (() => {
         });
     } else {
       $('#lib-template').onclick = template;
+      $('#lib-csv').onclick = () => {
+        const link = document.createElement('a');
+        link.download = 'modeles-fournisseur.csv';
+        link.href = URL.createObjectURL(
+          new Blob(
+            [
+              '\uFEFFFournisseur;Marque;Modèle;Famille;Nom;Description;Lien;Type;Référence;Quantité;Seuil interne;Remplacement;Autonomie;Source\r\n',
+            ],
+            { type: 'text/csv;charset=utf-8' },
+          ),
+        );
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      };
       $('#lib-file').onchange = (e) =>
         void run(async () => {
           const file = e.target.files[0];
           e.target.value = '';
           if (!file) return;
           if (file.size > 2 * 1024 * 1024) throw Error('Fichier trop volumineux. Limite de 2 Mio.');
+          if (/\.(csv|tsv)$/i.test(file.name)) {
+            if (file.size > 1024 * 1024) throw Error('Limitez le tableau à 1 Mio.');
+            const result = await request('bibliotheque/preview', { csv: await file.text() });
+            if (root.isConnected) open(result);
+            return;
+          }
           let parsed;
           try {
             parsed = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
