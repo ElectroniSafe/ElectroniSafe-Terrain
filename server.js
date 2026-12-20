@@ -65,6 +65,14 @@ function createServer({
   });
   const fabricants = require('./lib/fabricants').service({ database, signedIn, security, demo });
   const mail = demo ? null : mailTransport || require('./lib/rapports').mailConfig(process.env);
+  const equipeApi = require('./lib/equipe').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    mail,
+    publicOrigin,
+  });
   const espaceApi = require('./lib/espace').service({
     database,
     signedIn,
@@ -129,7 +137,7 @@ function createServer({
   function current(req) {
     const id = auth.current(req);
     const user = id && database.get('users', id);
-    return user?.active ? user : null;
+    return require('./lib/equipe').allowed(database, user) ? user : null;
   }
 
   function signedIn(req) {
@@ -201,7 +209,9 @@ function createServer({
     database.atomic(() => {
       const now = database.credentials(email);
       ensure(
-        now?.id === account.id && now.hash === account.hash && database.get('users', account.id).active,
+        now?.id === account.id &&
+          now.hash === account.hash &&
+          require('./lib/equipe').allowed(database, database.get('users', account.id)),
         401,
         'Identifiants incorrects.',
       );
@@ -251,7 +261,11 @@ function createServer({
     if (pathname === '/api/demo') {
       ensure(demo, 404, 'Route introuvable.');
       const id = valid.identifier(body.id);
-      ensure(database.get('users', id)?.active, 404, 'Compte de démonstration introuvable.');
+      ensure(
+        require('./lib/equipe').allowed(database, database.get('users', id)),
+        404,
+        'Compte de démonstration introuvable.',
+      );
       auth.replace(req, res, id);
     }
     json(res, { ok: true });
@@ -338,6 +352,7 @@ function createServer({
     if (pathname === '/api/positions/recalculate') return positions.recalculate(cartography, req, res);
     if (pathname.startsWith('/api/routes/')) return routing(req, res, pathname);
     if (pathname.startsWith('/api/fabricants/')) return fabricants(req, res, pathname);
+    if (pathname.startsWith('/api/equipe/')) return equipeApi(req, res, pathname);
     if (pathname.startsWith('/api/espace/')) return espaceApi(req, res, pathname);
     if (pathname.startsWith('/api/controles/')) return controlesApi(req, res, pathname);
     if (pathname.startsWith('/api/stocks/')) return stocksApi(req, res, pathname);
