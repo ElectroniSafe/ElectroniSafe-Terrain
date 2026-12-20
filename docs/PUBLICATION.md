@@ -20,7 +20,7 @@
 
 ## Reproductibilité et sortie
 
-- [x] Après une installation propre, exécuter `node --test` sur Node 22 et 24. Les quatre combinaisons Ubuntu et Windows du [contrôle GitHub Actions du lot E](https://github.com/matt73200/ElectroniSafe-Terrain/actions/runs/50292946168) ont réussi.
+- [x] Après une installation propre, exécuter `node --test` sur Node 22 et 24. Les quatre combinaisons Ubuntu et Windows du [contrôle GitHub Actions du lot E](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/actions/runs/50292946168) ont réussi.
 - [x] Exécuter Prettier, la vérification des liens et des licences, `npm audit` avec seuil bloquant élevé et la vérification hors ligne des 34 969 communes. Aucune vulnérabilité signalée lors de cette revue.
 - [x] Tester avec des sites fictifs le tracé, la panne partielle, la réutilisation du cache et le retour du service dans Chrome, avec affichage de bureau et mobile.
 - [ ] Avant déploiement, vérifier les services réels avec des adresses de test autorisées et suivre la [fiche d’essai sur téléphone](ESSAI-TELEPHONE.md) sur Android et iPhone.
