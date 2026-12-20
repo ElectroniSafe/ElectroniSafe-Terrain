@@ -56,3 +56,10 @@ test('compat.js fournit crypto.randomUUID quand le navigateur ne l’a pas (Edge
     assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.strictEqual(typeof sandbox.structuredClone, 'function');
 });
+
+test('aucun sélecteur :is() ni :where() dans les feuilles de style (règle entière ignorée par Edge 86)', () => {
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.css'))) {
+    const css = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.ok(!/:(is|where)\(/.test(css), `${f} utilise :is() ou :where()`);
+  }
+});

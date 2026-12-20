@@ -18,7 +18,8 @@
 #droits-editor > h3 {
   margin: 0;
 }
-.droits-list .row .info :is(b, small) {
+.droits-list .row .info b,
+.droits-list .row .info small {
   white-space: normal;
 }
 .droits-list .droits-note {

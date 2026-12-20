@@ -82,7 +82,8 @@
   font-weight: 700;
   cursor: pointer;
 }
-.es-area nav button:is(:hover, [aria-current]) {
+.es-area nav button:hover,
+.es-area nav button[aria-current] {
   color: var(--mint);
   background: var(--raised);
   border-color: var(--stroke);
