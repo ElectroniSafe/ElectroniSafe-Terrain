@@ -66,3 +66,7 @@ Avant une mise en service, remplir la [fiche d’essai sur Android et iPhone](ES
 Lors d’une modification des ressources de l’interface, vérifier les listes fermées dans `public/sw.js`, puis changer le nom de version du cache. Fermer puis rouvrir les fenêtres de l’application pour activer la nouvelle version. Tester une nouvelle préparation en ligne. Les tests de cohérence s’exécutent avec `node --test test/mobile.test.js test/droits-tournee.test.js test/sync-mobile.test.js`.
 
 Le module `public/vendor/scanner.js` est une copie inchangée de `umd/index.min.js` du paquet navigateur `@zxing/library@0.23.0`. L’exécution côté serveur ne requiert aucune installation de dépendance npm. Les licences sont fournies dans [LICENSE-Scanner.txt](../public/vendor/LICENSE-Scanner.txt).
+
+## Dicter une conclusion
+
+**Dicter la conclusion** propose une saisie vocale si le navigateur dispose déjà de la reconnaissance en français sur l’appareil. Le microphone est demandé uniquement sur action volontaire. Terrain n’envoie pas l’audio à un service extérieur et ne le conserve pas. Si la reconnaissance locale est absente, la saisie manuelle reste disponible. Relire le texte avant la signature.

@@ -354,6 +354,8 @@ function createServer({
   async function route(req, res) {
     headers(res, !!publicOrigin);
     const pathname = req.url.split('?', 1)[0];
+    if (pathname === '/' || pathname === '/index.html')
+      res.setHeader('Permissions-Policy', 'microphone=(self), geolocation=(), camera=(self)');
     if (pathname === '/api/sante') {
       ensure(req.method === 'GET', 405, 'Méthode non autorisée.');
       const { version } = require('./package.json');

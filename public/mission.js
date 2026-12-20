@@ -70,6 +70,7 @@ function mission(id) {
     Remplacements.bind($('#lines'));
     Controles.bind($('#lines'), forSite('equipment', j.clientId), draft.lines, db.controls);
     onSubmit($('#work'), async () => saveWork(true));
+    Dictee.bind($('#work [name=summary]'));
     for (const input of $$('#work input[type=file]')) input.onchange = () => addPhotos(input);
   }
 }

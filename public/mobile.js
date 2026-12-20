@@ -903,6 +903,7 @@ if (typeof window !== 'undefined')
       );
       Remplacements.bind(el('.inside'));
       Controles.bind(dialog, equipment, job.lines, data.controls, true);
+      Dictee.bind(el('[name=local-summary]'));
       bindDevice();
     }
     async function findEquipment(input) {
