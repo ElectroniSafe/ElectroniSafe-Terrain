@@ -65,6 +65,15 @@ function createServer({
   });
   const fabricants = require('./lib/fabricants').service({ database, signedIn, security, demo });
   const mail = demo ? null : mailTransport || require('./lib/rapports').mailConfig(process.env);
+  const smsApi = require('./lib/sms').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    suspended,
+    publicOrigin,
+    schedule: true,
+  });
   const marqueApi = require('./lib/marque').service({
     database,
     signedIn,
@@ -99,6 +108,7 @@ function createServer({
     publicOrigin,
   });
   const espaceApi = require('./lib/espace').service({
+    sms: smsApi,
     database,
     signedIn,
     security,
@@ -379,6 +389,7 @@ function createServer({
     if (pathname === '/api/positions/recalculate') return positions.recalculate(cartography, req, res);
     if (pathname.startsWith('/api/routes/')) return routing(req, res, pathname);
     if (pathname.startsWith('/api/fabricants/')) return fabricants(req, res, pathname);
+    if (pathname.startsWith('/api/sms/')) return smsApi.route(req, res, pathname);
     if (pathname.startsWith('/api/marque/')) return marqueApi(req, res, pathname);
     if (pathname.startsWith('/api/importation/')) return importationApi(req, res, pathname);
     if (pathname.startsWith('/api/plans/')) return plansApi(req, res, pathname);
@@ -492,7 +503,7 @@ function createServer({
     retention.stop();
     licence.stop();
     automation?.stop();
-    const tasks = [sender?.stop(), recovery.stop()].filter(Boolean);
+    const tasks = [sender?.stop(), recovery.stop(), smsApi.stop()].filter(Boolean);
     const remaining = tasks.length && Promise.allSettled(tasks);
     if (remaining)
       remaining.then(

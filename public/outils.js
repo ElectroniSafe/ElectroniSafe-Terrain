@@ -39,6 +39,13 @@ const Outils = (() => {
     Controles.open(),
   );
   register(
+    'Rappels par SMS',
+    'Accords, confirmations, rappels et historique par site.',
+    'phone',
+    () => Sms.open(),
+    () => admin,
+  );
+  register(
     'Espace client',
     'Gérer les accès par site, rendez-vous et demandes.',
     'users',

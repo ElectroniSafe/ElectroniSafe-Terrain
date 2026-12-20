@@ -76,7 +76,13 @@ function snapshot(db, file, mode) {
     const copy = vault.open(file, { secure: !!vault.storage(db).photoKey });
     try {
       copy.exec('PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON; DELETE FROM sessions;');
-      for (const table of ['mobile_tickets', 'password_resets', 'espace_links', 'route_cache']) {
+      for (const table of [
+        'mobile_tickets',
+        'password_resets',
+        'espace_links',
+        'route_cache',
+        'sms_optins',
+      ]) {
         if (copy.prepare('SELECT 1 FROM sqlite_schema WHERE name=?').get(table))
           copy.exec('DELETE FROM ' + table);
       }

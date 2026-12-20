@@ -163,6 +163,13 @@ const Espace = (() => {
  <nav aria-label="Rubriques">${lines(Object.entries(sections).map(([id, label]) => `<button type="button" data-es="tab" data-id="${id}" ${tab === id ? 'aria-current="page"' : ''}>${label}</button>`))}</nav>
  <div class="es-message" role="status">${h(message)}</div>
  <h2>${sections[tab]}</h2>${section()}
+ ${
+   tab === 'visits' && (data.sms?.consented || (data.sms?.configured && data.sms.masked))
+     ? `<article id="es-sms"><strong>SMS de rendez-vous</strong>
+ <p>${h(data.sms.masked)} · ${data.sms.consented ? 'Accord actif. Vous pouvez le retirer à tout moment.' : 'Recevoir les invitations, confirmations et rappels sur le téléphone du site. Le numéro et les messages sont transmis au prestataire SMS. Cette option est facultative.'}</p>
+ ${button('consent-sms', data.sms.consented ? 'Retirer mon accord SMS' : 'Autoriser les SMS sur ce numéro')}</article>`
+     : ''
+ }
  <footer>Accès personnel jusqu’au ${fr(data.expires)}. Fermez cet espace après utilisation.</footer></main>`;
     }
     async function refresh(message = '') {
@@ -202,6 +209,25 @@ const Espace = (() => {
           return draw();
         }
         if (key === 'reload') return refresh();
+        if (key === 'consent-sms') {
+          const { siteVersion, revision, masked, consented } = data.sms;
+          if (
+            !confirm(
+              consented
+                ? 'Arrêter les SMS sur ce numéro ?'
+                : 'Je confirme pouvoir autoriser les invitations, confirmations et rappels SMS sur le numéro ' +
+                    masked +
+                    '.',
+            )
+          )
+            return;
+          await send('sms', { siteVersion, revision, consent: !consented, confirm: true });
+          return refresh(
+            consented
+              ? 'Accord retiré. Les prochains SMS sont désactivés.'
+              : 'Accord pour les SMS enregistré.',
+          );
+        }
         if (key === 'pdf') {
           const blob = await send('pdf', { id });
           if (!token) return;
@@ -301,6 +327,7 @@ const Espace = (() => {
  ${button('issue', link ? 'Remplacer le lien' : 'Créer un lien', '', true)}${link ? button('revoke', 'Révoquer') : ''}</div>
  <small>Ce lien donne accès aux rapports et documents du site et permet de donner un accord. Vérifiez le destinataire avant de le partager.</small>
  </article>
+ ${typeof Sms !== 'undefined' ? button('sms-settings', 'SMS de rendez-vous') : ''}
  <h3>Rendez-vous</h3>${
    lines(
      info.visits.map(
@@ -346,12 +373,22 @@ const Espace = (() => {
  <p>Copiez ce lien maintenant. Il ne sera plus affiché à la fermeture de cette fenêtre.</p>
  <label>Lien confidentiel<input id="es-url" readonly autocomplete="off"></label>
  <div class="es-row">${button('copy', 'Copier le lien', '', true)}${button('revoke', 'Révoquer')}</div>
- ${info.mail ? `<label>Courriel à ${h(info.recipient)}<select id="es-invite">${opt('', 'Accès seul')}${lines(info.visits.map((j) => opt(j.id, 'Confirmer · ' + when(j))))}</select></label>${button('invite', 'Envoyer le lien par courriel')}` : '<small>Envoi indisponible. Vérifiez l’adresse, la configuration de la messagerie et l’origine HTTPS du serveur. Aucun envoi en démonstration.</small>'}`;
+ ${info.sms?.configured && info.sms.consented && typeof Sms !== 'undefined' ? button('sms-invite', 'Envoyer le lien par SMS') : ''}
+ ${info.mail ? `<label>Courriel à ${h(info.recipient)}<select id="es-invite">${opt('', 'Accès seul')}${lines(info.visits.map((j) => opt(j.id, 'Confirmer · ' + when(j))))}</select></label>${button('invite', 'Envoyer le lien par courriel')}` : '<small>Courriel indisponible. Vérifiez l’adresse, la configuration de la messagerie et l’origine HTTPS du serveur. Aucun envoi en démonstration.</small>'}`;
       document.getElementById('es-url').value = location.origin + '/espace.html#' + issued.token;
     }
     async function action(b) {
       const { es: key, id } = b.dataset;
       if (key === 'gestion') return Gestion.open();
+      if (key === 'sms-settings') {
+        if (
+          (editing || issued) &&
+          !confirm('Quitter la fiche pour régler les SMS ? Le lien généré ne sera plus affiché.')
+        )
+          return;
+        return Sms.open(clientId);
+      }
+      if (key === 'sms-invite') return Sms.invitation(clientId, issued, info.sms);
       if (key === 'photo') {
         const { jpeg } = await ask('photo', { id });
         const img = document.createElement('img');
