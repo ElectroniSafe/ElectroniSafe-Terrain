@@ -25,11 +25,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/matt73200/ElectroniSafe-Terrain.git"
+    "url": "git+https://github.com/ElectroniSafe/ElectroniSafe-Terrain.git"
   },
-  "homepage": "https://github.com/matt73200/ElectroniSafe-Terrain#readme",
+  "homepage": "https://github.com/ElectroniSafe/ElectroniSafe-Terrain#readme",
   "bugs": {
-    "url": "https://github.com/matt73200/ElectroniSafe-Terrain/issues"
+    "url": "https://github.com/ElectroniSafe/ElectroniSafe-Terrain/issues"
   },
   "author": "ElectroniSafe",
   "keywords": [

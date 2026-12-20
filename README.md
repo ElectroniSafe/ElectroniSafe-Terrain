@@ -1,10 +1,10 @@
 # ElectroniSafe Terrain · Édition libre
 
-[![Tests et contrôles](https://github.com/matt73200/ElectroniSafe-Terrain/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/matt73200/ElectroniSafe-Terrain/actions/workflows/ci.yml)
+[![Tests et contrôles](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/actions/workflows/ci.yml)
 
 ElectroniSafe Terrain est un logiciel conçu en France pour gérer les interventions d’alarme et de vidéosurveillance. Une installation correspond à une entreprise. Le responsable planifie les visites. Chaque technicien retrouve ses missions et publie ses comptes rendus depuis son navigateur.
 
-**Version 0.5.0.** [Télécharger](https://github.com/matt73200/ElectroniSafe-Terrain/releases/latest). L’édition libre fonctionne sans compte éditeur ni abonnement. Les dossiers sont conservés sur le serveur de l’installateur. En France, les services de l’IGN assurent le positionnement et le calcul des trajets sans clé. Avant de saisir des adresses, consultez les [données transmises](docs/DONNEES.md).
+**Version 0.5.0.** [Télécharger](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/releases/latest). L’édition libre fonctionne sans compte éditeur ni abonnement. Les dossiers sont conservés sur le serveur de l’installateur. En France, les services de l’IGN assurent le positionnement et le calcul des trajets sans clé. Avant de saisir des adresses, consultez les [données transmises](docs/DONNEES.md).
 
 [Guides](docs/README.md) · [Nouveautés](CHANGELOG.md) · [Contribuer](CONTRIBUTING.md) · [Signaler une faille en privé](SECURITY.md)
 

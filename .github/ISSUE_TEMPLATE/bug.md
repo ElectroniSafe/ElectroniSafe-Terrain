@@ -6,7 +6,7 @@ title: '[Anomalie] '
 
 **Confidentialité — jamais de données réelles ni de captures de clients.** Retirez aussi les identifiants, secrets, adresses et journaux bruts.
 
-Si vous soupçonnez une faille, quittez ce formulaire et suivez la [procédure de signalement privé](https://github.com/matt73200/ElectroniSafe-Terrain/blob/main/SECURITY.md).
+Si vous soupçonnez une faille, quittez ce formulaire et suivez la [procédure de signalement privé](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/blob/main/SECURITY.md).
 
 ## Ce qui se passe
 
