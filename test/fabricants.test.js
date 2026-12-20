@@ -50,6 +50,7 @@ function fixture(t, options = {}) {
     security: { log: (...args) => log.push(args) },
     env: {},
     fetcher: () => assert.fail('Appel externe inattendu'),
+    videoLaunch: () => assert.fail('Processus externe inattendu'),
     ...options,
   });
   async function send(path, body) {
@@ -352,4 +353,261 @@ test('Échec Ajax sans retour du contenu distant, changement de compte pendant l
     },
   });
   await assert.rejects(send('ajax', { clientId: 's1' }), { status: 403 });
+});
+const { EventEmitter } = require('node:events');
+const { randomInt } = require('node:crypto');
+function target(brand = 'Hikvision', change = {}) {
+  return {
+    brand,
+    id: 'entree',
+    auth: 'CAMERA',
+    origin: 'https://materiel.test:8443',
+    address: `10.${randomInt(1, 255)}.${randomInt(1, 255)}.${randomInt(1, 255)}`,
+    ...change,
+  };
+}
+function videoEnv(...rows) {
+  return {
+    TERRAIN_VIDEO_TARGETS: JSON.stringify({ s1: rows }),
+    TERRAIN_VIDEO_CAMERA_USER: randomUUID(),
+    TERRAIN_VIDEO_CAMERA_PASSWORD: randomUUID() + '\\' + randomUUID() + '"' + randomUUID(),
+  };
+}
+const soapResponse = (maker = 'HIKVISION') => `<?xml version="1.0" encoding="UTF-8"?>
+ <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:d="http://www.onvif.org/ver10/device/wsdl">
+  <s:Header/><s:Body><d:GetDeviceInformationResponse><d:Manufacturer>${maker}</d:Manufacturer><d:Model>CAM-M1</d:Model><d:FirmwareVersion>Non transmis</d:FirmwareVersion><d:SerialNumber>CAM-001</d:SerialNumber><d:HardwareId>Interne</d:HardwareId></d:GetDeviceInformationResponse></s:Body>
+ </s:Envelope>`;
+function response(
+  xml,
+  { status = 200, type = 'application/soap+xml; charset=utf-8', code = 0, before } = {},
+) {
+  const calls = [];
+  function launch(file, args, options) {
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stdin = new EventEmitter();
+    child.kill = () => {};
+    child.stdin.end = (input) => {
+      calls.push({ file, args, options, input });
+      queueMicrotask(() => {
+        if (before) before();
+        child.stdout.emit('data', Buffer.from(xml));
+        child.stdout.emit('data', Buffer.from(`\n${status}\t${type}`));
+        child.emit('close', code);
+      });
+    };
+    return child;
+  }
+  return { launch, calls };
+}
+const pick = { clientId: 's1', brand: 'Hikvision', deviceId: 'entree' };
+test('Lecture ONVIF simulée de chaque marque, un appareil choisi, validation puis enregistrement', async (t) => {
+  for (const brand of ['Hikvision', 'Dahua']) {
+    const device = target(brand, { expected: 'cam-001' }),
+      env = videoEnv(device);
+    const { launch, calls } = response(
+      soapResponse(brand === 'Hikvision' ? 'HIKVISION' : 'Dahua Technology'),
+    );
+    const { send, status, log, database, save } = fixture(t, { env, videoLaunch: launch });
+    const initial = await status();
+    assert.deepEqual(initial.videoDevices, [{ id: 'entree', brand }]);
+    assert.deepEqual((await status('s2')).videoDevices, []);
+    const plan = await send('video', {
+      ...pick,
+      brand,
+      url: 'https://ignored.test',
+      address: 'ignored',
+      rows: [{ serial: 'ignored' }],
+    });
+    assert.equal(calls.length, 1);
+    const { file, args, options, input } = calls[0];
+    assert.match(file, /[\\/]curl(?:\.exe)?$/);
+    assert.equal(options.shell, false);
+    assert.equal(options.windowsHide, true);
+    assert.equal(options.env.HTTPS_PROXY, undefined);
+    assert.equal(args[0], '-q');
+    for (const arg of [
+      '--digest',
+      '--no-location',
+      '--noproxy',
+      '--tlsv1.2',
+      '--max-time',
+      '--max-filesize',
+      '--globoff',
+    ])
+      assert.ok(args.includes(arg));
+    assert.equal(args[args.indexOf('--proto') + 1], '=https');
+    assert.equal(args[args.indexOf('--noproxy') + 1], '*');
+    assert.equal(args[args.indexOf('--max-redirs') + 1], '0');
+    assert.deepEqual(args.slice(-2), ['--config', '-']);
+    assert.ok(input.includes(`url = "${device.origin}/onvif/device_service"`));
+    assert.ok(input.includes(`resolve = "materiel.test:8443:${device.address}"`));
+    assert.ok(input.includes('<tds:GetDeviceInformation/>'));
+    assert.ok(
+      input.includes(env.TERRAIN_VIDEO_CAMERA_PASSWORD.replaceAll('\\', '\\\\').replaceAll('"', '\\"')),
+    );
+    assert.equal(/ignored\.test|GetStream|GetSnapshot|GetProfiles|GetCapabilities/.test(input), false);
+    assert.equal(plan.rows.length, 1);
+    assert.equal(plan.rows[0].model, 'CAM-M1');
+    assert.equal(plan.rows[0].serial, 'CAM-001');
+    assert.equal(plan.rows[0].online, true);
+    assert.equal(database.list('equipment').length, 1);
+    assert.deepEqual(await save(plan), { created: 1, recorded: 1 });
+    assert.equal((await status()).items[0].source, 'ONVIF');
+    assert.equal((await status()).items[0].brand, brand);
+    assert.deepEqual(
+      log.map(([, a]) => a),
+      ['lecture-video', 'POST', 'releve-fabricant'],
+    );
+    const visible = JSON.stringify({
+      initial,
+      plan,
+      company: database.list('equipment'),
+      after: await status(),
+      log,
+      args,
+      options,
+      stored: database.db.prepare('SELECT * FROM manufacturer_readings').all(),
+    });
+    for (const value of [
+      env.TERRAIN_VIDEO_CAMERA_USER,
+      device.address,
+      device.origin,
+      'Non transmis',
+      'Interne',
+      env.TERRAIN_VIDEO_CAMERA_PASSWORD.split('\\')[0],
+    ])
+      assert.equal(visible.includes(value), false);
+  }
+});
+test('Cibles non autorisées, adresses ambiguës, identifiants absents ou configuration de démonstration bloqués avant lancement', async (t) => {
+  const invalid = [
+    { origin: 'http://materiel.test' },
+    { origin: 'https://materiel.test/other' },
+    { origin: 'https://materiel.test#fragment' },
+    { origin: 'https://materiel.test?q=1' },
+    { origin: `https://${randomUUID()}@materiel.test` },
+    { origin: 'https://localhost' },
+    { origin: 'https://materiel.test:0' },
+    { origin: 'https://materiel.test:65536' },
+    { origin: 'https://127.0.0.1' },
+    { address: '169.254.1.1' },
+    { address: '127.0.0.1' },
+    { address: '203.0.113.1' },
+    { address: '10.0.0.0/8' },
+    { id: 'x\ny' },
+    { auth: '../api' },
+    { brand: 'Autre' },
+  ];
+  const cam = target();
+  for (const options of [
+    ...invalid.map((change) => ({ env: videoEnv(target('Hikvision', change)) })),
+    { env: videoEnv(cam), demo: true },
+    { env: videoEnv(cam, { ...cam, id: 'autre' }) },
+    { env: { ...videoEnv(cam), TERRAIN_VIDEO_CAMERA_USER: '' } },
+    { env: { ...videoEnv(cam), TERRAIN_VIDEO_CAMERA_PASSWORD: randomUUID() + '\n' } },
+    { env: { ...videoEnv(cam), TERRAIN_VIDEO_TARGETS: JSON.stringify({ s1: [cam], s2: [cam] }) } },
+  ]) {
+    const mock = response(soapResponse());
+    const { send, status } = fixture(t, { ...options, videoLaunch: mock.launch });
+    assert.deepEqual((await status()).videoDevices, []);
+    await assert.rejects(send('video', pick), { status: 409 });
+    assert.equal(mock.calls.length, 0);
+  }
+  const mock = response(soapResponse());
+  const { send, session } = fixture(t, { env: videoEnv(cam), videoLaunch: mock.launch });
+  for (const change of [{ clientId: 's2' }, { deviceId: 'autre' }, { brand: 'Dahua' }])
+    await assert.rejects(send('video', { ...pick, ...change }), { status: 409 });
+  session.actor.role = 'tech';
+  await assert.rejects(send('video', pick), { status: 403 });
+  assert.equal(mock.calls.length, 0);
+});
+test('ONVIF refuse une réponse erronée, ambiguë, surdimensionnée ou sans validation de la cible', async (t) => {
+  const xml = soapResponse();
+  for (const reply of [
+    response(xml, { code: 60 }),
+    response(xml, { code: 28 }),
+    response(xml, { status: 401 }),
+    response(xml, { status: 302 }),
+    response(xml, { type: 'image/jpeg' }),
+    response('x'.repeat(67 * 1024)),
+    response('<!DOCTYPE root>' + xml),
+    response(xml.replace('<s:Body>', '<s:Body><s:Fault/>')),
+    response(xml.replace('HIKVISION', 'Dahua')),
+    response(xml.replace('CAM-M1', '&unexpected;')),
+    response(xml.replace('CAM-001', '')),
+    response(xml.replace('</d:Model>', '</d:Model><d:Model>Autre</d:Model>')),
+    response(xml.replace('www.onvif.org', 'autre.test')),
+    response(xml.replace('CAM-001', 'AUTRE')),
+  ]) {
+    const { send, status, log } = fixture(t, {
+      env: videoEnv(target('Hikvision', { expected: 'CAM-001' })),
+      videoLaunch: reply.launch,
+    });
+    await assert.rejects(send('video', pick), { status: 502 });
+    assert.equal(reply.calls.length, 1);
+    assert.deepEqual((await status()).items, []);
+    assert.deepEqual(log, []);
+  }
+});
+test('Révocation, changement du site, retrait de cible ou changement de centrale invalident la lecture ou la confirmation', async (t) => {
+  const env = { ...configuration(), ...videoEnv(target()) };
+  const mock = response(soapResponse());
+  const { send, save, session, database } = fixture(t, {
+    env,
+    videoLaunch: mock.launch,
+    fetcher: async () => Response.json([{ id: 'A1' }]),
+  });
+  const video = await send('video', pick);
+  env.TERRAIN_VIDEO_TARGETS = '{}';
+  await assert.rejects(save(video), { status: 409 });
+  const ajax = await send('ajax', { clientId: 's1' });
+  env.TERRAIN_AJAX_HUBS = JSON.stringify({ s1: randomUUID() });
+  await assert.rejects(save(ajax), { status: 409 });
+  assert.equal(database.list('equipment').length, 1);
+  const changed = response(soapResponse(), {
+    before: () => {
+      session.actor.role = 'tech';
+    },
+  });
+  const previous = session.actor;
+  const other = fixture(t, { env: videoEnv(target()), videoLaunch: changed.launch });
+  other.session.actor = previous;
+  await assert.rejects(other.send('video', pick), { status: 403 });
+});
+test('Ajax refuse les réponses mal formées, les redirections, les échos de secrets et les lots excessifs', async (t) => {
+  const env = configuration();
+  for (const fetcher of [
+    async () => Response.json([{ id: 'A1' }], { headers: { 'content-type': 'text/html' } }),
+    async () => Response.json([{ id: 'A1' }], { headers: { 'content-length': String(8 * 1024 * 1024 + 1) } }),
+    async () => Response.json(Array.from({ length: 501 }, (_, n) => ({ id: String(n) }))),
+    async () => Response.json([{ id: 'A1' }, { id: 'a1' }]),
+    async () => Response.json([{ id: 'A1', model: { batteryChargeLevelPercentage: 101 } }]),
+    async () => Response.json([{ id: 'A1', deviceName: env.TERRAIN_AJAX_API_KEY }]),
+    async () => Response.json([{ id: 'A1', model: { malfunctions: [env.TERRAIN_AJAX_COMPANY_TOKEN] } }]),
+    async () => ({ ok: true, status: 200, redirected: true }),
+  ]) {
+    const { send, log } = fixture(t, { env, fetcher });
+    await assert.rejects(send('ajax', { clientId: 's1' }), { status: 502 });
+    assert.deepEqual(log, []);
+  }
+});
+test('Une seule lecture Ajax simultanée par cible, changement du site pendant la requête', async (t) => {
+  const env = configuration();
+  const { promise, resolve } = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const { send, database, log } = fixture(t, {
+    env,
+    fetcher: () => {
+      started.resolve();
+      return promise;
+    },
+  });
+  const first = send('ajax', { clientId: 's1' });
+  await started.promise;
+  await assert.rejects(send('ajax', { clientId: 's1' }), { status: 409 });
+  database.update('clients', 's1', { ...database.get('clients', 's1'), name: 'Site test mis à jour' });
+  resolve(Response.json([{ id: 'CAM-2' }]));
+  await assert.rejects(first, { status: 409 });
+  assert.deepEqual(log, []);
 });

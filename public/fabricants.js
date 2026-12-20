@@ -229,13 +229,15 @@ const Fabricants = (() => {
     show(
       'Relevés fabricants',
       `<form id="fab-form">
-     <p>Consultez les relevés du site ou rapprochez une liste d’appareils par numéro de série. Terrain n’envoie aucune commande au matériel.</p>
+     <p>Consultez les relevés du site ou rapprochez une liste d’appareils par numéro de série. Terrain ne modifie aucun réglage des équipements.</p>
      ${select('clientId', 'Site de destination', option('', 'Choisir un site…') + db.clients.map((c) => option(c.id, [c.name, c.city, c.address].filter(Boolean).join(' · '), site)).join(''))}
      <section id="fab-import" hidden>
       <h3>Relever les appareils</h3>
       ${select('brand', 'Fabricant', ['Ajax', 'Hikvision', 'Dahua'].map((b) => option(b, b)).join(''))}
       <small id="fab-hint"></small>
       <button type="button" class="btn" id="fab-ajax" hidden>Lire la centrale Ajax</button>
+      <div id="fab-video-box" hidden><label class="field"><span>Appareil configuré</span><select name="videoDevice"></select></label>
+       <button type="button" class="btn" id="fab-video">Lire cet appareil</button></div>
       ${field('file', 'Fichier CSV UTF-8 d’un seul site', '', 'file', 'accept=".csv,.tsv,.txt,text/csv"')}
       <small>2 Mio maximum. Vérifiez les colonnes avant de transmettre les champs choisis. N’incluez aucun code d’accès.</small>
       <div id="fab-mapping"></div>
@@ -254,9 +256,12 @@ const Fabricants = (() => {
       plan = $('#fab-plan'),
       list = $('#fab-history'),
       remote = $('#fab-ajax'),
+      video = $('#fab-video'),
+      videoBox = $('#fab-video-box'),
       previewFile = $('#fab-preview');
     let csv,
       ready,
+      devices = [],
       revision = 0;
     const reset = () => {
       revision++;
@@ -266,6 +271,9 @@ const Fabricants = (() => {
     const updateSource = () => {
       const ajax = f.brand.value === 'Ajax';
       remote.hidden = !(ajax && ready);
+      const visible = devices.filter((item) => item.brand === f.brand.value);
+      videoBox.hidden = !visible.length;
+      f.videoDevice.innerHTML = visible.map((item) => option(item.id, item.id)).join('');
       $('#fab-hint').textContent = ajax
         ? 'Dans Ajax PRO Desktop, sélectionnez « Rapport du dispositif ».' +
           (ready
@@ -273,13 +281,18 @@ const Fabricants = (() => {
             : ' Lecture directe désactivée pour ce site.') +
           ' Identifiant Terrain du site · ' +
           f.clientId.value
-        : 'Utilisez un export autorisé converti au format CSV. Aucun accès direct au fabricant.';
+        : (visible.length
+            ? 'Lecture ONVIF du modèle et du numéro de série. La disponibilité indique uniquement que cet appareil a répondu.'
+            : 'Lecture directe désactivée pour ce site. Utilisez un export autorisé converti au format CSV.') +
+          ' Identifiant Terrain du site · ' +
+          f.clientId.value;
     };
     const refresh = async () => {
       const id = f.clientId.value;
       reset();
       csv = null;
       ready = false;
+      devices = [];
       f.file.value = '';
       previewFile.disabled = true;
       mappingBox.innerHTML = '';
@@ -291,6 +304,7 @@ const Fabricants = (() => {
         const result = await request('fabricants/status/' + id);
         if (!form.isConnected || id !== f.clientId.value) return;
         ready = result.ajaxReady;
+        devices = result.videoDevices || [];
         updateSource();
         list.innerHTML = history(result);
         const clear = $('#fab-clear');
@@ -372,14 +386,17 @@ const Fabricants = (() => {
       const current = revision;
       const clientId = f.clientId.value;
       if (!clientId) return;
-      const button = api ? remote : previewFile;
+      const button = api === 'video' ? video : api ? remote : previewFile;
       button.disabled = true;
       plan.textContent = 'Lecture en cours…';
       try {
-        const command = api ? 'ajax' : 'preview';
-        const body = api
-          ? { clientId }
-          : { clientId, brand: f.brand.value, rows: readRows(csv, mapping(), f.hub?.value) };
+        const command = api === 'video' ? 'video' : api ? 'ajax' : 'preview';
+        const body =
+          api === 'video'
+            ? { clientId, brand: f.brand.value, deviceId: f.videoDevice.value }
+            : api
+              ? { clientId }
+              : { clientId, brand: f.brand.value, rows: readRows(csv, mapping(), f.hub?.value) };
         const response = await request('fabricants/' + command, body);
         if (!form.isConnected || current !== revision) return;
         plan.innerHTML = preview(response);
@@ -423,6 +440,8 @@ const Fabricants = (() => {
       if (!previewFile.disabled) void review(false);
     };
     remote.onclick = () => review(true);
+    video.onclick = () => review('video');
+    f.videoDevice.onchange = reset;
     void refresh();
   }
   return { open, parse, readRows };

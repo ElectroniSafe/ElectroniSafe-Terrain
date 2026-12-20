@@ -89,3 +89,15 @@ label.fab-line {
     gap: 0;
   }
 }
+#fab-video-box {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#fab-video-box .field {
+  flex: 1 1 190px;
+}
+#fab-video-box .btn {
+  flex: 0 1 auto;
+}
