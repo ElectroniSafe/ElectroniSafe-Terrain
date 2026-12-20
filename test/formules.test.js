@@ -33,21 +33,78 @@ test('formules : places comprises, places supplémentaires et valeurs refusées'
     assert.throws(() => formules.parse(bad));
 });
 
+// Grille telle que le portail l'envoie (réponse « etat ») : aucun prix n'est écrit dans Terrain.
+const portail = (
+  tarif = 'lancement',
+  prix = { solo: 19, artisan: 35, equipe: 59, entreprise: 95 },
+  place = 9,
+) => ({
+  ok: true,
+  tarif,
+  grille: Object.fromEntries(
+    Object.entries(prix).map(([code, prix_ht]) => [
+      code,
+      { places: formules.PLANS[code]?.included ?? 1, prix_ht },
+    ]),
+  ),
+  place_ht: place,
+});
+
 test('grille : une place ajoutée coûte un peu plus que la formule du dessus, et la formule moins chère est proposée', () => {
-  // Prix de lancement : Solo 19, Artisan 35, Équipe 59, Entreprise 95, place 9.
-  assert.equal(formules.monthly('solo', 2, 'lancement'), 37);
-  assert.equal(formules.monthly('artisan', 3, 'lancement'), 62);
-  assert.equal(formules.monthly('equipe', 5, 'lancement'), 104);
-  assert.equal(formules.monthly('equipe', 5, 'normal'), 139);
+  const grid = formules.gridFromPortal(portail());
+  const normal = formules.gridFromPortal(
+    portail('normal', { solo: 24, artisan: 49, equipe: 79, entreprise: 129 }, 12),
+  );
+  assert.equal(formules.monthly('solo', 2, grid), 37);
+  assert.equal(formules.monthly('artisan', 3, grid), 62);
+  assert.equal(formules.monthly('equipe', 5, grid), 104);
+  assert.equal(formules.monthly('equipe', 5, normal), 139);
   const plan = (code, extra) => formules.parse({ TERRAIN_PLAN: code, TERRAIN_EXTRA_SEATS: String(extra) });
-  assert.equal(formules.summary(plan('solo', 1), 2).cheaper, null);
-  const s = formules.summary(plan('artisan', 3), 5);
+  assert.equal(formules.summary(plan('solo', 1), 2, grid).cheaper, null);
+  const s = formules.summary(plan('artisan', 3), 5, grid);
   assert.deepEqual(s.cheaper, { code: 'equipe', label: 'Équipe', extra: 0, monthly: 59, saving: 3 });
-  assert.equal(formules.summary(plan('entreprise', 4), 15).cheaper, null);
-  const full = formules.summary(plan('solo', 0), 1);
+  assert.equal(s.priceUnavailable, false);
+  assert.equal(formules.summary(plan('entreprise', 4), 15, grid).cheaper, null);
+  const full = formules.summary(plan('solo', 0), 1, grid);
   assert.equal(full.full, true);
   assert.equal(full.over, 0);
-  assert.equal(formules.summary(plan('solo', 0), 3).over, 2);
+  assert.equal(formules.summary(plan('solo', 0), 3, grid).over, 2);
+});
+
+test('grille du portail : décimales au centime, et tout écart refusé (jamais de prix inventé)', () => {
+  const g = formules.gridFromPortal(
+    portail('lancement', { solo: 19.5, artisan: 35, equipe: 59.99, entreprise: 95 }, 9.1),
+  );
+  assert.equal(formules.monthly('solo', 3, g), 46.8);
+  assert.equal(formules.monthly('equipe', 1, g), 69.09);
+  const bad = [
+    null,
+    {},
+    { ...portail(), tarif: 'promo' },
+    { ...portail(), place_ht: 0.4 },
+    { ...portail(), place_ht: '9' },
+    { ...portail(), place_ht: 10_000.01 },
+    portail('lancement', { solo: 19.555, artisan: 35, equipe: 59, entreprise: 95 }),
+    portail('lancement', { solo: Number.NaN, artisan: 35, equipe: 59, entreprise: 95 }),
+    portail('lancement', { solo: 19, artisan: 35, equipe: 59 }),
+    portail('lancement', { solo: 19, artisan: 35, equipe: 59, entreprise: 95, illimite: 1 }),
+    { ...portail(), grille: { ...portail().grille, solo: { places: 2, prix_ht: 19 } } },
+  ];
+  for (const data of bad) assert.equal(formules.gridFromPortal(data), null, JSON.stringify(data));
+});
+
+test('sans grille du portail : « tarif indisponible », aucun montant', () => {
+  const plan = formules.parse({ TERRAIN_PLAN: 'artisan', TERRAIN_EXTRA_SEATS: '3' });
+  const s = formules.summary(plan, 5);
+  assert.equal(s.priceUnavailable, true);
+  assert.equal(s.monthly, null);
+  assert.equal(s.extraPrice, null);
+  assert.equal(s.cheaper, null);
+  assert.equal(formules.monthly('solo', 0, null), null);
+  assert.equal(formules.cheapest(3, null), null);
+  // Aucun prix n'est écrit dans le module.
+  assert.ok(Object.values(formules.PLANS).every((p) => !('price' in p)));
+  assert.equal('EXTRA' in formules, false);
 });
 
 test('places : refus au-delà de la formule, désactivation libère une place, rien n’est effacé', async (t) => {
@@ -85,6 +142,8 @@ test('places : refus au-delà de la formule, désactivation libère une place, r
 
   let view = (await call('state')).data;
   assert.equal(view.plan.label, 'Artisan');
+  assert.equal(view.plan.priceUnavailable, true);
+  assert.equal(view.plan.monthly, null);
   assert.equal(view.plan.used, 1);
   assert.equal(view.plan.seats, 3);
   assert.equal(view.hosting.plan, undefined);

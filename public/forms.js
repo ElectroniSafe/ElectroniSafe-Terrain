@@ -66,7 +66,15 @@ function recoveryForm(id, initial = '') {
 function planSummary() {
   const p = db.plan;
   if (!p) return '';
-  const euros = (n) => n.toLocaleString('fr-FR') + ' € HT';
+  // Prix lus sur le portail de l'hébergeur ; sans réponse valide : « tarif indisponible », jamais un ancien prix.
+  const euros = (n) =>
+    typeof n === 'number'
+      ? n.toLocaleString(
+          'fr-FR',
+          Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+        ) + ' € HT'
+      : 'tarif indisponible';
+  const perMonth = (n) => (typeof n === 'number' ? euros(n) + ' par mois' : 'tarif indisponible');
   const places = p.extra
     ? `${p.included} comprises + ${p.extra} supplémentaire${p.extra > 1 ? 's' : ''}`
     : `${p.included} comprise${p.included > 1 ? 's' : ''}`;
@@ -74,10 +82,10 @@ function planSummary() {
   if (p.over)
     note = `<p class="plan-alert">${p.used} utilisateurs actifs pour ${p.seats} places : désactivez ${p.over} compte${p.over > 1 ? 's' : ''} ou ajoutez des places. Les comptes désactivés gardent tout leur historique.</p>`;
   else if (p.full)
-    note = `<p class="plan-alert">Toutes les places sont utilisées. Une place supplémentaire coûte ${euros(p.extraPrice)} par mois.</p>`;
+    note = `<p class="plan-alert">Toutes les places sont utilisées.${typeof p.extraPrice === 'number' ? ` Une place supplémentaire coûte ${euros(p.extraPrice)} par mois.` : ''}</p>`;
   if (p.cheaper)
     note += `<p class="plan-hint">La formule ${esc(p.cheaper.label)}${p.cheaper.extra ? ' avec ' + p.cheaper.extra + ' place' + (p.cheaper.extra > 1 ? 's' : '') + ' supplémentaire' + (p.cheaper.extra > 1 ? 's' : '') : ''} vous coûterait ${euros(p.cheaper.saving)} de moins par mois, pour le même nombre de places.</p>`;
-  return `<div class="plan-box"><p><b>Formule ${esc(p.label)}</b> · ${p.used} / ${p.seats} utilisateurs actifs · ${euros(p.monthly)} par mois</p><p class="plan-detail">Places : ${places}. Place supplémentaire : ${euros(p.extraPrice)} par mois. Changer de formule ne modifie aucune donnée${db.billing ? '' : ' : contactez ElectroniSafe'}.</p>${note}</div>`;
+  return `<div class="plan-box"><p><b>Formule ${esc(p.label)}</b> · ${p.used} / ${p.seats} utilisateurs actifs · ${perMonth(p.monthly)}</p><p class="plan-detail">Places : ${places}. Place supplémentaire : ${perMonth(p.extraPrice)}. Changer de formule ne modifie aucune donnée${db.billing ? '' : ' : contactez ElectroniSafe'}.</p>${note}</div>`;
 }
 function hostingNotice() {
   const h = db.hosting;

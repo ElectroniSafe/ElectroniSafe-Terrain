@@ -107,12 +107,14 @@ function createServer({
     return user;
   }
 
-  function getState(req, res) {
+  async function getState(req, res) {
     let me = current(req);
     if (!me && demo) {
       me = database.list('users').find((u) => u.role === 'admin');
       auth.replace(req, res, me.id);
     }
+    // Encadré formule : grille du portail (jamais un prix écrit dans Terrain) ; sans réponse valide, « tarif indisponible ».
+    const grid = me?.role === 'admin' && hosting?.plan && billing ? await billing.prices() : null;
     const view = state(database, me, demo);
     for (const site of view.clients) {
       if (site.country !== 'FR' || site.lat !== undefined) continue;
@@ -137,7 +139,7 @@ function createServer({
       hosting: hosting && { dpa: hosting.dpa, legal: hosting.legal, suspended: hosting.suspended },
       plan:
         me?.role === 'admin' && hosting?.plan
-          ? formules.summary(hosting.plan, formules.activeUsers(database))
+          ? formules.summary(hosting.plan, formules.activeUsers(database), grid)
           : undefined,
       billing: me?.role === 'admin' && !!billing,
       suspended,
@@ -369,7 +371,7 @@ function createServer({
       }
       return serveAsset(res, pathname);
     }
-    if (req.method === 'GET' && pathname === '/api/state') return json(res, getState(req, res));
+    if (req.method === 'GET' && pathname === '/api/state') return json(res, await getState(req, res));
     if (req.method === 'GET' && /^\/api\/(clients|contracts|jobs|payments|planning)(\/|$)/.test(pathname)) {
       const item = require('./lib/perimetre').read(database, signedIn(req), pathname);
       ensure(item !== undefined, 404, 'Ressource introuvable.');

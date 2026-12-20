@@ -215,3 +215,75 @@ test('abonnement : pendant un paiement, aucun compte n’est activé au-delà de
   assert.match(refused.data.error, /paiement vient d’être validé/);
   assert.equal((await b.put({ active: true })).status, 200);
 });
+
+test('abonnement : encadré formule = grille du portail, « tarif indisponible » s’il ne répond pas ou répond mal', async (t) => {
+  let mode = 'ok';
+  let etats = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    if (!String(url).startsWith('https://portail.example.org/')) return realFetch(url, options);
+    etats += String(url).endsWith('/etat');
+    if (mode === 'panne') throw Error('portail injoignable');
+    const grille = {
+      solo: { places: 1, prix_ht: 21 },
+      artisan: { places: 3, prix_ht: 35 },
+      equipe: { places: 6, prix_ht: 59 },
+      entreprise: { places: 11, prix_ht: 95 },
+    };
+    if (mode === 'invalide') grille.solo.prix_ht = 0.1;
+    const reply = { ok: true, vente: 'ouverte', tarif: 'lancement', grille, place_ht: 9.5, abonnement: null };
+    return new Response(JSON.stringify(reply), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  t.after(() => (globalThis.fetch = realFetch));
+  const make = async () => {
+    const server = createServer({
+      filename: ':memory:',
+      hostingEnv: { ...env, TERRAIN_PLAN: 'solo', TERRAIN_EXTRA_SEATS: '2' },
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => server.close());
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    let cookie;
+    const call = async (path, body) => {
+      const headers = { origin, 'content-type': 'application/json' };
+      if (cookie) headers.cookie = cookie;
+      const res = await realFetch(origin + '/api/' + path, {
+        method: body ? 'POST' : 'GET',
+        headers,
+        body: body && JSON.stringify(body),
+      });
+      if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0];
+      return { status: res.status, data: await res.json() };
+    };
+    const password = randomUUID();
+    await call('setup', {
+      company: 'Entreprise fictive',
+      name: 'Patron',
+      email: 'patron@example.org',
+      password,
+    });
+    return call;
+  };
+  // Portail valide : prix du portail (Solo 21 + 2 × 9,50), relu au plus toutes les 5 minutes.
+  const call = await make();
+  let plan = (await call('state')).data.plan;
+  assert.equal(plan.priceUnavailable, false);
+  assert.equal(plan.monthly, 40);
+  assert.equal(plan.extraPrice, 9.5);
+  assert.equal(plan.pricing, 'lancement');
+  const lus = etats;
+  await call('state');
+  assert.equal(etats, lus);
+  // Portail en panne ou grille invalide sur un espace neuf : aucun prix, jamais un prix du code.
+  for (mode of ['panne', 'invalide']) {
+    const other = await make();
+    plan = (await other('state')).data.plan;
+    assert.equal(plan.priceUnavailable, true, mode);
+    assert.equal(plan.monthly, null, mode);
+    assert.equal(plan.extraPrice, null, mode);
+  }
+});
