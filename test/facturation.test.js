@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { Readable } = require('node:stream');
 const { store } = require('../lib/store');
 const { today } = require('../lib/business');
-const { service, calculate, published, download } = require('../lib/facturation');
+const { service, calculate, published, download, prepare } = require('../lib/facturation');
 const gestion = require('../lib/gestion');
 const { conservation } = require('../lib/conservation');
 const day = today();
@@ -22,7 +22,7 @@ const seller = {
   registration: '0'.repeat(14),
   address: 'Adresse de démonstration',
   legal: 'Exemple sans valeur commerciale',
-  terms: 'Conditions de démonstration',
+  terms: 'Pas d’escompte. Pénalités de retard au taux de démonstration.',
 };
 async function setup(t) {
   const s = store(':memory:', require('../seed'));
@@ -57,6 +57,7 @@ async function setup(t) {
   await call('seller', { ...seller, previous });
   const input = {
     clientId: site.id,
+    consumer: false,
     address: 'Site de démonstration',
     delivery: day,
     due: day,
@@ -247,4 +248,110 @@ test('Facturation refusée pour les devis et prestations antérieurs au changeme
   assert.ok(!state.quotes.some((q) => q.id === quote));
   assert.equal(state.next, 1);
   assert.equal((await call('preview', { ...input, clientId })).doc.buyer.name, 'Compte suivant');
+});
+test('Mentions de retard : texte proposé, indemnité de recouvrement réservée aux clients professionnels', async (t) => {
+  const { s, call, issue, input } = await setup(t);
+  const state = await call('state');
+  for (const terms of [
+    'Paiement à réception.',
+    state.terms + ' ' + state.recovery,
+    'Pas d’escompte. Pénalités de retard et indemnité forfaitaire de 40 euros.',
+  ])
+    await assert.rejects(call('seller', { ...seller, terms, previous: state.previous }), { status: 400 });
+  assert.match(state.recovery, /40 euros/);
+  await call('seller', { ...seller, terms: state.terms, previous: state.previous });
+  assert.equal((await call('state')).seller.terms, state.terms);
+  const { consumer, ...unknown } = input;
+  for (const value of [unknown, { ...input, consumer: 'particulier' }])
+    await assert.rejects(call('preview', value), { status: 400 });
+  const pro = (await call('preview', input)).doc;
+  assert.equal(pro.buyer.consumer, false);
+  assert.equal(pro.recovery, state.recovery);
+  const individual = (await call('preview', { ...input, consumer: true })).doc;
+  assert.equal(individual.buyer.consumer, true);
+  assert.equal(individual.recovery, '');
+  const { id } = await issue({ ...input, consumer: true });
+  const { id: proId } = await issue(input);
+  const bills = (await call('state')).bills;
+  assert.equal(bills.find((d) => d.id === id).recovery, '');
+  assert.equal(bills.find((d) => d.id === proId).recovery, state.recovery);
+  const credit = (await call('preview', { original: proId, reason: 'Annulation' })).doc;
+  assert.equal(credit.recovery, '');
+  // Conditions enregistrées avant ce contrôle : l’émission est refusée jusqu’à leur mise à jour.
+  s.set(
+    'billing.settings',
+    JSON.stringify({ ...JSON.parse(s.setting('billing.settings')), terms: state.recovery }),
+  );
+  await assert.rejects(call('preview', input), { status: 409 });
+});
+test('L’avoir reprend le logo de la marque, comme la facture qu’il annule', async (t) => {
+  const { s, call, issue, input, security } = await setup(t);
+  require('../lib/marque').service({ database: s, signedIn: () => ({}), security });
+  const jpeg = Buffer.from([
+    255,
+    216,
+    255,
+    219,
+    0,
+    67,
+    0,
+    ...Array(64).fill(1),
+    255,
+    192,
+    0,
+    11,
+    8,
+    0,
+    1,
+    0,
+    1,
+    1,
+    1,
+    17,
+    0,
+    255,
+    196,
+    0,
+    20,
+    0,
+    1,
+    ...Array(15).fill(0),
+    0,
+    255,
+    196,
+    0,
+    20,
+    16,
+    1,
+    ...Array(15).fill(0),
+    0,
+    255,
+    218,
+    0,
+    8,
+    1,
+    1,
+    0,
+    0,
+    63,
+    0,
+    63,
+    255,
+    217,
+  ]).toString('base64');
+  s.db.prepare('INSERT INTO report_logos(id,jpeg) VALUES(?,?)').run('logo-test', jpeg);
+  s.set(
+    'report.brand',
+    JSON.stringify({ version: 1, brand: { color: '#123456', ink: '#123456', logoId: 'logo-test' } }),
+  );
+  const { id } = await issue();
+  assert.equal(prepare(s, input).logo, jpeg);
+  const cancel = { original: id, reason: 'Annulation de la prestation' };
+  assert.equal(prepare(s, cancel).logo, jpeg);
+  const credit = await issue(cancel);
+  const image = (pdf) => /\/Subtype \/Image/.test(pdf.toString('latin1'));
+  assert.ok(image(await call('pdf/' + id)));
+  assert.ok(image(await call('pdf/' + credit.id)));
+  const stored = JSON.parse(s.db.prepare('SELECT data FROM billing_docs WHERE id=?').get(credit.id).data);
+  assert.equal(stored.logo, undefined);
 });

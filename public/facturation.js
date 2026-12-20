@@ -42,13 +42,8 @@ const Facturation = (() => {
             )
           : `<p>Prochain numéro de série ${state.next}</p>`) +
         txt('legal', 'Mentions de l’entreprise (forme, capital, immatriculation…)', s.legal, 380, true) +
-        txt(
-          'terms',
-          'Règlement, escompte, pénalités de retard et indemnités applicables',
-          s.terms,
-          700,
-          true,
-        ) +
+        txt('terms', 'Règlement, escompte et pénalités de retard', s.terms || state.terms, 700, true) +
+        `<small class="span">Mention ajoutée automatiquement sur les factures des clients professionnels, jamais sur celles des particuliers : « ${esc(state.recovery)} » Ne la recopiez pas dans ce texte.</small>` +
         '<small class="span">Faites vérifier les mentions et la numérotation avant toute émission. Aucun renseignement bancaire confidentiel.</small>',
       'Enregistrer',
       async (b) => {
@@ -73,8 +68,18 @@ const Facturation = (() => {
         ]),
       ),
     );
+  const kindOf = (consumer) => (consumer === true ? 'particulier' : consumer === false ? 'pro' : '');
+  // Reprend le type du client choisi lors de sa dernière facture.
+  const lastKind = (state, siteId) => {
+    const customerId = byId('clients', siteId)?.customerId;
+    const last = state.bills.find(
+      (d) => !d.original && d.customerId === customerId && typeof d.buyer.consumer === 'boolean',
+    );
+    return kindOf(last && last.buyer.consumer);
+  };
   function create(state, b = {}) {
     const sites = db.clients.filter((c) => !c.archivedOn);
+    const kind = b.consumer === undefined ? lastKind(state, b.clientId) : kindOf(b.consumer);
     const origin = b.job ? 'job/' + b.job : b.quote ? 'quote/' + b.quote : 'free';
     const f = form(
       'Préparer une facture',
@@ -93,6 +98,15 @@ const Facturation = (() => {
             .join(''),
         true,
       ) +
+        select(
+          'buyerType',
+          'Type de client',
+          option('', 'Choisir') +
+            option('pro', 'Professionnel (entreprise, association, administration)', kind) +
+            option('particulier', 'Particulier', kind),
+          true,
+        ) +
+        '<small class="span">L’indemnité forfaitaire de recouvrement figure seulement sur les factures des clients professionnels.</small>' +
         select('origin', 'Origine', option('free', 'Saisie libre'), true) +
         field(
           'delivery',
@@ -112,11 +126,23 @@ const Facturation = (() => {
         txt('note', 'Complément sur la facture', b.note, 500),
       'Vérifier la facture',
       async (raw) => {
-        const { clientId, origin, address, registration, vatBuyer, order, delivery, due, exemption, note } =
-          raw;
+        const {
+          clientId,
+          buyerType,
+          origin,
+          address,
+          registration,
+          vatBuyer,
+          order,
+          delivery,
+          due,
+          exemption,
+          note,
+        } = raw;
         const [type, id] = origin.split('/');
         const input = {
           clientId,
+          consumer: buyerType ? buyerType === 'particulier' : undefined,
           address,
           registration,
           vat: vatBuyer,
@@ -169,6 +195,7 @@ const Facturation = (() => {
       e.registration.value = e.vatBuyer.value = e.order.value = e.note.value = e.exemption.value = '';
       e.delivery.value = state.date;
       e.due.value = shift(state.date, 30);
+      e.buyerType.value = lastKind(state, e.clientId.value);
       init('free');
       lines.innerHTML = row();
       sync();
@@ -206,14 +233,14 @@ const Facturation = (() => {
     return `<article class="bill-preview span">${d.demo ? '<small>DÉMONSTRATION · SANS VALEUR COMMERCIALE</small>' : ''}
  <header><h3>${d.original ? 'Avoir' : 'Facture'} ${esc(d.number)}</h3><strong>${format(d.date)}</strong></header>
  <p>${join(d.seller.name, d.seller.address, d.seller.registration, d.seller.vat)}<br>${esc(d.seller.legal)}</p>
- <p><b>${esc(d.buyer.name)}</b><br>${join(d.buyer.address, d.buyer.registration, d.buyer.vat)}</p>
+ <p><b>${esc(d.buyer.name)}</b>${d.buyer.consumer ? ' · Particulier' : ''}<br>${join(d.buyer.address, d.buyer.registration, d.buyer.vat)}</p>
  <p>${join(d.site, d.origin, d.order, d.originalNumber, d.reason)}</p>
  <p>Prestation du ${format(d.delivery)} · Échéance du ${format(d.due)}</p>
  ${d.lines.map((l) => `<div><span>${esc(l.label)}<small>${l.qty} ${esc(l.unit)} · ${euros(l.price)}${l.unit === 'minutes' ? '/h' : ''} HT · Remise ${l.rebate / 100} % · TVA ${l.rate / 100} %</small></span><b>${euros(l.net)}</b></div>`).join('')}
  <div>Total HT<b>${euros(d.net)}</b></div>
  ${d.taxes.map((t) => `<div>TVA ${t.rate / 100} % sur ${euros(t.net)}<b>${euros(t.tax)}</b></div>`).join('')}
  <footer>Total TTC<strong>${euros(d.total)}</strong></footer>
- <p>${join(d.exemption, d.note, d.seller.terms)}</p></article>`;
+ <p>${join(d.exemption, d.note, d.seller.terms, d.recovery)}</p></article>`;
   }
   async function preview(input, back) {
     const { id, stamp, doc } = await api('preview', input);
