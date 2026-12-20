@@ -301,3 +301,45 @@ test('un ancien brouillon ne peut pas faire signer un remplacement masqué', asy
   item.job.lines.push({ equipmentId: 'e1', photos: [], replacement: { description: 'Remplacement prévu' } });
   await assert.rejects(tour.reviewDigest(item), /nouvelle tournée/);
 });
+
+test('fiche constructeur du parc lisible hors ligne sans lien actif, avec trois durées distinctes', () => {
+  const js = fs.readFileSync(join(__dirname, '../public/bibliotheque.js'), 'utf8');
+  const esc = (v) =>
+    String(v || '')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
+  const ui = vm.runInNewContext(js + '\nBibliotheque', {
+    esc,
+    join: (...items) => items.map(esc).join(' · '),
+    URL,
+  });
+  const model = {
+    id: 'a',
+    library: { active: false },
+    sheet: { description: 'Diagnostic <script>test</script>', url: 'https://example.invalid/fiche' },
+    power: [
+      {
+        ref: 'AA',
+        kind: 'pile',
+        qty: 2,
+        months: 12,
+        autonomyMonths: 25,
+        replacementMonths: 18,
+        source: 'Notice fictive',
+      },
+    ],
+  };
+  const device = { catalogId: 'a', power: [{ ref: 'AA', kind: 'pile', months: 6 }] };
+  assert.equal(ui.active(model), false);
+  assert.equal(ui.reader([model]), '');
+  const detail = ui.forDevice(device, [model], true);
+  assert.match(detail, /6 mois/);
+  assert.match(detail, /25 mois/);
+  assert.match(detail, /18 mois/);
+  assert.match(detail, /Notice fictive/);
+  assert.match(detail, /désactivée/);
+  assert.doesNotMatch(detail, /<a |<script>/);
+  assert.match(ui.forDevice(device, [model]), /rel="noopener noreferrer"/);
+  model.sheet.url = 'http://example.invalid';
+  assert.doesNotMatch(ui.forDevice(device, [model]), /<a /);
+});

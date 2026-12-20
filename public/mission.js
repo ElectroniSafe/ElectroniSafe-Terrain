@@ -38,6 +38,7 @@ function mission(id) {
  <div class="site"><h2>${esc(c.name)}</h2><p>${esc(fullAddress(c))}</p><p>${esc(c.contact)}</p>${directions(c)}</div>
  <div class="jobtop">${avatar(worker(j))}<b>${esc(worker(j)?.name)}</b><span>${j.contractId ? 'Sous contrat' : 'À la demande'}</span>${admin || (can('creer_modifier_rendez_vous') && j.status === 'planned') ? ib('reschedule:' + id, 'pencil', 'Modifier le rendez-vous') : ''}</div>
  ${j.notes || c.notes ? `<div class="note preserve">${esc([c.notes, j.notes].filter(Boolean).join('\n'))}</div>` : ''}
+ ${Bibliotheque.reader()}
  ${
    j.status === 'planned'
      ? `<div class="actions">${j.date > now() ? `<p>Démarrage disponible le ${format(j.date)}.</p>` : btn('start:' + id, 'Démarrer l’intervention', 'play', 'btn primary')}</div><h3>Équipements du site</h3>${
@@ -65,6 +66,7 @@ function mission(id) {
     null,
     'wide',
   );
+  Bibliotheque.bindReader(modal);
   if (j.status === 'active') {
     Temps.bind(j);
     Remplacements.bind($('#lines'));
@@ -87,7 +89,7 @@ function lineForm(e) {
   return `<details class="workline" data-equip="${e.id}"${line.action || line.checks?.length || line.replacement || line.battery || line.changes?.length || line.photos.length ? ' open' : ''}>
  <summary><span class="tile blue">${icon(e.kind === 'Vidéo' ? 'cctv' : 'siren')}</span><span class="info"><b>${esc(e.name)}</b><small>${join(e.brand, e.model, e.serial, e.location)}</small><small class="repl-badge"></small></span>${icon('chevron-down')}</summary>
  ${Remplacements.dates(e)}
- ${Materiel.remplacer(e, line)}${Controles.editor(e, line, db.controls)}
+ ${Bibliotheque.forDevice(e)}${Materiel.remplacer(e, line)}${Controles.editor(e, line, db.controls)}
  ${field('action-' + e.id, 'Travail effectué', line.action, 'area', 'maxlength="5000"')}${Remplacements.controls(e, line, 'battery-' + e.id)}
  <div class="photos" id="photos-${e.id}">${previews(line)}</div>
  <div class="directions"><label class="btn slim">${icon('camera')}Prendre une photo<input type="file" data-id="${e.id}" accept="image/*" capture="environment" hidden></label>

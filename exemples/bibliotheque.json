@@ -1,0 +1,46 @@
+{
+  "supplier": "Démonstration fictive — ne pas utiliser en production",
+  "items": [
+    {
+      "kind": "Alarme",
+      "name": "Détecteur de démonstration",
+      "brand": "FICTIF",
+      "model": "DEMO-ALARME-A",
+      "power": [
+        {
+          "kind": "pile",
+          "ref": "DEMO-PILE-A",
+          "qty": 2,
+          "months": 0,
+          "autonomyMonths": 30,
+          "replacementMonths": 18,
+          "source": "Exemple fictif A, section Alimentation. Valeurs arbitraires de démonstration."
+        }
+      ],
+      "sheet": {
+        "description": "Appareil fictif pour vérifier le chargement de deux piles et distinguer autonomie et remplacement. Aucune valeur applicable à un appareil réel.",
+        "url": ""
+      }
+    },
+    {
+      "kind": "Vidéo",
+      "name": "Caméra de démonstration",
+      "brand": "FICTIF",
+      "model": "DEMO-VIDEO-B",
+      "power": [
+        {
+          "kind": "batterie",
+          "ref": "DEMO-BATTERIE-B",
+          "qty": 1,
+          "months": 0,
+          "autonomyMonths": 6,
+          "source": "Exemple fictif B. Autonomie simulée sans préconisation de remplacement."
+        }
+      ],
+      "sheet": {
+        "description": "Équipement fictif pour tester une autonomie seule et la désactivation du modèle.",
+        "url": ""
+      }
+    }
+  ]
+}

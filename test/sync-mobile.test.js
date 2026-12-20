@@ -449,3 +449,78 @@ test('pose et remplacement créés hors connexion, comparaison des libellés de 
   item.finish.reviewed = await tour.reviewDigest(item);
   assert.deepEqual(submit(bundle(item)), { ok: true });
 });
+
+test('fiches hors ligne consultables avec ou sans droit de pose, référence inactive limitée au parc de la journée', (t) => {
+  const { db, tech, job, change } = setup(t);
+  const model = (name, active) => ({
+    kind: 'Alarme',
+    name,
+    brand: 'Modèle de test',
+    model: name,
+    library: { supplier: 'Fournisseur interne', active },
+    sheet: { description: 'Notice de terrain', url: 'https://example.invalid/fiche' },
+    power: [
+      {
+        kind: 'pile',
+        qty: 1,
+        ref: 'AA',
+        months: 5,
+        autonomyMonths: 30,
+        replacementMonths: 12,
+        source: 'Notice fictive',
+      },
+    ],
+    photo: 'illustration-interne',
+  });
+  const activeId = db.insert('catalog', model('Actif', true));
+  const inactiveId = db.insert('catalog', model('Inactif installé', false));
+  const absentId = db.insert('catalog', model('Inactif absent', false));
+  const e = db.get('equipment', 'e1-1');
+  db.update('equipment', e.id, { ...e, catalogId: inactiveId });
+  const read = () => prepare(db, tech, job.date);
+  function verify(copy, models) {
+    assert.ok(models.some((m) => m.id === activeId && m.library.active));
+    assert.ok(!models.some((m) => m.id === absentId));
+    const installed = models.find((m) => m.id === inactiveId);
+    assert.equal(installed.library.active, false);
+    assert.equal(installed.sheet.description, 'Notice de terrain');
+    assert.equal(installed.power[0].months, 5);
+    assert.equal(installed.power[0].autonomyMonths, 30);
+    assert.equal(installed.power[0].replacementMonths, 12);
+    assert.ok(
+      copy.items.find((i) => i.job.id === job.id).equipment.some((item) => item.catalogId === inactiveId),
+    );
+    assert.doesNotMatch(JSON.stringify(copy), /Fournisseur interne|illustration-interne/);
+  }
+  const full = read();
+  verify(full, full.catalog);
+  change({ ajouter_materiel_en_visite: false, remplacer_materiel: false, modifier_catalogue: false });
+  const readOnly = read();
+  assert.equal(readOnly.catalog, undefined);
+  verify(readOnly, readOnly.catalogSheets);
+});
+test('un modèle désactivé après téléchargement ne peut pas être posé avec la copie hors ligne', (t) => {
+  const { db, tech, job, submit } = setup(t);
+  const catalogId = db.insert('catalog', {
+    kind: 'Vidéo',
+    brand: 'Essai',
+    model: 'CAM',
+    name: 'Caméra fictive',
+    power: [],
+    library: { supplier: 'Fournisseur interne', active: true },
+  });
+  const copy = prepare(db, tech, job.date);
+  const item = copy.items.find((i) => i.job.id === job.id),
+    model = copy.catalog.find((m) => m.id === catalogId);
+  const localId = randomUUID();
+  item.dirty = true;
+  item.pending = [{ localId, catalogId, catalogVersion: model.version, serial: randomUUID() }];
+  item.job.lines.push({ equipmentId: localId, action: 'Installation du matériel.', photos: [] });
+  const current = db.get('catalog', catalogId);
+  db.update('catalog', catalogId, { ...current, library: { ...current.library, active: false } });
+  assert.throws(() => submit(bundle(item)), { status: 409 });
+  item.pending[0].catalogVersion = db.get('catalog', catalogId).version;
+  assert.throws(() => submit(bundle(item)), { status: 409 });
+  assert.equal(db.get('jobs', job.id).status, 'planned');
+  assert.equal(db.list('equipment').filter((e) => e.catalogId === catalogId).length, 0);
+});

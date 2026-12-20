@@ -72,6 +72,7 @@ const TerrainTour = (() => {
               'id',
               'version',
               'name',
+              'catalogId',
               'brand',
               'location',
               'model',
@@ -875,8 +876,11 @@ if (typeof window !== 'undefined')
       ${old.map((e) => `<option value="${esc(e.id)}">Remplacer · ${join(e.name, e.serial, e.location)}</option>`).join('')}</select></label>
       ${field('reason', 'Motif du retrait', '', 'text', 'maxlength="250"')}
       <label class="field"><span>Nouveau matériel</span><select name="catalogId"><option value="">Saisie manuelle</option>
-      ${data.catalog.map((e) => `<option value="${esc(e.id)}">${join(e.name, e.brand, e.model)}</option>`).join('')}</select></label>
-      <div id="mobile-manual"><label class="field"><span>Famille</span><select name="kind"><option>Alarme</option><option>Vidéo</option><option>Autre</option></select></label>
+      ${data.catalog
+        .filter(Bibliotheque.active)
+        .map((e) => `<option value="${esc(e.id)}">${join(e.name, e.brand, e.model)}</option>`)
+        .join('')}</select></label>
+      <div id="mobile-sheet"></div><div id="mobile-manual"><label class="field"><span>Famille</span><select name="kind"><option>Alarme</option><option>Vidéo</option><option>Autre</option></select></label>
       ${field('deviceName', 'Nom du matériel', '', 'text', 'maxlength="180"')}${field('brand', 'Marque', '', 'text', 'maxlength="180"')}${field('model', 'Référence', '', 'text', 'maxlength="180"')}</div>
       ${field('serial', 'N° de série', '', 'text', 'maxlength="180"')}${field('location', 'Lieu d’installation', '', 'text', 'maxlength="350"')}
       ${button('add-device', 'Inscrire dans le brouillon', 'btn primary')}</form></details>
@@ -895,6 +899,7 @@ if (typeof window !== 'undefined')
       f.catalogId.onchange = () => {
         const model = data.catalog.find((e) => e.id === f.catalogId.value);
         el('#mobile-manual').hidden = !!model;
+        el('#mobile-sheet').innerHTML = Bibliotheque.details(model, true);
         f.brand.value = model?.brand || '';
         f.brand.dispatchEvent(new Event('input'));
       };
@@ -908,7 +913,8 @@ if (typeof window !== 'undefined')
         catalogId = value('catalogId'),
         serial = value('serial'),
         reason = value('reason');
-      const model = data.catalog.find((e) => e.id === catalogId);
+      const model = data.catalog.find((e) => e.id === catalogId && Bibliotheque.active(e));
+      if (catalogId && !model) throw Error('Modèle désactivé pour la pose.');
       const device = {
         localId: crypto.randomUUID(),
         oldId,
@@ -1008,7 +1014,7 @@ if (typeof window !== 'undefined')
         `<div class="site"><h2>${esc(site.name)}</h2><p>${esc(fullAddress(site))}<br>${join(site.contact, site.phone)}</p><b>${join(job.time, job.type)}</b></div>
     ${job.notes || site.notes ? `<p class="preserve">${esc([site.notes, job.notes].filter(Boolean).join('\n'))}</p>` : ''}
     ${timerTools(item)}
-    <h3>Travaux par équipement</h3>
+    ${Bibliotheque.reader(data.catalog || data.catalogSheets || [])}<h3>Travaux par équipement</h3>
     ${deviceTools(item)}
     ${(item.pending || []).map((d, i) => `<div class="tour-row"><p>${join(d.oldId ? 'Remplacement' : 'Installation', d.name, d.serial, d.location)}</p><button class="link" data-tour="undo-device" data-n="${i}">Annuler cette opération</button></div>`).join('')}
     ${
@@ -1025,7 +1031,7 @@ if (typeof window !== 'undefined')
         return `<details class="workline" ${l.action || l.checks?.length || l.replacement || l.photos.length || l.battery || l.changes?.length ? 'open' : ''}>
         <summary><span class="info"><b>${esc(e.name)}</b><small>${join(e.brand, e.model, e.serial, e.location)}</small><small class="repl-badge"></small></span>${icon('chevron-down')}</summary>
         ${Remplacements.dates(e)}
-        ${Materiel.rapport(l)}${Controles.editor(e, l, data.controls)}
+        ${Bibliotheque.forDevice(e, data.catalog || data.catalogSheets || [], true)}${Materiel.rapport(l)}${Controles.editor(e, l, data.controls)}
         ${field('offline-' + i, 'Travail effectué', l.action, 'area', 'maxlength="5000"')}${Remplacements.controls(e, l, 'cell-' + i)}
         <div class="photos" id="localphotos-${i}">${previewsFor(i)}</div>
         <div class="directions"><label class="btn slim">${icon('camera')}Photo<input type="file" accept="image/*" capture="environment" data-n="${i}" hidden></label>
@@ -1040,6 +1046,7 @@ if (typeof window !== 'undefined')
       Remplacements.bind(el('.inside'));
       Controles.bind(dialog, equipment, job.lines, data.controls, true);
       Dictee.bind(el('[name=local-summary]'));
+      Bibliotheque.bindReader(dialog, data.catalog || data.catalogSheets || [], true);
       bindDevice();
     }
     async function findEquipment(input) {
