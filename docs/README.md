@@ -4,6 +4,7 @@ Pour installer Terrain ou ouvrir la démonstration, commencer par le [README du 
 
 ## Au bureau
 
+- [Relevés fabricants](FABRICANTS.md) pour comparer les équipements du site à un relevé avant validation.
 - [Sites et matériel](MATERIEL.md) pour gérer catalogue, piles, batteries, remplacements et cartes SIM.
 - [Durées, contrats et tarifs horaires](TEMPS.md) pour préparer les échéances et facturer une intervention.
 - [Tournées](TOURNEES.md) pour vérifier les positions, organiser les visites et configurer les services cartographiques.

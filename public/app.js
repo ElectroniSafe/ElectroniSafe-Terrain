@@ -675,7 +675,7 @@ function directory() {
     reports: 'Retrouvez et imprimez les rapports de clôture.',
   };
   return `${titlebar(pages[page][1], descriptions[page], (admin || (page === 'clients' && can('creer_modifier_sites_clients')) || (page === 'jobs' && can('creer_modifier_rendez_vous'))) && addLabels[page] ? btn('edit:' + page, addLabels[page], 'plus', 'btn primary') : '')}
- <section class="panel"><div class="toolbar"><label class="find">${icon('search')}<input id="query" type="search" placeholder="Rechercher…" aria-label="Rechercher dans cette liste" value="${esc(query)}"></label>
+ <section class="panel"><div class="toolbar">${page === 'equipment' && admin ? btn('fabricants', 'Relevés fabricants', 'inbox') : ''}<label class="find">${icon('search')}<input id="query" type="search" placeholder="Rechercher…" aria-label="Rechercher dans cette liste" value="${esc(query)}"></label>
  ${choices[page] ? `<select id="filter" aria-label="Filtre">${choices[page].map(([v, t]) => option(v, t, filter)).join('')}</select>` : ''}${['jobs', 'reports'].includes(page) && filter !== 'waiting' ? personnel() : ''}</div><div id="results">${results()}</div></section>`;
 }
 function results() {
@@ -869,6 +869,7 @@ async function action(key) {
   if (a === 'export-entreprise' && admin) return ExportEntreprise.open();
   if (a === 'licence' && admin) return Licence.action(k);
   if (a === 'retention' && admin) return Conservation.action(k, id);
+  if (a === 'fabricants' && admin) return Fabricants.open();
   if (a === 'edit-sim') return Materiel.sim(k);
   if (a === 'usage' && can('exporter_consommations')) return navigate('consumption', k);
   if (a === 'replace-device' || a === 'cancel-device') return Materiel.preparer(k, a === 'cancel-device');

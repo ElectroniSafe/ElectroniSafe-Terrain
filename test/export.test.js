@@ -177,6 +177,11 @@ test('export lisible hors ligne des fiches, archives, photos sur disque, contrat
           .prepare('INSERT INTO catalog_images(id,catalogId,jpeg) VALUES(?,?,?)')
           .run(imageId, 'modele', vault.writePhoto(database.db, imageId, jpeg));
       });
+      require('../lib/fabricants').service({ database, demo: true });
+      database.db
+        .prepare('INSERT INTO manufacturer_readings(equipmentId,data) VALUES(?,?)')
+        .run('capteur', JSON.stringify({ battery: 25 }));
+      assert.ok(require('../lib/transfert').tableNames(database.db).includes('manufacturer_readings'));
       const path = file('coffre.terrain');
       await writeArchive({
         database,
@@ -193,6 +198,7 @@ test('export lisible hors ligne des fiches, archives, photos sur disque, contrat
       const files = tar(path + '.tar');
       assert.match(files['LIRE-MOI.txt'].toString(), /contrats/);
       assert.equal(JSON.parse(files['entreprise.json']).company, 'Société fictive');
+      assert.equal(JSON.parse(files['releves/capteur.json']).battery, 25);
       assert.deepEqual(JSON.parse(files['entreprise.json']).options['contraintes.v1.worker.boss'].skills, [
         'alarme',
       ]);

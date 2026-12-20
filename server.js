@@ -59,6 +59,7 @@ function createServer({
   const cartography = { database, signedIn, security, fetcher: mapFetch, services, cache };
   const tiles = require('./lib/tuiles').service(cartography);
   const routing = require('./lib/routes').service(cartography);
+  const fabricants = require('./lib/fabricants').service({ database, signedIn, security, demo });
   const mail = demo ? null : mailTransport || require('./lib/rapports').mailConfig(process.env);
   const enterpriseExport = require('./lib/export').service({ database, filename, demo, signedIn, security });
   const recovery = require('./lib/recuperation').service({ database, security, mail, publicOrigin });
@@ -295,6 +296,7 @@ function createServer({
     if (pathname.startsWith('/api/tiles/')) return tiles(req, res, pathname);
     if (pathname === '/api/positions/recalculate') return positions.recalculate(cartography, req, res);
     if (pathname.startsWith('/api/routes/')) return routing(req, res, pathname);
+    if (pathname.startsWith('/api/fabricants/')) return fabricants(req, res, pathname);
     if (pathname.startsWith('/api/droits/'))
       return rights.route(database, security, signedIn, req, res, pathname);
     if (pathname.startsWith('/api/licence/')) return licence.route(req, res, pathname);
