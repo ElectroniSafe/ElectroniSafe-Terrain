@@ -304,6 +304,10 @@ const Conservation = (() => {
       ${select('yearEndMonth', 'Mois de clôture comptable', months.map((label, i) => option(i + 1, label, policy.yearEndMonth || 12)).join(''))}
       </div>
       <p>Terrain impose au moins dix ans à compter de la fin du mois de clôture de l’exercice. La signature suit le rapport. Le retrait d’un site préserve les archives comptables encore requises.</p>
+      <div class="grid">
+      ${value('serviceYears', 'Pointages des intervenants (ans)', 10, 1)}
+      </div>
+      <p>Départs, pauses et retours de Service et missions, comptés depuis le jour pointé. Ils sont effacés chaque jour à échéance, même sans effacement automatique des documents. Retenez la durée la plus courte compatible avec vos obligations de décompte du temps de travail.</p>
       <div class="retention-auto">
       ${check('automatic', 'Activer l’effacement automatique', policy.automatic)}
       <small>À l’activation, vous disposez de 30 jours pour examiner les échéances sur le tableau de bord. Ensuite, les éléments arrivés à échéance seront effacés chaque jour, sauf ceux que vous avez choisi de garder.</small>
@@ -315,13 +319,20 @@ const Conservation = (() => {
     const form = $('#retention-policy');
     onSubmit(form, async (data) => {
       const body = { automatic: form.elements.automatic.checked };
-      for (const key of ['clientMonths', 'photoMonths', 'reportYears', 'yearEndMonth'])
+      for (const key of ['clientMonths', 'photoMonths', 'reportYears', 'yearEndMonth', 'serviceYears'])
         body[key] = Number(data[key]);
       const earlier =
         body.clientMonths < policy.clientMonths ||
         body.photoMonths < policy.photoMonths ||
         body.reportYears < policy.reportYears ||
         body.yearEndMonth !== policy.yearEndMonth;
+      if (
+        body.serviceYears < policy.serviceYears &&
+        !confirm(
+          'Les pointages plus anciens que la nouvelle durée seront effacés définitivement dès la prochaine vérification quotidienne. Continuer ?',
+        )
+      )
+        return;
       if (body.automatic && (!policy.automatic || earlier)) {
         const prompt = policy.automatic
           ? 'Ces réglages peuvent avancer certaines échéances. Continuer avec l’effacement automatique ?'

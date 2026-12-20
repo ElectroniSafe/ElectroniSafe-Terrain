@@ -16,7 +16,7 @@ L’entreprise est responsable de ce traitement. Avant la mise en service, l’i
 
 ## Durée de conservation
 
-Les pointages sont conservés **5 ans** par défaut à compter du jour de départ, au-delà de la prescription des salaires de trois ans (article L3245-1). Le responsable peut régler cette durée entre 1 et 10 ans par le paramètre `serviceYears` des durées de conservation (`POST /api/retention/policy`). Un an est le minimum : les documents de décompte restent à la disposition de l’inspection du travail pendant cette durée (article D3171-16). Retenir la durée la plus courte compatible avec les obligations de l’entreprise.
+Les pointages sont conservés **5 ans** par défaut à compter du jour de départ, au-delà de la prescription des salaires de trois ans (article L3245-1). Le responsable peut régler cette durée entre 1 et 10 ans dans **Paramètres → Durées de conservation → Pointages des intervenants (ans)** (paramètre `serviceYears`). Un an est le minimum : les documents de décompte restent à la disposition de l’inspection du travail pendant cette durée (article D3171-16). Retenir la durée la plus courte compatible avec les obligations de l’entreprise.
 
 Le traitement quotidien de conservation efface les pointages arrivés à échéance, puis les traces de pointage correspondantes du journal des actions. Il s’applique aussi lorsque l’effacement automatique des documents reste en mode manuel. Le journal enregistre l’effacement sans détail. Le journal des actions est par ailleurs limité par `TERRAIN_AUDIT_DAYS`. Les sauvegardes antérieures restent soumises à leur propre durée de conservation.
 
