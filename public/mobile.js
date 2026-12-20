@@ -96,8 +96,8 @@ const TerrainTour = (() => {
               'next',
               'notes',
             ]),
-            // Le serveur conserve le détail du remplacement. Le téléphone
-            // garde seulement un repère pour exclure l'appareil des lots.
+            // Le serveur complète ce repère par le seul libellé du rapport
+            // après avoir vérifié les droits sur cet échange.
             lines: job.lines.map((line) => {
               const copy = select(line, ['equipmentId', 'action', 'photos', 'battery', 'changes', 'checks']);
               if (line.replacement) copy.replacement = { description: 'Remplacement prévu' };
@@ -119,9 +119,113 @@ const TerrainTour = (() => {
       }),
     };
   }
+
+  const jpegPrefix = 'data:image/jpeg;base64,';
+  const storedPhoto = /^\/api\/photos\/[A-Za-z0-9_-]{1,80}$/;
+  function photoSource(item, ref) {
+    if (typeof ref !== 'string') return '';
+    if (ref.startsWith(jpegPrefix)) return ref;
+    return storedPhoto.test(ref) && item.proofs?.[ref]?.startsWith(jpegPrefix) ? item.proofs[ref] : '';
+  }
+  async function collectProofs(data, read) {
+    // L’image reste chiffrée avec la visite. La ligne garde son URL d’origine
+    // et la synchronisation ne transporte jamais les octets déjà archivés.
+    for (const item of data.items) {
+      const proofs = {};
+      for (const line of item.job.lines)
+        for (const ref of line.photos) {
+          if (!storedPhoto.test(ref) || Object.hasOwn(proofs, ref))
+            throw Error('Référence de photo invalide dans cette tournée.');
+          const bytes = await read(ref);
+          if (
+            !(bytes instanceof Uint8Array) ||
+            bytes.length < 4 ||
+            bytes.length > 2 * 1024 * 1024 ||
+            bytes[0] !== 255 ||
+            bytes[1] !== 216 ||
+            bytes.at(-2) !== 255 ||
+            bytes.at(-1) !== 217
+          )
+            throw Error('Photo de la visite illisible. Recommencez le téléchargement.');
+          let raw = '';
+          for (let i = 0; i < bytes.length; i += 32768)
+            raw += String.fromCharCode(...bytes.subarray(i, i + 32768));
+          proofs[ref] = jpegPrefix + btoa(raw);
+        }
+      if (Object.keys(proofs).length) item.proofs = proofs;
+    }
+  }
+  function preparedExchange(data) {
+    return data.items.some((i) => i.job.lines.some((l) => l.replacement?.prepared));
+  }
+  function description(old, next, reason) {
+    const describe = (e) =>
+      [e.name, e.brand, e.model, e.serial && 'n° ' + e.serial].filter(Boolean).join(' ');
+    const zone = old.location ? ' (' + old.location + ')' : '';
+    const moved = next.location && old.location !== next.location ? ' (' + next.location + ')' : '';
+    return `Remplacement de « ${describe(old)} »${zone} par « ${describe(next)} »${moved}.\nMotif du retrait — ${reason}`;
+  }
+  // Comparer les travaux visibles, sans prix ni identifiants internes. Les
+  // références locales sont remplacées par des identifiants serveur à la pose.
+  function reviewContent(job, site, equipment, elapsed, photos) {
+    const text = (value) => (value || '').trim();
+    return [
+      job.id,
+      site.name,
+      site.address,
+      site.zip,
+      site.city,
+      job.type,
+      job.date,
+      job.time,
+      elapsed || 0,
+      text(job.summary),
+      job.next || '',
+      job.lines.map((l, i) => {
+        const e = equipment.find((device) => device.id === l.equipmentId);
+        if (!e) throw Error('Un appareil de la visite est introuvable.');
+        return [
+          ...[e.name, e.brand, e.model, e.serial, e.location].map(text),
+          text(l.action),
+          text(l.replacement?.description),
+          !!l.battery,
+          (l.changes || []).map((c) => [c.kind, text(c.ref).replace(/\s+/g, ' '), c.qty]),
+          (l.checks || []).map((c) => [c.label, c.state, text(c.note), !!c.resolved, c.photo || 0]),
+          photos[i],
+        ];
+      }),
+    ];
+  }
+  async function reviewDigest(item) {
+    if (item.reviewBlocked)
+      throw Error('Cette clôture nécessite les droits du responsable. Le brouillon reste disponible.');
+    const photos = [];
+    for (const line of item.job.lines) {
+      if (line.replacement && !line.replacement.local && !line.replacement.prepared)
+        throw Error('Téléchargez une nouvelle tournée pour vérifier ce remplacement.');
+      const hashes = [];
+      for (const ref of line.photos) {
+        const src = photoSource(item, ref);
+        if (!src)
+          throw Error('Photo manquante dans le coffre. Téléchargez une nouvelle tournée pour la relire.');
+        hashes.push(await hash(src));
+      }
+      photos.push(hashes);
+    }
+    const timer = clock(item.clock, item.events || []);
+    if (timer.state === 'running') throw Error('Arrêtez ou mettez en pause le chronomètre.');
+    return hash(reviewContent(item.job, item.site, item.equipment, timer.elapsedMs, photos));
+  }
+  async function hash(value) {
+    const digest = await crypto.subtle.digest('SHA-256', bytes.encode(JSON.stringify(value)));
+    return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('');
+  }
+
   function checkOwner(data, state) {
     if (!authorized(state) || state.me.id !== data.owner || state.demo !== data.demo)
       throw Error('Reconnectez-vous au compte technicien qui a préparé cette tournée.');
+    if (preparedExchange(data) && !state.me.rights?.remplacer_materiel)
+      throw Error('Droit de remplacement retiré. La tournée reste verrouillée.');
     if (hasContacts(data) && !state.me.rights?.voir_coordonnees_client)
       throw Error('Accès aux coordonnées retiré. La tournée reste verrouillée.');
   }
@@ -146,6 +250,7 @@ const TerrainTour = (() => {
     return {
       owner: await fingerprint(salt, data.owner, data.demo),
       contacts: hasContacts(data),
+      exchanges: preparedExchange(data),
       receipts: await Promise.all(data.items.map(acknowledgement)),
       jobs: await Promise.all(data.items.map(({ job, site }) => fingerprint(salt, job.id, site.id))),
     };
@@ -154,6 +259,7 @@ const TerrainTour = (() => {
     const { scope: saved, salt } = record;
     if (!saved || !authorized(state) || (saved.contacts && !state.me.rights?.voir_coordonnees_client))
       return false;
+    if (saved.exchanges && !state.me.rights?.remplacer_materiel) return false;
     if (saved.owner !== (await fingerprint(salt, state.me.id, state.demo))) return false;
     const active = new Set(
       await Promise.all(candidates(state).map((job) => fingerprint(salt, job.id, job.clientId))),
@@ -305,6 +411,11 @@ const TerrainTour = (() => {
     clock,
     bundle,
     cleanSerial,
+    collectProofs,
+    photoSource,
+    reviewDigest,
+    reviewContent,
+    description,
     readLabel,
     authorized,
     scope,
@@ -564,7 +675,7 @@ if (typeof window !== 'undefined')
             !d
               ? '<p>Aucune intervention ouverte.</p>'
               : `
-      <p>Une journée sur cet appareil. Sites, consignes, équipements et brouillons seront chiffrés. Les anciennes photos restent sur le serveur.</p>
+      <p>Une journée sur cet appareil. Sites, consignes, équipements et brouillons seront chiffrés. Les photos déjà jointes à ces visites seront téléchargées dans le coffre.</p>
       <label class="field"><span>Jour de la tournée</span><select id="tour-date">${dates.map((s) => `<option value="${s}" ${s === d ? 'selected' : ''}>${longDate(s)}</option>`).join('')}</select></label>
       ${pass}
       <label class="field"><span>Confirmer la phrase secrète</span><input id="again" type="password" maxlength="256" autocomplete="new-password" /></label>
@@ -608,11 +719,30 @@ if (typeof window !== 'undefined')
       const tour = await request('tournee?day=' + encodeURIComponent(tourDay));
       TerrainTour.checkOwner(tour, db);
       tour.downloaded = Date.now();
+      await TerrainTour.collectProofs(tour, async (ref) => {
+        if (!dialog.open || !techSession()) throw Error(revoked);
+        const response = await fetch(ref, {
+          cache: 'no-store',
+          redirect: 'error',
+          credentials: 'same-origin',
+        });
+        if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'image/jpeg')
+          throw Error('Téléchargement des photos interrompu. Aucune tournée enregistrée.');
+        return new Uint8Array(await response.arrayBuffer());
+      });
+      const fresh = await request('state');
+      TerrainTour.checkOwner(tour, fresh);
+      for (const item of tour.items) {
+        const job = TerrainTour.candidates(fresh).find((x) => x.id === item.job.id);
+        const site = fresh.clients.find((x) => x.id === item.site.id);
+        if (!job || job.version !== item.job.version || site?.version !== item.site.version)
+          throw Error('Le dossier a changé pendant le téléchargement. Recommencez la préparation.');
+      }
       const salt = TerrainTour.random(16);
       const key = await TerrainTour.derive(pass, salt);
       const sealed = await TerrainTour.seal(tour, key, salt);
       sealed.scope = await TerrainTour.scope(tour, salt);
-      if (!dialog.open || !(await TerrainTour.permitted(sealed, db))) throw Error(revoked);
+      if (!dialog.open || !(await TerrainTour.permitted(sealed, fresh))) throw Error(revoked);
       await storage(sealed, undefined);
       cryptoKey = key;
       record = sealed;
@@ -702,7 +832,9 @@ if (typeof window !== 'undefined')
         .map((src, i) =>
           src.startsWith('data:image/jpeg;base64,')
             ? `<span><img src="${esc(src)}" alt="Photo ${i + 1}"><button type="button" class="ib" data-tour="delete" data-n="${n}" data-photo="${i}" aria-label="Retirer la photo">${icon('x')}</button></span>`
-            : `<small>Photo ${i + 1} conservée sur le serveur.</small>`,
+            : TerrainTour.photoSource(selected, src)
+              ? `<span><img data-existing-photo src="${esc(TerrainTour.photoSource(selected, src))}" alt="Photo ${i + 1} déjà enregistrée"></span>`
+              : `<small>Photo ${i + 1} conservée sur le serveur.</small>`,
         )
         .join('');
     }
@@ -805,7 +937,11 @@ if (typeof window !== 'undefined')
           item.job.lines.push(line);
         }
         line.replacement = {
-          description: `Remplacement par ${[device.name, device.brand, device.model, device.serial, device.location].filter(Boolean).join(' · ')}. Motif — ${reason}`,
+          description: TerrainTour.description(
+            item.equipment.find((e) => e.id === oldId),
+            device,
+            reason,
+          ),
           local: true,
         };
       } else {
@@ -1067,22 +1203,19 @@ if (typeof window !== 'undefined')
       if (!job.summary.trim() || item.pendingPower)
         throw Error('Complétez la conclusion et les changements de piles ou batteries.');
       if (localClock(item).state === 'running') throw Error('Arrêtez ou mettez en pause le chronomètre.');
-      if (job.lines.some((l) => l.replacement && !l.replacement.local))
-        throw Error('Terminez la visite en ligne pour vérifier le remplacement déjà préparé sur le serveur.');
-      if (job.lines.some((l) => l.photos.some((p) => !p.startsWith('data:image/jpeg;base64,'))))
-        throw Error('Terminez la visite en ligne pour revoir les photos restées sur le serveur.');
+      const reviewed = await TerrainTour.reviewDigest(item);
       touched = false;
       selected = null;
       panel(
         'Vérification des travaux',
-        `<h3>${esc(item.site.name)}</h3><p>${join(job.type, format(job.date), job.time, readClock(item))}</p>
+        `<h3>${esc(item.site.name)}</h3><p>${esc(fullAddress(item.site))}</p><p>${join(job.type, format(job.date), job.time, readClock(item))}</p>
      ${job.lines
        .map((l) => {
          const e = equipment.find((d) => d.id === l.equipmentId);
          return `<section class="tour-row"><b>${join(e.name, e.brand, e.model, e.serial, e.location)}</b>
        ${Materiel.rapport(l)}${Controles.report(l)}
        <p class="preserve">${esc([l.action, ...Remplacements.details(l, format(job.date))].filter(Boolean).join('\n'))}</p>
-       <div class="photos">${l.photos.map((p) => `<img alt="Photo de l’intervention" src="${esc(p)}">`).join('')}</div></section>`;
+       <div class="tour-proofs">${l.photos.map((p, i) => `<figure><img data-review-photo alt="Photo de l’intervention ${i + 1}" src="${esc(TerrainTour.photoSource(item, p))}"><figcaption>Photo ${i + 1}</figcaption></figure>`).join('')}</div></section>`;
        })
        .join('')}
      ${Remplacements.summary(job.lines)}
@@ -1097,16 +1230,27 @@ if (typeof window !== 'undefined')
      <button type="button" class="btn primary" data-tour="finish" data-n="${n}">Confirmer la clôture et synchroniser</button>`,
         true,
       );
-      signature(el('#mobile-ink'));
+      const pad = el('#mobile-ink');
+      try {
+        await Promise.all([...dialog.querySelectorAll('[data-review-photo]')].map((img) => img.decode()));
+      } catch {
+        throw Error('Impossible d’afficher une photo. Revenez au brouillon avant de signer.');
+      }
+      if (!pad.isConnected || !dialog.open) return;
+      signature(pad);
+      pad.reviewed = reviewed;
     }
     async function finish(n) {
       const item = data.items[n];
+      const reviewed = el('#mobile-ink').reviewed;
+      if (!reviewed) throw Error('Vérification des photos incomplète.');
       const unsigned = el('[name=unsigned]')?.checked;
       if (unsigned && !confirm('Confirmer la clôture sans signature du client ?')) return;
       const finish = {
         at: localTime(),
         send: !!el('[name=send-report]')?.checked,
         signature: unsigned ? null : el('#mobile-ink').readSignature(),
+        reviewed,
       };
       const updated = structuredClone(data);
       updated.items[n].finish = finish;

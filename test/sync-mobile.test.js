@@ -260,3 +260,192 @@ test('les équipements, coordonnées et photos non nécessaires sont absents de 
   item.pendingPower = true;
   assert.throws(() => bundle(item), /Complétez/);
 });
+
+const tour = require('../public/mobile');
+const { mutate } = require('../lib/business');
+const { readPhoto } = require('../lib/photos');
+
+// Petit cliché JPEG synthétique d’un pixel. Chaque essai garde sa base en mémoire.
+const specimen =
+  'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AL+AD//Z';
+async function prepared(t, { photo = true, swap = true, withSim = false } = {}) {
+  const run = setup(t);
+  const { db, job, tech } = run;
+  const admin = db.get('users', 'u0');
+  const e = db.get('equipment', 'e1-1');
+  const work = () => db.get('jobs', job.id);
+  db.update('jobs', job.id, { ...job, hourlyRate: 120 });
+  db.atomic(() =>
+    mutate(db, admin, 'jobs', 'PUT', job.id, {
+      ...work(),
+      summary: 'Intervention à vérifier',
+      lines: [
+        {
+          equipmentId: e.id,
+          photos: photo ? [specimen] : [],
+          action: 'Essai initial',
+          changes: [{ kind: 'pile', ref: 'CR123A', qty: 2 }],
+          checks: [
+            {
+              id: run.copy.controls.Alarme[0].id,
+              state: 'conforme',
+              note: 'Vérification',
+              photo: photo ? 1 : 0,
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  const serial = randomUUID();
+  const sim = withSim ? String(Date.now()) : '';
+  if (swap)
+    db.atomic(() =>
+      mutate(db, admin, 'equipment', 'POST', null, {
+        clientId: job.clientId,
+        replaceJobId: job.id,
+        jobVersion: work().version,
+        replaceEquipmentId: e.id,
+        replaceVersion: e.version,
+        replaceReason: 'Panne de détection',
+        name: 'Équipement de test',
+        brand: 'Marque',
+        kind: 'Alarme',
+        model: 'Modèle',
+        serial,
+        location: 'Couloir',
+        sim,
+      }),
+    );
+  const copy = prepare(db, tech, job.date);
+  const item = copy.items.find((i) => i.job.id === job.id);
+  const original = work();
+  if (photo) await tour.collectProofs(copy, async (ref) => readPhoto(db, tech, ref.split('/').pop()));
+  item.dirty = true;
+  item.job.summary = 'Essais terminés';
+  item.finish = { ...run.item.finish, at: Date.now(), reviewed: await tour.reviewDigest(item) };
+  return { ...run, copy, item, original, serial, sim };
+}
+test('photo déjà enregistrée et échange préparé en ligne, relecture chiffrée, une seule clôture même après perte de la réponse', async (t) => {
+  const { db, tech, item, copy, submit, original, serial, sim } = await prepared(t, { withSim: true });
+  const source = original.lines[0];
+  const ref = source.photos[0];
+  const preview = item.job.lines[0];
+  assert.equal(tour.photoSource(item, ref), specimen);
+  assert.equal(preview.replacement.description, source.replacement.description);
+  assert.equal(preview.replacement.next, undefined);
+  assert.ok(preview.replacement.description.includes(serial));
+  assert.ok(!JSON.stringify(copy).includes(sim));
+  const salt = tour.random(16),
+    secret = randomUUID();
+  const sealed = await tour.seal(copy, await tour.derive(secret, salt), salt);
+  const unlocked = (await tour.open(sealed, secret)).data.items.find((e) => e.ticket === item.ticket);
+  assert.equal(unlocked.finish.reviewed, await tour.reviewDigest(unlocked));
+  const body = bundle(unlocked);
+  assert.ok(!JSON.stringify(body).includes(serial));
+  assert.ok(!JSON.stringify(body).includes('data:image/'));
+  assert.deepEqual(submit(body), { ok: true });
+  assert.deepEqual(submit(body), { ok: true, replayed: true });
+  const done = db.get('jobs', body.id);
+  assert.deepEqual(done.lines[0].photos, [ref]);
+  assert.deepEqual(done.lines[0].checks, source.checks);
+  assert.deepEqual(done.lines[0].replacement, {
+    ...source.replacement,
+    next: { ...source.replacement.next, sim: '•••• ' + sim.slice(-4) },
+  });
+  assert.equal(db.get('equipment', source.replacement.next.id).sim, sim);
+  assert.equal(db.db.prepare('SELECT count(*) n FROM photos WHERE jobId=?').get(body.id).n, 1);
+  assert.equal(db.db.prepare('SELECT count(*) n FROM receipts WHERE id=?').get(body.id).n, 1);
+  assert.equal(db.list('equipment').filter((e) => e.serial === serial).length, 1);
+  assert.equal(readPhoto(db, tech, ref.split('/').pop()).toString('base64'), specimen.split(',')[1]);
+  assert.equal(
+    (await require('../lib/rapports').createPdf(db.db, done, null, true)).subarray(0, 4).toString(),
+    '%PDF',
+  );
+});
+test('photo antérieure et nouveau cliché restent dans l’ordre sans recréer la première image', async (t) => {
+  const { db, item, submit } = await prepared(t, { swap: false });
+  const line = item.job.lines[0];
+  line.photos.push(specimen);
+  line.checks[0].photo = 2;
+  item.finish.reviewed = await tour.reviewDigest(item);
+  assert.deepEqual(submit(bundle(item)), { ok: true });
+  const done = db.get('jobs', item.job.id).lines[0];
+  assert.equal(done.photos[0], line.photos[0]);
+  assert.equal(new Set(done.photos).size, 2);
+  assert.equal(done.checks[0].photo, 2);
+});
+test('refus atomique si contenu relu, référence ancienne, photo stockée ou texte de remplacement divergent', async (t) => {
+  const { db, item, submit, original } = await prepared(t);
+  const payload = bundle(item);
+  for (const alter of [
+    (b) => {
+      delete b.finish.reviewed;
+    },
+    (b) => {
+      b.summary = 'Conclusion modifiée';
+    },
+    (b) => {
+      b.lines[0].photos = [];
+    },
+    (b) => {
+      b.lines[0].action = 'Correction après signature';
+    },
+    (b) => {
+      b.lines[0].changes[0].qty++;
+    },
+    (b) => {
+      b.lines[0].checks[0].note = 'Autre vérification';
+    },
+    (b) => {
+      b.lines[0].photos.push(specimen);
+    },
+  ]) {
+    const changed = structuredClone(payload);
+    alter(changed);
+    assert.throws(() => submit(changed), { status: 409 });
+    assert.deepEqual(db.get('jobs', original.id), original);
+    assert.equal(db.db.prepare('SELECT count(*) n FROM receipts WHERE id=?').get(original.id).n, 0);
+    assert.equal(db.db.prepare('SELECT count(*) n FROM photos WHERE jobId=?').get(original.id).n, 1);
+  }
+  const altered = structuredClone(item);
+  altered.job.lines[0].replacement.description += ' Texte local.';
+  altered.finish.reviewed = await tour.reviewDigest(altered);
+  assert.throws(() => submit(bundle(altered)), { status: 409 });
+  db.db.prepare('UPDATE photos SET jpeg=? WHERE jobId=?').run(Buffer.from([255, 216, 255, 217]), original.id);
+  assert.throws(() => submit(payload), { status: 409 });
+  assert.deepEqual(db.get('jobs', original.id), original);
+});
+test('droit de remplacement ou droit SIM retiré, copie restreinte et clôture refusée sans perdre le dossier', async (t) => {
+  const { db, tech, item, copy, submit, original, serial, change } = await prepared(t, {
+    photo: false,
+    withSim: true,
+  });
+  const salt = tour.random(16);
+  const scope = await tour.scope(copy, salt);
+  change({ remplacer_materiel: false });
+  const restricted = prepare(db, tech, original.date);
+  assert.ok(!JSON.stringify(restricted).includes(serial));
+  assert.equal(
+    await tour.permitted({ scope, salt }, require('../lib/business').state(db, tech, true)),
+    false,
+  );
+  await assert.rejects(tour.reviewDigest(restricted.items.find((i) => i.job.id === original.id)), /droits/);
+  assert.throws(() => submit(bundle(item)), { status: 403 });
+  change({ modifier_cartes_sim: false });
+  assert.ok(!JSON.stringify(prepare(db, tech, original.date)).includes(serial));
+  assert.throws(() => submit(bundle(item)), { status: 403 });
+  assert.deepEqual(db.get('jobs', original.id), original);
+  change({});
+  assert.deepEqual(submit(bundle(item)), { ok: true });
+});
+test('pose et remplacement créés hors connexion, comparaison des libellés de rapport avec les références locales', async (t) => {
+  const { item, copy, submit } = setup(t);
+  const { add, swap } = pending(copy, item);
+  const model = copy.catalog[0],
+    former = item.equipment.find((e) => e.id === swap.oldId);
+  item.equipment.push({ ...model, id: add.localId, serial: add.serial, location: add.location, local: true });
+  item.job.lines[1].replacement = { local: true, description: tour.description(former, swap, swap.reason) };
+  item.finish.reviewed = await tour.reviewDigest(item);
+  assert.deepEqual(submit(bundle(item)), { ok: true });
+});

@@ -258,3 +258,46 @@ test('session expirée détectée même avec une fiche en cours de saisie', asyn
   assert.equal(calls[0], '/api/state');
   locked();
 });
+
+test('la copie des photos accepte seulement les références de la visite et refuse un téléchargement incomplet', async () => {
+  const data = tour.prepare(sample(), '2026-01-03'),
+    item = data.items[0];
+  const ref = '/api/photos/' + randomUUID();
+  const bytes = new Uint8Array([255, 216, 1, 2, 255, 217]);
+  item.dirty = true;
+  item.ticket = randomUUID();
+  item.job.lines.push({ equipmentId: 'e1', photos: [ref] });
+  await assert.rejects(tour.reviewDigest(item), /manquante/);
+  await assert.rejects(
+    tour.collectProofs(data, async () => new Uint8Array([1, 2])),
+    /illisible/,
+  );
+  assert.equal(item.proofs, undefined);
+  await tour.collectProofs(data, async (url) => {
+    assert.equal(url, ref);
+    return bytes;
+  });
+  assert.equal(
+    tour.photoSource(item, ref),
+    'data:image/jpeg;base64,' + Buffer.from(bytes).toString('base64'),
+  );
+  assert.deepEqual(tour.bundle(item).lines[0].photos, [ref]);
+  assert.equal(tour.bundle(item).proofs, undefined);
+  assert.ok(await tour.reviewDigest(item));
+  for (const invalid of [
+    'https://exemple.invalid/image',
+    '/api/photos/../state',
+    '/api/plans/site/id/image',
+  ]) {
+    item.job.lines[0].photos = [invalid];
+    await assert.rejects(
+      tour.collectProofs(data, () => assert.fail('Aucune lecture externe attendue')),
+      /Référence/,
+    );
+  }
+});
+test('un ancien brouillon ne peut pas faire signer un remplacement masqué', async () => {
+  const item = tour.prepare(sample(), '2026-01-03').items[0];
+  item.job.lines.push({ equipmentId: 'e1', photos: [], replacement: { description: 'Remplacement prévu' } });
+  await assert.rejects(tour.reviewDigest(item), /nouvelle tournée/);
+});
