@@ -59,6 +59,7 @@ function fingerprint(db) {
           .digest('hex');
       if (['site_plans', 'espace_photos', 'report_logos'].includes(table) && row.jpeg)
         row.jpeg = createHash('sha256').update(row.jpeg).digest('hex');
+      if (table === 'billing_docs' && row.pdf) row.pdf = createHash('sha256').update(row.pdf).digest('hex');
       sha.update(JSON.stringify(row));
     }
   }

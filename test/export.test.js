@@ -179,6 +179,14 @@ test('export lisible hors ligne des fiches, archives, photos sur disque, contrat
       });
       require('../lib/fabricants').service({ database, demo: true });
       require('../lib/gestion').init(database);
+      require('../lib/sms').service({ database, demo: true, schedule: false });
+      require('../lib/facturation').init(database);
+      database.set('billing.next', '2');
+      database.db
+        .exec(`INSERT INTO sms_deliveries VALUES('rappel','lieu',NULL,'invitation','sent',1000,2000,0);
+ INSERT INTO sms_optins VALUES('lieu','revision-privee',1,'direct',1000,24);
+ INSERT INTO billing_docs VALUES('facture','lieu','compte','2025-01-02','FA-TEST',NULL,NULL,'{"total":1000}',x'255044462d',0);
+ INSERT INTO billing_payments VALUES('encaissement','facture','2025-01-02','Carte',300,'');`);
       database.db
         .prepare('INSERT INTO gestion_docs(id,clientId,number,data) VALUES(?,?,?,?)')
         .run('doc', 'lieu', 'REF', JSON.stringify({ kind: 'devis', amount: 35 }));
@@ -206,6 +214,15 @@ test('export lisible hors ligne des fiches, archives, photos sur disque, contrat
       assert.equal(JSON.parse(files['entreprise.json']).company, 'Société fictive');
       assert.equal(JSON.parse(files['releves/capteur.json']).battery, 25);
       assert.equal(JSON.parse(files['outils/gestion_docs/1.json']).data.amount, 35);
+      assert.equal(JSON.parse(files['entreprise.json']).options['billing.next'], 2);
+      const bill = JSON.parse(files['outils/billing_docs/1.json']);
+      assert.equal(bill.data.total, 1000);
+      assert.equal(bill.pdf, undefined);
+      assert.equal(files[bill.document].toString(), '%PDF-');
+      assert.equal(JSON.parse(files['outils/billing_payments/1.json']).cents, 300);
+      assert.equal(JSON.parse(files['outils/sms_deliveries/1.json']).kind, 'invitation');
+      assert.ok(!Object.keys(files).some((n) => n.includes('sms_optins')));
+      assert.ok(!Object.values(files).some((b) => b.includes('revision-privee')));
       assert.deepEqual(files['outils/report_logos/1.jpg'], jpeg);
       assert.deepEqual(JSON.parse(files['entreprise.json']).options['contraintes.v1.worker.boss'].skills, [
         'alarme',

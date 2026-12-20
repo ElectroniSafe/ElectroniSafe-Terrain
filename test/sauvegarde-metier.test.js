@@ -14,9 +14,19 @@ const { tableNames } = require('../lib/transfert');
 const vault = require('../lib/coffre');
 const date = '2099-02-02';
 const bytes = Buffer.from('ffd8ffc00008080001000101ffda0002ffd9', 'hex');
-const temporary = ['sessions', 'password_resets', 'mobile_tickets', 'espace_links', 'route_cache'];
+const temporary = [
+  'sessions',
+  'password_resets',
+  'mobile_tickets',
+  'espace_links',
+  'route_cache',
+  'sms_optins',
+];
 const business = [
   'manufacturer_readings',
+  'billing_docs',
+  'billing_payments',
+  'sms_deliveries',
   'report_logos',
   'service_hours',
   'service_cases',
@@ -140,6 +150,10 @@ function populate(s) {
       now + 60000,
     );
     db.exec(`
+ INSERT INTO sms_deliveries VALUES('rappel','site','visite','reminder','sent',1000,unixepoch()*1000+86400000,1);
+ INSERT INTO sms_optins VALUES('site','revision',1,'direct',1000,24);
+ INSERT INTO billing_docs VALUES('facture','site','organisation','2099-01-02','FA-TEST',NULL,NULL,'{"total":1000}',x'255044462d',0);
+ INSERT INTO billing_payments VALUES('encaissement','facture','2099-01-02','Carte',300,'');
  INSERT INTO plan_access(siteId,userId) VALUES('site','u1');
  INSERT INTO manufacturer_readings(equipmentId,data) VALUES('element','{}');
  INSERT INTO sim_subscriptions(id,clientId,equipmentId,slot,fingerprint,last4,data) VALUES('abonnement','site','element','sim',hex(randomblob(32)),'0000','{}');
