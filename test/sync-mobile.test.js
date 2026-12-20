@@ -524,3 +524,35 @@ test('un modèle désactivé après téléchargement ne peut pas être posé ave
   assert.equal(db.get('jobs', job.id).status, 'planned');
   assert.equal(db.list('equipment').filter((e) => e.catalogId === catalogId).length, 0);
 });
+
+test('relecture de la deuxième photo créée par le canevas avec profil ICC APP2, archive et signature concordantes', async (t) => {
+  const { db, item, submit } = await prepared(t, { swap: false });
+  const pixel = Buffer.from(specimen.split(',')[1], 'base64');
+  const profile = Buffer.alloc(470);
+  profile.write('ICC_PROFILE\0', 'ascii');
+  const length = Buffer.alloc(2);
+  length.writeUInt16BE(profile.length + 2);
+  const tagged = Buffer.concat([
+    pixel.subarray(0, 20),
+    Buffer.from([255, 226]),
+    length,
+    profile,
+    pixel.subarray(20),
+  ]);
+  const image = 'data:image/jpeg;base64,' + tagged.toString('base64');
+  assert.equal(tagged.length, pixel.length + 474);
+  assert.equal(tour.reportPhoto(image), specimen);
+  assert.equal(
+    tour.reportPhoto(image).split(',')[1],
+    require('../lib/photos').decode(image).toString('base64'),
+  );
+  const line = item.job.lines[0];
+  line.photos.push(image);
+  item.finish.reviewed = await tour.reviewDigest(item);
+  const payload = bundle(item);
+  assert.deepEqual(submit(payload), { ok: true });
+  assert.equal(submit(payload).replayed, true);
+  const done = db.get('jobs', item.job.id);
+  assert.ok(done.signed);
+  assert.equal(new Set(done.lines[0].photos).size, 2);
+});

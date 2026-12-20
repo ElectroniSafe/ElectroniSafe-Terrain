@@ -123,9 +123,37 @@ const TerrainTour = (() => {
 
   const jpegPrefix = 'data:image/jpeg;base64,';
   const storedPhoto = /^\/api\/photos\/[A-Za-z0-9_-]{1,80}$/;
+
+  // Le canevas peut ajouter un profil ICC (APP2). Aligner l’image relue et
+  // signée sur le JPEG que lib/photos.decode conservera sans métadonnées.
+  // Le flux de pixels reste intact, sans deuxième compression.
+  function reportPhoto(src) {
+    if (!src.startsWith(jpegPrefix)) return src;
+    const raw = atob(src.slice(jpegPrefix.length));
+    const invalid = 'Photo JPEG illisible. Reprenez le cliché.';
+    if (raw.slice(0, 2) !== '\xff\xd8' || raw.slice(-2) !== '\xff\xd9') throw Error(invalid);
+    const parts = [];
+    let start = 0,
+      offset = 2;
+    while (offset + 4 <= raw.length) {
+      if (raw.charCodeAt(offset) !== 255) throw Error(invalid);
+      const marker = raw.charCodeAt(offset + 1);
+      const size = raw.charCodeAt(offset + 2) * 256 + raw.charCodeAt(offset + 3);
+      const end = offset + 2 + size;
+      if (size < 2 || end > raw.length) throw Error(invalid);
+      if (marker === 0xda) return start ? jpegPrefix + btoa(parts.join('') + raw.slice(start)) : src;
+      if (marker === 0xfe || (marker >= 0xe1 && marker <= 0xef)) {
+        parts.push(raw.slice(start, offset));
+        start = end;
+      }
+      offset = end;
+    }
+    throw Error(invalid);
+  }
+
   function photoSource(item, ref) {
     if (typeof ref !== 'string') return '';
-    if (ref.startsWith(jpegPrefix)) return ref;
+    if (ref.startsWith(jpegPrefix)) return reportPhoto(ref);
     return storedPhoto.test(ref) && item.proofs?.[ref]?.startsWith(jpegPrefix) ? item.proofs[ref] : '';
   }
   async function collectProofs(data, read) {
@@ -414,6 +442,7 @@ const TerrainTour = (() => {
     cleanSerial,
     collectProofs,
     photoSource,
+    reportPhoto,
     reviewDigest,
     reviewContent,
     description,
@@ -1087,7 +1116,7 @@ if (typeof window !== 'undefined')
       try {
         for (const f of input.files) {
           if (target.length >= 6) throw Error('Six photos maximum par référence.');
-          const image = await convertPhoto(f);
+          const image = TerrainTour.reportPhoto(await convertPhoto(f));
           if (!input.isConnected) return;
           target.push(image);
           Controles.photos(dialog, selected.job.lines[n], Number(input.dataset.checkIndex));
