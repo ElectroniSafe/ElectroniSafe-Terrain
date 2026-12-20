@@ -99,7 +99,7 @@ const TerrainTour = (() => {
             // Le serveur conserve le détail du remplacement. Le téléphone
             // garde seulement un repère pour exclure l'appareil des lots.
             lines: job.lines.map((line) => {
-              const copy = select(line, ['equipmentId', 'action', 'photos', 'battery', 'changes']);
+              const copy = select(line, ['equipmentId', 'action', 'photos', 'battery', 'changes', 'checks']);
               if (line.replacement) copy.replacement = { description: 'Remplacement prévu' };
               return copy;
             }),
@@ -204,7 +204,9 @@ const TerrainTour = (() => {
       offlineActor: data.owner,
       summary: item.job.summary,
       next: item.job.next,
-      lines: item.job.lines.map((l) => select(l, ['equipmentId', 'action', 'photos', 'battery', 'changes'])),
+      lines: item.job.lines.map((l) =>
+        select(l, ['equipmentId', 'action', 'photos', 'battery', 'changes', 'checks']),
+      ),
     };
     if (bytes.encode(JSON.stringify(payload)).length > 15 * 1024 * 1024)
       throw Error('Retirez quelques photos pour passer sous la limite de 15 Mio.');
@@ -240,7 +242,9 @@ const TerrainTour = (() => {
       id: item.job.id,
       summary: item.job.summary,
       next: item.job.next,
-      lines: item.job.lines.map((l) => select(l, ['equipmentId', 'action', 'photos', 'battery', 'changes'])),
+      lines: item.job.lines.map((l) =>
+        select(l, ['equipmentId', 'action', 'photos', 'battery', 'changes', 'checks']),
+      ),
       pending: item.pending || [],
       events: item.events || [],
       finish: item.finish || null,
@@ -882,10 +886,10 @@ if (typeof window !== 'undefined')
     ${equipment
       .map((e, i) => {
         const l = job.lines[i];
-        return `<details class="workline" ${l.action || l.replacement || l.photos.length || l.battery || l.changes?.length ? 'open' : ''}>
+        return `<details class="workline" ${l.action || l.checks?.length || l.replacement || l.photos.length || l.battery || l.changes?.length ? 'open' : ''}>
         <summary><span class="info"><b>${esc(e.name)}</b><small>${join(e.brand, e.model, e.serial, e.location)}</small><small class="repl-badge"></small></span>${icon('chevron-down')}</summary>
         ${Remplacements.dates(e)}
-        ${Materiel.rapport(l)}
+        ${Materiel.rapport(l)}${Controles.editor(e, l, data.controls)}
         ${field('offline-' + i, 'Travail effectué', l.action, 'area', 'maxlength="5000"')}${Remplacements.controls(e, l, 'cell-' + i)}
         <div class="photos" id="localphotos-${i}">${previewsFor(i)}</div>
         <div class="directions"><label class="btn slim">${icon('camera')}Photo<input type="file" accept="image/*" capture="environment" data-n="${i}" hidden></label>
@@ -898,6 +902,7 @@ if (typeof window !== 'undefined')
         true,
       );
       Remplacements.bind(el('.inside'));
+      Controles.bind(dialog, equipment, job.lines, data.controls, true);
       bindDevice();
     }
     async function findEquipment(input) {
@@ -941,6 +946,7 @@ if (typeof window !== 'undefined')
           const image = await convertPhoto(f);
           if (!input.isConnected) return;
           target.push(image);
+          Controles.photos(dialog, selected.job.lines[n], Number(input.dataset.checkIndex));
           touched = true;
           el('#localphotos-' + n).innerHTML = previewsFor(n);
         }
@@ -971,12 +977,14 @@ if (typeof window !== 'undefined')
           ...l,
           action: el(`[name=offline-${i}]`).value.trim(),
           ...records.get(l.equipmentId),
+          checks: Controles.read(dialog, l),
         }))
         .filter(
           (l) =>
             l.action ||
             l.replacement ||
             l.changes.length ||
+            l.checks !== undefined ||
             l.photos.length ||
             item.pending?.some((d) => !d.oldId && d.localId === l.equipmentId),
         );
@@ -1071,7 +1079,7 @@ if (typeof window !== 'undefined')
        .map((l) => {
          const e = equipment.find((d) => d.id === l.equipmentId);
          return `<section class="tour-row"><b>${join(e.name, e.brand, e.model, e.serial, e.location)}</b>
-       ${Materiel.rapport(l)}
+       ${Materiel.rapport(l)}${Controles.report(l)}
        <p class="preserve">${esc([l.action, ...Remplacements.details(l, format(job.date))].filter(Boolean).join('\n'))}</p>
        <div class="photos">${l.photos.map((p) => `<img alt="Photo de l’intervention" src="${esc(p)}">`).join('')}</div></section>`;
        })
@@ -1254,6 +1262,7 @@ if (typeof window !== 'undefined')
           break;
         case 'delete':
           selected.job.lines[n].photos.splice(Number(target.dataset.photo), 1);
+          Controles.photos(dialog, selected.job.lines[n]);
           el('#localphotos-' + n).innerHTML = previewsFor(n);
           touched = true;
           break;

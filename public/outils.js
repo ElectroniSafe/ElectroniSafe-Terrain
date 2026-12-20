@@ -35,5 +35,8 @@ const Outils = (() => {
   register('Stocks et chargement', 'Préparer les véhicules et contrôler les quantités.', 'box', () =>
     Stocks.open(),
   );
+  register('Contrôles et SAV', 'Suivre les défauts et les actions correctives.', 'clipboard-list', () =>
+    Controles.open(),
+  );
   return { open, register };
 })();

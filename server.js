@@ -65,6 +65,14 @@ function createServer({
   });
   const fabricants = require('./lib/fabricants').service({ database, signedIn, security, demo });
   const mail = demo ? null : mailTransport || require('./lib/rapports').mailConfig(process.env);
+  const controlesApi = require('./lib/controles').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    mail,
+    publicOrigin,
+  });
   const stocksApi = require('./lib/stocks').service({
     database,
     signedIn,
@@ -279,6 +287,11 @@ function createServer({
       if (table === 'jobs') {
         if (body.timerAction) security.log(actor, 'timer', 'jobs', result.id);
         if (body.status === 'done') security.log(actor, 'close', 'jobs', result.id);
+        if (
+          body.status === 'done' &&
+          database.db.prepare('SELECT 1 FROM service_cases WHERE originId=?').get(result.id)
+        )
+          security.log(actor, 'sav', 'jobs', result.id);
         if (body.status === 'done' && body.signature) security.log(actor, 'signature', 'jobs', result.id);
       }
       if (result.followup) {
@@ -317,6 +330,7 @@ function createServer({
     if (pathname === '/api/positions/recalculate') return positions.recalculate(cartography, req, res);
     if (pathname.startsWith('/api/routes/')) return routing(req, res, pathname);
     if (pathname.startsWith('/api/fabricants/')) return fabricants(req, res, pathname);
+    if (pathname.startsWith('/api/controles/')) return controlesApi(req, res, pathname);
     if (pathname.startsWith('/api/stocks/')) return stocksApi(req, res, pathname);
     if (pathname.startsWith('/api/gestion/')) return gestionApi(req, res, pathname);
     if (pathname.startsWith('/api/droits/'))

@@ -48,6 +48,8 @@ const terrainSecurity = (() => {
     plan: 'Planification',
     geocodage: 'Recalcul de la position',
     'affectation-tournee': 'Affectation de tournée',
+    sav: 'Suivi après intervention',
+    controle: 'Modèle de contrôles',
     'stock-reference': 'Référence de stock',
     'stock-entree': 'Entrée en stock',
     'stock-sortie': 'Sortie de stock',
