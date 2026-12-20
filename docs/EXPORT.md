@@ -31,6 +31,6 @@ Le TAR et son contenu extrait sont en clair. Limiter les accès, appliquer sa pr
 
 ## Outils métier
 
-Le responsable retrouve dans `outils/` les données des modules utilisés, dont les coûts, les pointages, le stock, le SAV, les abonnements SIM, les demandes, les plans et les logos. Chaque image correspond au champ `image` du fichier JSON voisin. Les relevés fabricants sont dans `releves/`. Les liens d’accès client, les jetons de synchronisation et les empreintes des cartes SIM ne sont pas repris.
+Le responsable retrouve dans `outils/` les données des modules utilisés, dont les coûts, les pointages, le stock, le SAV, les abonnements SIM, les demandes, les plans et les logos. Chaque image correspond au champ `image` du fichier JSON voisin. Les factures et avoirs émis, leurs PDF et leurs règlements sont dans `outils/billing_docs` et `outils/billing_payments`. Les références et les fiches constructeur font partie du catalogue. L’historique des envois SMS est séparé des autorisations, qui ne sont pas restaurées. Les relevés fabricants sont dans `releves/`. Les liens d’accès client, les jetons de synchronisation et les empreintes des cartes SIM ne sont pas repris.
 
 L’archive peut contenir des plans d’installation et des détails financiers. Limiter l’accès au destinataire autorisé et conserver l’archive chiffrée. Les accès temporaires doivent être recréés après restauration d’une sauvegarde technique.

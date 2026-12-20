@@ -5,6 +5,8 @@ Pour installer Terrain ou ouvrir la démonstration, commencer par le [README du 
 ## Au bureau
 
 - [Relevés fabricants](FABRICANTS.md) pour comparer les équipements du site à un relevé avant validation.
+- [Bibliothèques fournisseurs](BIBLIOTHEQUE.md) pour importer un CSV, activer les modèles et documenter les préconisations.
+- [Surconsommation](SURCONSOMMATION.md) pour distinguer quantité excessive et remplacement précoce.
 - [Sites et matériel](MATERIEL.md) pour gérer catalogue, piles, batteries, remplacements et cartes SIM.
 - [Durées, contrats et tarifs horaires](TEMPS.md) pour préparer les échéances et facturer une intervention.
 - [Tournées](TOURNEES.md) pour vérifier les positions, organiser les visites et configurer les services cartographiques.
@@ -14,6 +16,8 @@ Pour installer Terrain ou ouvrir la démonstration, commencer par le [README du 
 - [Stocks et chargement](STOCKS.md) pour gérer les références, les véhicules et les retours.
 - [Abonnements SIM](ABONNEMENTS.md) pour vérifier les échéances et les coûts.
 - [Contrats et facturation](GESTION.md) pour les marges, les devis et les renouvellements.
+- [Émission des factures et avoirs](FACTURATION.md) pour vérifier les montants, partager les PDF et suivre les paiements.
+- [Invitations et rappels SMS](SMS.md) pour gérer les accords et retraits par site.
 - [Espace client](ESPACE.md) pour créer puis révoquer un accès par site.
 - [Présentation des rapports](MARQUE.md) pour choisir un logo et une couleur.
 

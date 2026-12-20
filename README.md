@@ -12,7 +12,7 @@ ElectroniSafe Terrain est un logiciel conçu en France pour gérer les intervent
 
 ## Trouver les nouvelles fonctions
 
-Depuis **Planning → Plusieurs semaines**, comparer les propositions avant de valider les affectations. Le menu **Outils métier** regroupe les stocks, les contrôles et le SAV, les abonnements SIM, les plans, les imports, le suivi des contrats et les accès clients. Sur téléphone, ouvrir **Plus → Outils métier**. Les [guides par fonction](docs/README.md) décrivent les réglages et les limites.
+Depuis **Planning → Plusieurs semaines**, comparer les propositions avant de valider les affectations. Le menu **Outils métier** regroupe les stocks, les contrôles et le SAV, les abonnements SIM, les plans, les imports, les contrats, la [facturation](docs/FACTURATION.md), les [SMS](docs/SMS.md) et les accès clients. Depuis **Catalogue**, le responsable peut importer des [bibliothèques de produits](docs/BIBLIOTHEQUE.md), activer chaque référence et fournir une fiche aux techniciens. La vue **Piles & batteries** aide à [repérer les remplacements précoces](docs/SURCONSOMMATION.md). Sur téléphone, ouvrir **Plus → Outils métier**. Les [guides par fonction](docs/README.md) décrivent les réglages et les limites.
 
 ## Essayer en cinq minutes
 
@@ -84,7 +84,7 @@ Le responsable peut [exporter toutes les données de l’entreprise](docs/EXPORT
 
 Lire le [guide des données](docs/DONNEES.md) pour les commandes d’administration hors ligne, l’export ciblé, l’effacement d’un dossier et la restauration. Les nouveaux clichés des bases sur disque sont externalisés. Les nouvelles bases de production et leurs fichiers photo sont chiffrés. Une ancienne base conserve son mode de stockage jusqu’à conversion. Sécuriser le volume, les appareils et les sauvegardes. Définir les droits, les notices et les durées, vérifier les habilitations, tester la restauration et organiser une revue de sécurité avant toute ouverture externe. Activer la double authentification du responsable et contrôler le [journal des actions](docs/SECURITE.md). Voir le [guide de sécurité de la CNIL](https://www.cnil.fr/fr/guide-de-la-securite-des-donnees-personnelles).
 
-Cette version s’adresse à une petite équipe. Elle charge en mémoire la liste des dossiers autorisés, puis récupère les photographies à la demande. Elle ne fournit ni service de facturation, ni sauvegarde planifiée, ni certification de conformité.
+Cette version s’adresse à une petite équipe. Elle charge en mémoire la liste des dossiers autorisés, puis récupère les photographies à la demande. Elle produit des factures et avoirs PDF. Les transmissions électroniques réglementées, la comptabilité et la sauvegarde planifiée ne sont pas incluses. Aucune certification de conformité n’est revendiquée.
 
 **Même logiciel en hébergement et chez vous.** Terrain Libre inclut les comptes techniciens sans plafond et l’envoi automatique des rapports avec un relais SMTP. Le responsable doit autoriser l’envoi site par site. La [licence de services](docs/LICENCE-PRO.md) concerne uniquement la cartographie européenne hébergée par ElectroniSafe, encore en préparation.
 
