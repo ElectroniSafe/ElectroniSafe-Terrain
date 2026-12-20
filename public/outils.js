@@ -45,5 +45,12 @@ const Outils = (() => {
     () => Espace.open(),
     () => admin,
   );
+  register(
+    'Abonnements SIM',
+    'Échéances, opérateurs, coûts et refacturation.',
+    'phone',
+    () => Abonnements.open(),
+    () => admin,
+  );
   return { open, register };
 })();
