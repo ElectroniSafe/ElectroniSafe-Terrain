@@ -28,3 +28,9 @@ Le TAR et son contenu extrait sont en clair. Limiter les accès, appliquer sa pr
 - Le serveur consigne dans le journal le responsable, le début et la fin de transmission ou l’échec. La livraison HTTP ne permet pas de confirmer la conservation du téléchargement sur le poste.
 - Un seul export à la fois par instance via l’interface. La session du responsable est revérifiée pendant le traitement. Une déconnexion, une perte de droits ou la disparition d’un fichier photo interrompt l’export. Recommencer avec une nouvelle archive.
 - L’archive est un flux TAR chiffré et authentifié par blocs de 1 Mio avec AES-256-GCM. Chaque export dispose d’un sel aléatoire de 16 octets. La dérivation utilise scrypt (N = 65 536, r = 8, p = 2). Chaque bloc possède un compteur distinct. Un bloc vide authentifié est obligatoire en fin de fichier.
+
+## Outils métier
+
+Le responsable retrouve dans `outils/` les données des modules utilisés, dont les coûts, les pointages, le stock, le SAV, les abonnements SIM, les demandes, les plans et les logos. Chaque image correspond au champ `image` du fichier JSON voisin. Les relevés fabricants sont dans `releves/`. Les liens d’accès client, les jetons de synchronisation et les empreintes des cartes SIM ne sont pas repris.
+
+L’archive peut contenir des plans d’installation et des détails financiers. Limiter l’accès au destinataire autorisé et conserver l’archive chiffrée. Les accès temporaires doivent être recréés après restauration d’une sauvegarde technique.

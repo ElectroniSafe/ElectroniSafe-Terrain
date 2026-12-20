@@ -178,6 +178,12 @@ test('export lisible hors ligne des fiches, archives, photos sur disque, contrat
           .run(imageId, 'modele', vault.writePhoto(database.db, imageId, jpeg));
       });
       require('../lib/fabricants').service({ database, demo: true });
+      require('../lib/gestion').init(database);
+      database.db
+        .prepare('INSERT INTO gestion_docs(id,clientId,number,data) VALUES(?,?,?,?)')
+        .run('doc', 'lieu', 'REF', JSON.stringify({ kind: 'devis', amount: 35 }));
+      require('../lib/marque').service({ database });
+      database.db.prepare('INSERT INTO report_logos VALUES(?,?)').run('demo', jpeg.toString('base64'));
       database.db
         .prepare('INSERT INTO manufacturer_readings(equipmentId,data) VALUES(?,?)')
         .run('capteur', JSON.stringify({ battery: 25 }));
@@ -199,6 +205,8 @@ test('export lisible hors ligne des fiches, archives, photos sur disque, contrat
       assert.match(files['LIRE-MOI.txt'].toString(), /contrats/);
       assert.equal(JSON.parse(files['entreprise.json']).company, 'Société fictive');
       assert.equal(JSON.parse(files['releves/capteur.json']).battery, 25);
+      assert.equal(JSON.parse(files['outils/gestion_docs/1.json']).data.amount, 35);
+      assert.deepEqual(files['outils/report_logos/1.jpg'], jpeg);
       assert.deepEqual(JSON.parse(files['entreprise.json']).options['contraintes.v1.worker.boss'].skills, [
         'alarme',
       ]);
