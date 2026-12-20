@@ -12,7 +12,7 @@ ElectroniSafe Terrain est un logiciel conçu en France pour gérer les intervent
 
 ## En vidéo
 
-| Présentation (2 min)                                                                                                                              | Installation sur Windows (4 min)                                                                                                                         |
+| Présentation 0.5 (3 min)                                                                                                                          | Installation sur Windows (4 min)                                                                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [![Présentation d’ElectroniSafe Terrain](docs/videos/ElectroniSafe-Terrain-presentation.jpg)](docs/videos/ElectroniSafe-Terrain-presentation.mp4) | [![Installer ElectroniSafe Terrain sur Windows](docs/videos/ElectroniSafe-Terrain-installation.jpg)](docs/videos/ElectroniSafe-Terrain-installation.mp4) |
 
