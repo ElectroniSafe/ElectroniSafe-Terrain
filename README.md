@@ -4,7 +4,7 @@
 
 ElectroniSafe Terrain est un logiciel conçu en France pour gérer les interventions d’alarme et de vidéosurveillance. Une installation correspond à une entreprise. Le responsable planifie les visites. Chaque technicien retrouve ses missions et publie ses comptes rendus depuis son navigateur.
 
-**Version 0.4.0, première version publique.** [Télécharger](https://github.com/matt73200/ElectroniSafe-Terrain/releases/latest). L’édition libre fonctionne sans compte éditeur ni abonnement. Les dossiers sont conservés sur le serveur de l’installateur. En France, les services de l’IGN assurent le positionnement et le calcul des trajets sans clé. Avant de saisir des adresses, consultez les [données transmises](docs/DONNEES.md).
+**Version 0.5.0.** [Télécharger](https://github.com/matt73200/ElectroniSafe-Terrain/releases/latest). L’édition libre fonctionne sans compte éditeur ni abonnement. Les dossiers sont conservés sur le serveur de l’installateur. En France, les services de l’IGN assurent le positionnement et le calcul des trajets sans clé. Avant de saisir des adresses, consultez les [données transmises](docs/DONNEES.md).
 
 [Guides](docs/README.md) · [Nouveautés](CHANGELOG.md) · [Contribuer](CONTRIBUTING.md) · [Signaler une faille en privé](SECURITY.md)
 
@@ -25,6 +25,8 @@ Depuis **Planning → Plusieurs semaines**, comparer les propositions avant de v
 ## Essayer en cinq minutes
 
 Prérequis de cette version sur Windows, Linux ou macOS · [Node.js](https://nodejs.org/) 24 ou plus récent (essayé avec la 26), npm et navigateur moderne. Les lanceurs Windows installent les modules nécessaires au premier démarrage. Sur Linux ou macOS, lancer `npm ci --include=optional --ignore-scripts` dans le dossier avant de démarrer. Les modules sont verrouillés dans package-lock.json. Conserver l’option --ignore-scripts pour utiliser le pilote SQLite précompilé fourni dans le paquet. Certaines versions de npm tentent sinon de le recompiler sur le poste. Prévoir Internet pour cette installation. La démo utilise le module intégré [node:sqlite](https://nodejs.org/download/release/v24.12.0/docs/api/sqlite.html), susceptible d’afficher un avertissement. La création d’une base de production chiffrée exige le pilote de chiffrement fourni en dépendance optionnelle. Aucun repli automatique en clair.
+
+**Mise à jour de la version 0.4** — Avant d’installer la 0.5, arrêter le serveur et faire une sauvegarde avec la version 0.4 encore installée. Une base ouverte par la 0.5 reçoit de nouvelles tables que la 0.4 ne sait pas sauvegarder ni restaurer. Suivre [Mettre à jour et revenir en arrière](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière). Pour activer les SMS, déclarer aussi le prestataire et son pays ([guide SMS](docs/SMS.md)).
 
 **Mise à jour de la version 0.2** — Synchronisez les tournées, sauvegardez l’instance et suivez le [guide du catalogue, des cartes SIM et des consommations](docs/MATERIEL.md). Les configurations d’alimentation s’appliquent aux futurs ajouts. Aucune quantité ne sera inventée pour les anciens rapports.
 

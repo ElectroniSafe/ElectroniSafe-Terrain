@@ -244,6 +244,7 @@ function createServer({
       smtp: !suspended && me && rights.has(database, me, 'envoyer_rapport_client') ? reports.enabled : false,
       encrypted: !!require('./lib/coffre').storage(database.db).photoKey,
       sourceUrl: '/source.tar.gz',
+      version: require('./package.json').version,
     };
   }
 

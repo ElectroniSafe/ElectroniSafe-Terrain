@@ -2,6 +2,50 @@
 
 Les versions 0.1 à 0.3 regroupent les évolutions du pilote privé. La version 0.4.0 est la première version publique.
 
+## 0.5.0 — décembre 2026
+
+### Avant de mettre à jour
+
+- Arrêter le serveur et faire une sauvegarde avec la version 0.4 **avant** d’installer la 0.5. La 0.5 ajoute des tables à la base dès sa première ouverture. La 0.4 ne sait plus sauvegarder ni restaurer cette base. Voir [Mettre à jour et revenir en arrière](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière).
+
+### Ajouté
+
+- Menu **Outils métier**, sur ordinateur et sur téléphone, qui regroupe les nouveaux outils.
+- [Facturation](docs/FACTURATION.md) : factures et avoirs numérotés, PDF archivés, partage dans l’espace client, suivi des règlements. Le type de client (professionnel ou particulier) est demandé à chaque facture.
+- [Contrats et facturation](docs/GESTION.md) : échéances, renouvellements, devis, marge de suivi et relance de règlement.
+- [Espace client](docs/ESPACE.md) : un lien temporaire par site pour consulter rendez-vous, rapports, contrats et documents, répondre aux créneaux et envoyer une demande.
+- [Rappels par SMS](docs/SMS.md) : invitations, confirmations et rappels, désactivés par défaut, avec accord enregistré par le responsable et retrait possible par le client.
+- [Stocks et chargement](docs/STOCKS.md) : dépôt, véhicules, chargement du jour et consommation à la clôture.
+- [Planning sur plusieurs semaines](docs/TOURNEES.md) : répartition des maintenances entre plusieurs techniciens, avec simulation puis validation du responsable.
+- [Service et missions](docs/EQUIPE.md) : pointage du départ, des pauses et du retour, et comptes limités aux dates d’une mission.
+- [Contrôles et SAV](docs/CONTROLES.md), [plans des sites](docs/PLANS.md), [abonnements SIM](docs/ABONNEMENTS.md), [import de clients et sites](docs/IMPORTATION.md), [bibliothèques fournisseurs](docs/BIBLIOTHEQUE.md), [relevés fabricants](docs/FABRICANTS.md), [surconsommation](docs/SURCONSOMMATION.md) et [présentation des rapports](docs/MARQUE.md).
+- Tournée hors ligne plus complète : chronomètre, pose et remplacement d’appareil, signature et clôture sans réseau, puis envoi au retour du réseau.
+- Dictée de la conclusion, seulement si le téléphone sait reconnaître le français sans connexion. L’audio n’est ni envoyé ni conservé.
+- Option `--tables-inconnues` des commandes de données pour sauvegarder ou convertir une base ouverte par une version plus récente.
+
+### Modifié
+
+- Les notices du responsable, du technicien et les questions fréquentes présentent les nouvelles fonctions. Les conditions d’abonnement (durées, mois offerts, essai) sont celles du portail et ne sont plus écrites dans Terrain.
+- La version affichée dans les Paramètres est lue sur le serveur.
+- Le lanceur Windows n’installe plus les outils de développement.
+
+### Corrigé
+
+- Espace client : après un changement de client sur un site, y compris avant cette version, le nouveau client ne voit plus les rapports ni les contrats de l’ancien.
+- La conversion chiffrée (`donnees.js chiffrer`) recopie les accords SMS, les liens d’espace client et les tickets de tournée.
+- Planning sur plusieurs semaines : les pièces des visites déjà affectées sont retirées du stock du véhicule avant de proposer d’autres visites.
+- La relance de règlement d’un contrat part vers le courriel du client qui paie, celui du site ne servant qu’en repli.
+- Un avoir reprend le logo de l’entreprise.
+- Les comptes des missions temporaires comptent dans les places de la formule.
+- Compatibilité Edge 86 (Windows Server 2022) du hors ligne et des styles de l’espace client.
+
+### Protection des données
+
+- Les pointages sont conservés 5 ans par défaut, réglables de 1 à 10 ans dans **Durées de conservation**, puis effacés automatiquement avec leurs traces de journal. [EQUIPE.md](docs/EQUIPE.md) précise finalité, base légale et information des salariés.
+- Les SMS restent fermés tant que le prestataire, son pays et, hors Espace économique européen, la garantie de transfert ne sont pas déclarés. Le client reçoit le nom du prestataire, la durée des traces et ses droits.
+- Seul le responsable enregistre un accord SMS : le détenteur d’un lien d’espace client n’est pas forcément le titulaire du mobile.
+- Factures : texte de conditions conforme à l’article L441-9 proposé, et indemnité forfaitaire de recouvrement ajoutée aux seules factures des professionnels.
+
 ## 0.4.0 — 19 décembre 2026
 
 ### Ajouté
