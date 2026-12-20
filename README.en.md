@@ -13,16 +13,16 @@
 
 <p align="center">
   <a href="https://terrain.electronisafe.cloud/">Website</a> ·
-  <a href="https://portail.electronisafe.cloud/terrain/essai">Free trial</a> ·
-  <a href="https://youtu.be/_rHxN8TU9kA">Video overview</a> ·
-  <a href="docs/videos/ElectroniSafe-Terrain-installation.mp4">Installation (video)</a> ·
+  <a href="https://portail.electronisafe.cloud/terrain/essai">Free trial (in French)</a> ·
+  <a href="https://youtu.be/_rHxN8TU9kA">Video overview (in French)</a> ·
+  <a href="docs/videos/ElectroniSafe-Terrain-installation.mp4">Installation video (in French)</a> ·
   <a href="#faq">FAQ</a> ·
   <a href="https://github.com/ElectroniSafe/ElectroniSafe-Terrain/discussions">Discussions</a>
 </p>
 
 **ElectroniSafe Terrain is field-service software for intrusion alarm and video surveillance installers: it tracks installed sites and maintenance visits, from the daily route to the invoice.** The manager plans from the office, each technician finds the day’s work on a phone, and the customer signs the report on site. Free software (AGPL-3.0), designed in France by [ElectroniSafe](https://electronisafe.cloud/).
 
-> The software interface and its user guides are in **French**; this page is an English summary. The detailed documentation in `docs/` is in French.
+> **Terrain is available in French only**: the interface, the user guides, the videos and the free trial are in French, and there is no English interface yet. This page is an English summary; the screenshots show the French interface, and the detailed documentation in `docs/` is in French.
 
 <p align="center">
   <a href="https://youtu.be/_rHxN8TU9kA"><img alt="Watch the version 0.5 overview on YouTube (2 min 41 s)" src="docs/videos/ElectroniSafe-Terrain-presentation.jpg" width="820"></a><br>
@@ -40,9 +40,11 @@
 - **Reports**: visit reports frozen at closing, PDF with photos, customer signature, sending by e-mail.
 - **Invoicing**: numbered invoices and credit notes, archived PDFs, payment tracking.
 
-![Manager dashboard, demonstration data](docs/images/tableau-de-bord.jpg)
+![Manager dashboard (interface in French), demonstration data](docs/images/tableau-de-bord.jpg)
 
-![A technician’s route proposed on the map, demonstration data](docs/images/planning-tournee.jpg)
+![A technician’s route proposed on the map (interface in French), demonstration data](docs/images/planning-tournee.jpg)
+
+<sub>Screenshots of the French interface (the only language available), demonstration data.</sub>
 
 ### On the technician’s phone
 
@@ -88,7 +90,7 @@ The same software comes in two forms, with the same features.
 
 ## Quick start (self-hosted)
 
-**Windows**: install [Node.js](https://nodejs.org/) 24 or later, download the [latest release](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/releases/latest), extract the archive, then double-click **Demo.cmd** for the demonstration or **Demarrer.cmd** for your own workspace. Modules are installed automatically on first launch. Step by step on video: [installing on Windows (4 min)](docs/videos/ElectroniSafe-Terrain-installation.mp4).
+**Windows**: install [Node.js](https://nodejs.org/) 24 or later, download the [latest release](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/releases/latest), extract the archive, then double-click **Demo.cmd** for the demonstration or **Demarrer.cmd** for your own workspace. Modules are installed automatically on first launch. Step by step on video: [installing on Windows (4 min, in French)](docs/videos/ElectroniSafe-Terrain-installation.mp4).
 
 **Linux or macOS**:
 
