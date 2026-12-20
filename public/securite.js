@@ -49,6 +49,7 @@ const terrainSecurity = (() => {
     geocodage: 'Recalcul de la position',
     'affectation-tournee': 'Affectation de tournée',
     'bibliotheque-import': 'Import d’un modèle fournisseur',
+    'bibliotheque-reserve': 'Ajout d’une référence inactive',
     'bibliotheque-activation': 'Activation d’un modèle fournisseur',
     'bibliotheque-retrait': 'Désactivation d’un modèle fournisseur',
     'bibliotheque-mise-a-jour': 'Mise à jour de la fiche fournisseur',

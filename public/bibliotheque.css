@@ -173,3 +173,22 @@
     margin-left: 28px;
   }
 }
+.lib-reserve {
+  margin: 16px 0;
+  align-items: flex-start;
+}
+.lib-reserve input {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+#lib-manager .lib-row {
+  scroll-margin-bottom: 130px;
+}
+@media (max-width: 600px) {
+  #lib-manager .lib-actions {
+    position: static;
+  }
+  .lib-filters .field:has(input) {
+    grid-column: 1/-1;
+  }
+}

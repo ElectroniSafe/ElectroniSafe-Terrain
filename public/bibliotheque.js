@@ -156,6 +156,9 @@ const Bibliotheque = (() => {
     const brands = [...new Set(rows.map((r) => r.brand).filter(Boolean))].sort((a, b) =>
       a.localeCompare(b, 'fr'),
     );
+    const suppliers = [...new Set(rows.map((r) => r.library?.supplier).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b, 'fr'),
+    );
     const selected = new Set();
     const disabled = (row) => !!preview && (!!row.warning || (!row.update && row.active && row.existingId));
     const canApply = (row) => !disabled(row);
@@ -174,7 +177,9 @@ const Bibliotheque = (() => {
        <h3>Références importées</h3><p>Une référence désactivée disparaît des choix de pose. Sa fiche reste accessible sur les appareils déjà installés.</p>`
     }
     ${errorBox}
-    <div class="lib-filters">
+    ${preview ? '<label class="checkbox lib-reserve"><input type="checkbox" id="lib-reserve"> Conserver aussi les nouvelles références non cochées dans la bibliothèque, désactivées. Les conflits sont ignorés.</label>' : ''}
+ <div class="lib-filters">
+ ${!preview && suppliers.length ? `<label class="field"><span>Fournisseur</span><select id="lib-supplier">${option('', 'Tous') + suppliers.map((s) => option(s, s)).join('')}</select></label>` : ''}
       <label class="field"><span>Rechercher</span><input id="lib-query" type="search" placeholder="Nom, modèle ou pile…"></label>
       <label class="field"><span>Marque</span><select id="lib-brand">${option('', 'Toutes') + brands.map((b) => option(b, b)).join('')}</select></label>
       <label class="field"><span>Famille</span><select id="lib-family">${option('', 'Toutes') + ['Alarme', 'Vidéo', 'Autre'].map((k) => option(k, k)).join('')}</select></label>
@@ -209,11 +214,15 @@ const Bibliotheque = (() => {
       $('#lib-all').checked = !!marked && marked === possible.length;
       $('#lib-all').indeterminate = marked > 0 && marked < possible.length;
       $('#lib-count').textContent =
-        `${filtered.length} résultat(s) · ${list.length} sélectionné(s) tous filtres confondus${list.length > 500 ? ' · Limite de 500' : ''}`;
+        `Résultats · ${filtered.length}  /  Sélection totale · ${list.length}${list.length > 500 ? ' · Limite de 500' : ''}`;
       if (preview) {
         const changes = list.some((row) => row.update);
         $('#lib-agree-box').hidden = !changes;
-        $('#lib-save').disabled = !list.length || (changes && !$('#lib-agree').checked);
+        const reserve = $('#lib-reserve').checked
+          ? rows.filter((row, i) => !selected.has(i) && !row.existingId && !row.warning).length
+          : 0;
+        if (reserve) $('#lib-count').textContent += ' · ' + reserve + ' en réserve';
+        $('#lib-save').disabled = (!list.length && !reserve) || (changes && !$('#lib-agree').checked);
       } else {
         $('#lib-enable').disabled = list.length > 500 || !list.some((m) => !active(m));
         $('#lib-disable').disabled = list.length > 500 || !list.some(active);
@@ -223,10 +232,16 @@ const Bibliotheque = (() => {
       const q = $('#lib-query').value,
         b = $('#lib-brand').value,
         k = $('#lib-family').value,
+        supplier = $('#lib-supplier')?.value,
         state = $('#lib-state')?.value;
       filtered = rows
         .map((_, i) => i)
-        .filter((i) => match(rows[i], q, b, k) && (!state || (state === 'yes') === active(rows[i])));
+        .filter(
+          (i) =>
+            match(rows[i], q, b, k) &&
+            (!supplier || rows[i].library?.supplier === supplier) &&
+            (!state || (state === 'yes') === active(rows[i])),
+        );
       const box = $('#lib-rows');
       box.innerHTML =
         filtered
@@ -307,6 +322,7 @@ const Bibliotheque = (() => {
     if (preview) {
       $('#lib-cancel').onclick = () => open();
       $('#lib-agree').onchange = count;
+      $('#lib-reserve').onchange = count;
       $('#lib-save').onclick = () =>
         void run(async () => {
           const list = chosen();
@@ -314,11 +330,12 @@ const Bibliotheque = (() => {
           if (list.some((r) => r.update) && !confirmUpdates) throw Error('Confirmez les mises à jour.');
           const result = await request('bibliotheque/save', {
             token: preview.token,
+            keepInactive: $('#lib-reserve').checked,
             selected: list.map((row) => row.index),
             confirmUpdates,
           });
           await finish(
-            `${result.created} création(s) · ${result.activated} activation(s) · ${result.updated || 0} mise(s) à jour`,
+            `${result.created} création(s) · ${result.activated} activation(s) · ${result.updated || 0} mise(s) à jour${result.inactive ? ' · ' + result.inactive + ' en réserve' : ''}`,
           );
         });
     } else {

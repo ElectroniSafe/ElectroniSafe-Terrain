@@ -289,3 +289,20 @@ test('Le seuil est réservé au modèle choisi, sans changement de composition n
   }
   assert.deepEqual(models()[0], row);
 });
+
+test('Gamme conservée en réserve puis activée sans réimport, sans toucher aux fiches en cours', async (t) => {
+  const { review, save, models, log, toggle, item } = fixture(t);
+  const initial = await save(await review(), [], { keepInactive: true });
+  assert.equal(initial.inactive, 2);
+  const [a, b] = models();
+  assert.equal(a.library.active, false);
+  assert.equal(b.library.active, false);
+  assert.throws(() => item(a.id));
+  await toggle(a, true);
+  assert.ok(item(a.id));
+  assert.equal(models()[1].library.active, false);
+  await assert.rejects(save(await review(), [], { keepInactive: true }), { status: 400 });
+  assert.equal(models()[0].library.active, true);
+  assert.equal(models().length, 2);
+  assert.equal(log.filter((entry) => entry.includes('bibliotheque-reserve')).length, 2);
+});
