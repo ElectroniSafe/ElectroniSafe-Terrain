@@ -1,6 +1,6 @@
 # Contrats et facturation
 
-Dans **Outils métier → Contrats et facturation**, le responsable retrouve les contrats par date de fin, avec les seuils de 90, 60 et 30 jours. Une relance par courriel demande une confirmation, une adresse de site et un relais configuré. Elle est bloquée en démonstration et limitée à une par contrat et par jour après confirmation du relais.
+Dans **Outils métier → Contrats et facturation**, le responsable retrouve les contrats par date de fin, avec les seuils de 90, 60 et 30 jours. Une relance par courriel demande une confirmation, une adresse et un relais configuré. Elle part vers le courriel du client qui paie. Celui du site ne sert qu’en repli. L’adresse retenue est rappelée dans la confirmation. Elle est bloquée en démonstration et limitée à une par contrat et par jour après confirmation du relais.
 
 ## Renouvellement
 

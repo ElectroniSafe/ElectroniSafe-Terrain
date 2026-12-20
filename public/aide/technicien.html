@@ -22,7 +22,7 @@
     <main>
       <h1>Guide du technicien</h1>
       <p class="meta">
-        ElectroniSafe Terrain version 0.4.0 · décembre 2026 · pour les techniciens sur le terrain
+        ElectroniSafe Terrain version 0.5.0 · décembre 2026 · pour les techniciens sur le terrain
       </p>
       <p>
         Ce guide explique comment utiliser Terrain sur votre téléphone, de l’installation jusqu’à la clôture
@@ -42,6 +42,7 @@
           <li><a href="#journee">Voir sa journée</a></li>
           <li><a href="#intervention">Faire une intervention de A à Z</a></li>
           <li><a href="#hors-ligne">Travailler sans réseau</a></li>
+          <li><a href="#outils">Outils métier</a></li>
           <li><a href="#bonnes-pratiques">Bonnes pratiques</a></li>
         </ol>
       </nav>
@@ -158,7 +159,9 @@
       </div>
       <p>
         Les horaires de la tournée sont des prévisions calculées à partir du planning. Terrain ne suit pas
-        votre téléphone, ne demande pas votre position et ne pointe pas vos heures.
+        votre téléphone et ne demande pas votre position. Vos heures de service ne sont enregistrées que si
+        vous les pointez vous-même dans <b class="ui">Service et missions</b> (voir
+        <a href="#outils">Outils métier</a>).
       </p>
 
       <h2 id="intervention">4. Faire une intervention de A à Z</h2>
@@ -222,6 +225,12 @@
           par équipement. La croix retire une photo.
         </li>
         <li>
+          <b class="ui">Points de contrôle</b> : pour chaque point de la liste, choisissez <b>Conforme</b>,
+          <b>Défaut</b> ou <b>Non testé</b>, avec une note ou une photo si besoin. Un défaut réparé sur place
+          se coche <b class="ui">Défaut résolu sur place</b> ; sinon, la clôture ouvre un suivi SAV pour le
+          responsable.
+        </li>
+        <li>
           <b class="ui">Remplacer</b> prépare le remplacement d’un appareil hors service (nouveau modèle,
           numéro de série, motif) ; <b class="ui">Carte SIM</b> met à jour le numéro de SIM.
         </li>
@@ -274,6 +283,8 @@
       <ol class="steps">
         <li>
           <b class="ui">Conclusion du rapport</b> : résumé clair pour le client (obligatoire pour clôturer).
+          <b class="ui">Dicter la conclusion</b> propose la saisie vocale si le téléphone sait reconnaître le
+          français sans connexion ; l’audio n’est ni envoyé ni conservé. Relisez le texte avant la signature.
         </li>
         <li>
           <b class="ui">Prochaine maintenance souhaitée</b> : une date, ou <b class="ui">Dans 3 mois</b>,
@@ -365,27 +376,55 @@
         </li>
         <li>Testez une fois en mode avion avant le premier déplacement.</li>
         <li>
-          Sans réseau : ouvrez la tournée hors ligne avec votre phrase, choisissez la visite, notez les
-          travaux, les piles et les photos, puis <b class="ui">Enregistrer sur ce téléphone</b>.
-          <b class="ui">Trouver par QR ou code-barres</b> ouvre directement la ligne d’un appareil.
+          Sans réseau : ouvrez la tournée hors ligne avec votre phrase et choisissez la visite.
+          <b class="ui">Démarrer</b>, <b class="ui">Pause</b> et <b class="ui">Arrêter</b> décomptent le temps
+          (l’arrêt est définitif). Sous <b>Travaux par équipement</b>, notez les travaux, les piles, les
+          photos et les points de contrôle. <b class="ui">Trouver par QR ou code-barres</b> ouvre directement
+          la ligne d’un appareil. Selon vos droits, <b class="ui">Ajouter ou remplacer</b> puis
+          <b class="ui">Inscrire dans le brouillon</b> prépare la pose d’un appareil.
+          <b class="ui">Enregistrer sur ce téléphone</b> garde le brouillon chiffré.
         </li>
         <li>
-          De retour sur le réseau : rouvrez la tournée, touchez
-          <b class="ui">Synchroniser le brouillon</b> sur chaque visite et confirmez. Après le dernier envoi,
-          la copie du téléphone est supprimée.
+          Pour clôturer sans réseau : <b class="ui">Vérifier et signer</b>, faites relire le client, il
+          indique son nom et signe. Touchez <b class="ui">Confirmer la clôture et synchroniser</b> avant de
+          quitter la visite.
         </li>
-        <li>Ouvrez ensuite la visite en ligne pour faire signer et clôturer.</li>
+        <li>
+          De retour sur le réseau : rouvrez la tournée avec la même phrase. Les clôtures confirmées partent
+          seules ; <b class="ui">Réessayer la synchronisation</b> relance un envoi. Pour une visite seulement
+          enregistrée, touchez <b class="ui">Synchroniser le brouillon</b>, puis terminez-la en ligne. Après
+          le dernier envoi, la copie du téléphone est supprimée.
+        </li>
       </ol>
       <div class="warn">
         <p>
-          Hors ligne, on ne peut ni ajouter ou remplacer du matériel, ni utiliser le chronomètre, ni faire
-          signer, ni clôturer : tout cela se fait en ligne. La phrase secrète oubliée ne se récupère pas. La
-          tournée se verrouille après cinq minutes sans activité.
+          Une signature non confirmée est perdue quand la tournée se verrouille, et rouvrir une visite en
+          attente annule sa clôture et efface la signature. Les cartes SIM se modifient en ligne. La phrase
+          secrète oubliée ne se récupère pas. La tournée se verrouille après cinq minutes sans activité.
           <b class="ui">Effacer cette tournée</b> supprime aussi les brouillons non envoyés.
         </p>
       </div>
 
-      <h2 id="bonnes-pratiques">6. Bonnes pratiques</h2>
+      <h2 id="outils">6. Outils métier</h2>
+      <p>
+        <b class="ui">Plus</b> → <b class="ui">Outils métier</b> sur le téléphone (menu de gauche sur
+        ordinateur) regroupe des outils qui demandent une connexion. Selon vos droits, vous y trouvez :
+      </p>
+      <ul>
+        <li>
+          <b class="ui">Service et missions</b> : pointez vous-même votre départ, vos pauses et votre retour.
+          Vous voyez vos pointages ; le responsable voit ceux de l’équipe, vos collègues non. Aucune position
+          n’est enregistrée.
+        </li>
+        <li>
+          <b class="ui">Stocks et chargement</b> : <b>Mon chargement</b> indique les pièces à prendre dans
+          votre véhicule pour le jour choisi ; vous seul confirmez le chargement.
+        </li>
+        <li><b class="ui">Contrôles et SAV</b> : les défauts relevés et leur suivi.</li>
+        <li><b class="ui">Plans des sites</b> : retrouvez un appareil sur le plan d’installation du site.</li>
+      </ul>
+
+      <h2 id="bonnes-pratiques">7. Bonnes pratiques</h2>
       <h3>Photos</h3>
       <ul>
         <li>
@@ -429,7 +468,7 @@
       </ul>
 
       <p class="foot">
-        ElectroniSafe Terrain · notice d’utilisation du technicien · version 0.4.0. Captures réalisées avec
+        ElectroniSafe Terrain · notice d’utilisation du technicien · version 0.5.0. Captures réalisées avec
         des données fictives. Voir aussi les <a href="faq.html">questions fréquentes</a>.
       </p>
     </main>

@@ -4,7 +4,7 @@ Le responsable donne un accès temporaire à un site. Le client retrouve le nom 
 
 ## Changement de client sur le site
 
-Seul le responsable peut réaffecter un site. Clôturer les visites et attendre la fin des contrats en cours, ou créer une nouvelle fiche. Un transfert coupe l’envoi automatique, retire les anciens liens et isole les rapports, contrats et devis de l’ancien titulaire. Les coordonnées et notes inchangées sont effacées. Le responsable conserve les archives. Vérifier les coordonnées, le matériel et les documents avant d’inviter le nouveau titulaire. Les transferts antérieurs à cette version demandent une vérification manuelle, faute d’historique fiable.
+Seul le responsable peut réaffecter un site. Clôturer les visites et attendre la fin des contrats en cours, ou créer une nouvelle fiche. Un transfert coupe l’envoi automatique, retire les anciens liens et isole les rapports, contrats et devis de l’ancien titulaire. Les coordonnées et notes inchangées sont effacées. Le responsable conserve les archives. Vérifier les coordonnées, le matériel et les documents avant d’inviter le nouveau titulaire. Pour les transferts antérieurs à la version 0.5.0, un rattrapage unique au premier démarrage masque dans l’espace client les rapports clôturés au nom d’un autre client ainsi que les rapports et contrats qui les précèdent. Il se fonde sur le nom du client figé dans chaque rapport. Un client simplement renommé peut donc voir son historique masqué : le responsable le conserve. Vérifier les sites transférés avant d’inviter le nouveau titulaire.
 
 ## Donner et retirer un accès
 

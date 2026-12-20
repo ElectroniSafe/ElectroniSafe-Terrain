@@ -23,11 +23,12 @@
     <main>
       <h1>Guide du responsable</h1>
       <p class="meta">
-        ElectroniSafe Terrain version 0.4.0 · décembre 2026 · pour le compte responsable de l’entreprise
+        ElectroniSafe Terrain version 0.5.0 · décembre 2026 · pour le compte responsable de l’entreprise
       </p>
       <p>
         Ce guide accompagne pas à pas la personne qui gère l’espace Terrain de l’entreprise : réglages,
-        équipe, clients, planning, rapports, données et abonnement. Les captures d’écran montrent des données
+        équipe, clients, planning, rapports, outils métier (facturation, stocks, espace client, SMS…), données
+        et abonnement. Les captures d’écran montrent des données
         <b>fictives</b>. Les noms de boutons et de menus sont écrits <b class="ui">comme ceci</b>, à
         l’identique de l’écran.
       </p>
@@ -45,6 +46,7 @@
           <li><a href="#materiel">Matériel et catalogue</a></li>
           <li><a href="#planning">Planning et tournées</a></li>
           <li><a href="#interventions">Interventions et rapports</a></li>
+          <li><a href="#outils">Outils métier</a></li>
           <li><a href="#rgpd">Durées de conservation et RGPD</a></li>
           <li><a href="#export">Exporter les données</a></li>
           <li><a href="#abonnement">Abonnement et paiement</a></li>
@@ -185,7 +187,7 @@
         <li><b class="ui">Gérer l’équipe</b> : la liste des techniciens (voir la partie 3).</li>
         <li>
           Sur un espace hébergé, l’encadré de votre <b>formule</b> (utilisateurs actifs, places, prix) et le
-          bouton <b class="ui">Abonnement et paiement</b> (partie 10).
+          bouton <b class="ui">Abonnement et paiement</b> (partie 11).
         </li>
         <li>
           <b>Accès et sécurité</b> : <b class="ui">Double authentification</b>,
@@ -656,6 +658,15 @@
         </figure>
       </div>
       <p>Une proposition expire au bout de dix minutes : recalculez si le planning a changé entre-temps.</p>
+      <h3>Répartir les maintenances sur plusieurs semaines</h3>
+      <p>
+        <b class="ui">Plusieurs semaines</b> répartit jusqu’à 120 maintenances en attente sur une période de 1
+        à 30 jours, entre les techniciens choisis. Renseignez d’abord leurs jours et horaires de service,
+        leurs absences et compétences, et les horaires d’ouverture des sites. Si le stock des véhicules est
+        suivi, les pièces requises par visite sont comptées, y compris celles des visites déjà affectées.
+        Simulez, examinez les journées et la rubrique <b>À vérifier</b>, puis validez : seule la validation
+        affecte les visites, sans aucun message aux clients.
+      </p>
 
       <h2 id="interventions">7. Interventions et rapports</h2>
       <p>
@@ -677,7 +688,8 @@
         </li>
         <li>
           Le responsable voit l’estimation interne du temps facturable (tarif horaire × minutes entamées hors
-          pauses). Validez ce décompte avant toute facture : Terrain ne facture ni n’encaisse rien.
+          pauses). Validez ce décompte avant de facturer dans <b class="ui">Outils métier</b> →
+          <b class="ui">Facturation</b>. Terrain n’encaisse rien.
         </li>
         <li>
           Si la messagerie est disponible, <b class="ui">Envoyer par e-mail</b> transmet le PDF au
@@ -694,7 +706,66 @@
         <figcaption>Un rapport archivé fictif avec photo et piles remplacées.</figcaption>
       </figure>
 
-      <h2 id="rgpd">8. Durées de conservation et RGPD</h2>
+      <h2 id="outils">8. Outils métier</h2>
+      <p>
+        Le menu <b class="ui">Outils métier</b> (à gauche sur ordinateur, <b class="ui">Plus</b> sur
+        téléphone) regroupe les outils de gestion. Ils demandent une connexion au serveur. Les techniciens ne
+        voient que <b class="ui">Service et missions</b>, <b class="ui">Stocks et chargement</b>,
+        <b class="ui">Contrôles et SAV</b> et <b class="ui">Plans des sites</b>.
+      </p>
+      <h3>Facturation</h3>
+      <ol class="steps">
+        <li>
+          <b class="ui">Configurer l’émetteur</b> : raison sociale, SIRET, mentions de l’entreprise et
+          conditions de règlement. Un texte conforme (escompte et pénalités de retard) est proposé ;
+          adaptez-le sans y recopier l’indemnité forfaitaire de recouvrement, que Terrain ajoute lui-même.
+        </li>
+        <li>
+          <b class="ui">Nouvelle facture</b> : choisissez le site, le <b class="ui">Type de client</b>
+          (professionnel ou particulier : l’indemnité de recouvrement n’apparaît que pour un professionnel) et
+          l’origine (saisie libre, devis accepté ou visite clôturée). Vérifiez les lignes, la TVA et l’aperçu,
+          puis confirmez l’émission.
+        </li>
+        <li>
+          <b class="ui">Partager au client</b> rend le PDF disponible dans son espace client. Enregistrez
+          chaque règlement. Pour annuler, <b class="ui">Établir un avoir</b>. Terrain n’effectue aucune
+          opération bancaire.
+        </li>
+      </ol>
+      <h3>Les autres outils</h3>
+      <ul>
+        <li>
+          <b class="ui">Contrats et facturation</b> : échéances des contrats, renouvellements, devis, marges
+          et relances de règlement. La relance part vers le courriel du client qui paie, celui du site ne
+          servant qu’en repli ; l’adresse est rappelée avant l’envoi.
+        </li>
+        <li>
+          <b class="ui">Espace client</b> : créez un lien d’accès temporaire (1 à 30 jours) par site. Le
+          client y retrouve ses rendez-vous, rapports, contrats et documents partagés. Après un changement de
+          client sur un site, l’ancien titulaire n’y apparaît plus.
+        </li>
+        <li>
+          <b class="ui">Rappels par SMS</b> : désactivés tant que la passerelle et son prestataire ne sont pas
+          configurés sur le serveur. Vous seul enregistrez l’accord du client, après lui avoir donné
+          l’information affichée ; le client peut le retirer depuis son espace.
+        </li>
+        <li>
+          <b class="ui">Stocks et chargement</b> : dépôt, véhicules et chargement du jour.
+          <b class="ui">Abonnements SIM</b> : échéances et coûts des cartes SIM.
+        </li>
+        <li>
+          <b class="ui">Relevés fabricants</b> et <b class="ui">Importer des sites</b> : contrôlez un fichier
+          avant de créer les fiches. <b class="ui">Plans des sites</b> : placez les appareils sur une image du
+          site. <b class="ui">Présentation des rapports</b> : logo et couleur.
+        </li>
+        <li>
+          <b class="ui">Service et missions</b> : pointages de départ, pauses et retour de l’équipe, et
+          missions temporaires d’un sous-traitant. Informez vos salariés par écrit avant leur première
+          utilisation ; la durée de conservation se règle dans les <a href="#rgpd">durées de conservation</a>.
+        </li>
+      </ul>
+
+      <h2 id="rgpd">9. Durées de conservation et RGPD</h2>
       <div class="law">
         <p>
           Votre entreprise est <b>responsable du traitement</b> des données de ses clients et de ses salariés.
@@ -709,7 +780,9 @@
           Vérifiez les durées : <b class="ui">Inactivité du client ou site (mois)</b> (36 par défaut),
           <b class="ui">Photos après clôture (mois)</b> (36),
           <b class="ui">Rapports et facturation (ans)</b> (10 au minimum) et le
-          <b class="ui">Mois de clôture comptable</b> (décembre par défaut).
+          <b class="ui">Mois de clôture comptable</b> (décembre par défaut), et les
+          <b class="ui">Pointages des intervenants (ans)</b> (5 par défaut, de 1 à 10). Les pointages échus
+          sont effacés chaque jour, même sans effacement automatique des documents.
         </li>
         <li>
           Cochez <b class="ui">Activer l’effacement automatique</b> puis <b class="ui">Enregistrer</b>. Vous
@@ -751,7 +824,7 @@
         </li>
       </ul>
 
-      <h2 id="export">9. Exporter les données</h2>
+      <h2 id="export">10. Exporter les données</h2>
       <p>
         Vous pouvez à tout moment récupérer toutes les données de l’entreprise dans un fichier chiffré, y
         compris pendant une suspension.
@@ -783,10 +856,11 @@
         <b class="ui">Exporter en CSV</b>.
       </p>
 
-      <h2 id="abonnement">10. Abonnement et paiement</h2>
+      <h2 id="abonnement">11. Abonnement et paiement</h2>
       <p>
         Cette partie concerne les espaces hébergés par ElectroniSafe. Un nouvel espace démarre par un
-        <b>essai gratuit de 14 jours</b>, sans carte.
+        <b>essai gratuit</b>, sans carte. Sa date de fin s’affiche dans
+        <b class="ui">Abonnement et paiement</b>.
       </p>
       <ol class="steps">
         <li>
@@ -795,8 +869,9 @@
         </li>
         <li>
           <b class="ui">Abonnement et paiement</b> : choisissez la <b>Formule</b> (Solo, Artisan, Équipe,
-          Entreprise), la <b>Durée</b> (Mensuel sans engagement, 1 an avec 2 mois offerts, 2 ans à −25 %) et
-          les <b>Utilisateurs supplémentaires</b>. Le total HT s’affiche.
+          Entreprise), la <b>Durée</b> (mensuel sans engagement, ou 1 an et 2 ans payés d’avance avec les mois
+          offerts indiqués dans la liste, selon les conditions en vigueur) et les
+          <b>Utilisateurs supplémentaires</b>. Le total HT s’affiche.
         </li>
         <li>
           <b class="ui">S’abonner</b> ouvre la page de paiement sécurisée du prestataire (carte bancaire).
@@ -830,7 +905,7 @@
         actifs dépasse les places de la nouvelle formule : désactivez d’abord les comptes inutiles.
       </p>
 
-      <h2 id="depart">11. Départ d’un technicien</h2>
+      <h2 id="depart">12. Départ d’un technicien</h2>
       <p>Suivez cette liste dans l’ordre, idéalement le dernier jour de présence :</p>
       <ol class="steps">
         <li>
@@ -848,7 +923,9 @@
           <b>Désactiver le compte.</b> <b class="ui">Techniciens</b> → sa fiche → décochez
           <b class="ui">Compte actif</b> → <b class="ui">Enregistrer</b>. Ses sessions sont coupées
           immédiatement. Sur un espace hébergé, sa place est libérée. Préférez la désactivation à la
-          suppression : son nom reste dans les rapports déjà signés.
+          suppression : son nom reste dans les rapports déjà signés et ses pointages restent conservés jusqu’à
+          leur échéance. Le stock de son véhicule revient au dépôt : contrôlez la restitution physique avant
+          de désactiver.
         </li>
         <li>
           <b>Retirer son point personnel.</b> Dans la même fiche, décochez
@@ -861,7 +938,7 @@
       </ol>
 
       <p class="foot">
-        ElectroniSafe Terrain · notice d’utilisation du responsable · version 0.4.0. Captures réalisées avec
+        ElectroniSafe Terrain · notice d’utilisation du responsable · version 0.5.0. Captures réalisées avec
         des données fictives. Questions : <a href="faq.html">questions fréquentes</a> ou
         contact@electronisafe.fr.
       </p>
