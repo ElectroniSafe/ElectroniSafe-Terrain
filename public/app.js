@@ -296,13 +296,13 @@ function alarms() {
   }
   if (admin) Consommation.alerts(warn);
   db.equipment
-    .filter((e) => e.battery && e.battery <= shift(now(), -730))
+    .filter((e) => e.battery && e.battery <= Consommation.anniversary(now(), -24))
     .forEach((e) =>
       warn(
         'edit:equipment:' + e.id,
         'battery-low',
         customer(e).name,
-        `${e.name} · piles de plus de 2 ans`,
+        `${e.name} · piles de 2 ans ou plus (repère d’âge)`,
         'red',
       ),
     );
@@ -650,8 +650,8 @@ function directory() {
       ['Alarme', 'Alarme'],
       ['Vidéo', 'Vidéo'],
       ['Autre', 'Autre'],
-      ['battery', 'Piles de plus de 2 ans'],
-      ['accumulator', 'Batteries de plus de 2 ans'],
+      ['battery', 'Piles de 2 ans ou plus'],
+      ['accumulator', 'Batteries de 2 ans ou plus'],
       ...(admin ? [['retired', 'Équipements remplacés']] : []),
     ],
     contracts: [
@@ -696,11 +696,11 @@ function results() {
       case 'week':
         return !waiting(o) && o.date > now() && o.date <= shift(now(), 7) && o.status !== 'done';
       case 'accumulator':
-        return o.accumulator && o.accumulator <= shift(now(), -730);
+        return o.accumulator && o.accumulator <= Consommation.anniversary(now(), -24);
       case 'retired':
         return !!o.retiredOn;
       case 'battery':
-        return o.battery && o.battery <= shift(now(), -730);
+        return o.battery && o.battery <= Consommation.anniversary(now(), -24);
       case 'valid':
         return inForce(o);
       case 'unpaid':
