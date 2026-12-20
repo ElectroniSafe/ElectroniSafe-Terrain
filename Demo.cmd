@@ -14,6 +14,7 @@ if errorlevel 1 (
  pause
  exit /b 1
 )
+set "TERRAIN_DATA_DIR=%~dp0data"
 set "HOST=127.0.0.1"
 set "PORT=4318"
 set "PUBLIC_ORIGIN="
