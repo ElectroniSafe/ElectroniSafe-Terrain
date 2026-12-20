@@ -1,0 +1,142 @@
+# ElectroniSafe Terrain
+
+[Français](README.md) · **English**
+
+<p align="center">
+  <a href="https://github.com/ElectroniSafe/ElectroniSafe-Terrain/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/ElectroniSafe/ElectroniSafe-Terrain?label=version&color=0b7a3e"></a>
+  <a href="LICENSE"><img alt="AGPL-3.0 licence" src="https://img.shields.io/badge/licence-AGPL--3.0-blue"></a>
+  <a href="https://github.com/ElectroniSafe/ElectroniSafe-Terrain/actions/workflows/ci.yml"><img alt="Tests and checks" src="https://github.com/ElectroniSafe/ElectroniSafe-Terrain/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <img alt="Node.js 24 or later" src="https://img.shields.io/badge/Node.js-24%2B-339933?logo=nodedotjs&logoColor=white">
+  <a href="https://portail.electronisafe.cloud/terrain/essai"><img alt="14-day free trial" src="https://img.shields.io/badge/free%20trial-14%20days-34d399"></a>
+  <img alt="Software designed in France" src="https://img.shields.io/badge/software-designed%20in%20France-002395">
+</p>
+
+<p align="center">
+  <a href="https://terrain.electronisafe.cloud/">Website</a> ·
+  <a href="https://portail.electronisafe.cloud/terrain/essai">Free trial</a> ·
+  <a href="https://youtu.be/_rHxN8TU9kA">Video overview</a> ·
+  <a href="docs/videos/ElectroniSafe-Terrain-installation.mp4">Installation (video)</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="https://github.com/ElectroniSafe/ElectroniSafe-Terrain/discussions">Discussions</a>
+</p>
+
+**ElectroniSafe Terrain is field-service software for intrusion alarm and video surveillance installers: it tracks installed sites and maintenance visits, from the daily route to the invoice.** The manager plans from the office, each technician finds the day’s work on a phone, and the customer signs the report on site. Free software (AGPL-3.0), designed in France by [ElectroniSafe](https://electronisafe.cloud/).
+
+> The software interface and its user guides are in **French**; this page is an English summary. The detailed documentation in `docs/` is in French.
+
+<p align="center">
+  <a href="https://youtu.be/_rHxN8TU9kA"><img alt="Watch the version 0.5 overview on YouTube (2 min 41 s)" src="docs/videos/ElectroniSafe-Terrain-presentation.jpg" width="820"></a><br>
+  <sub>▶ Version 0.5 overview (2 min 41 s, in French) · real footage of the software with fictitious data</sub>
+</p>
+
+## What Terrain does
+
+### In the office
+
+- **Customers and sites**: one record per paying customer and as many sites as needed, each with its own contacts, equipment, contracts and history.
+- **Installed equipment**: model catalogue, serial numbers and QR codes, locations, SIM cards, battery replacement dates.
+- **Contracts**: due dates, planned visits per year, automatically created maintenance visits, renewals and payment reminders.
+- **Scheduling and routes**: visits to assign, slot conflict checks, driving routes computed on real addresses (French IGN public services in France), multi-week planning.
+- **Reports**: visit reports frozen at closing, PDF with photos, customer signature, sending by e-mail.
+- **Invoicing**: numbered invoices and credit notes, archived PDFs, payment tracking.
+
+![Manager dashboard, demonstration data](docs/images/tableau-de-bord.jpg)
+
+![A technician’s route proposed on the map, demonstration data](docs/images/planning-tournee.jpg)
+
+### On the technician’s phone
+
+Terrain opens in the browser or from a home-screen icon (installable web app), with no app store. The technician sees the route, opens directions in Waze, Google Maps or Apple Maps, records each equipment line, adds photos, scans a serial number and gets the customer’s signature. **No signal on site or in a basement?** The day’s route is taken offline, encrypted on the phone; timer, work, signature and closing all work without a network, and the report is sent once the connection is back. Terrain collects no technician location data.
+
+![Today’s route, the visit, signature and offline route on a phone](docs/images/telephone-en.png)
+
+### For the customer
+
+A **customer portal** per site, opened with a time-limited link: appointments to confirm, reports, contracts and documents, support requests.
+
+<p align="center"><img alt="Customer portal on a phone: appointments and reports" src="docs/images/espace-client-en.png" width="560"></p>
+
+## New in version 0.5
+
+- **Invoicing**: numbered invoices and credit notes, shared in the customer portal, payment tracking.
+- **Customer portal** per site, with a time-limited link.
+- **Stock** in the depot and in each van, with the day’s loading prepared from the visits.
+- **Multi-week planning**: maintenance spread across technicians, simulated first and then approved by the manager.
+- **Inspections and after-sales follow-up**, site plans, SIM subscriptions, customer and site import, supplier libraries.
+- **Complete visit without network**: install and replace devices, timer, signature and closing offline.
+- **Shifts and assignments**: clock-in, breaks and return, accounts limited to the dates of an assignment.
+
+![Invoicing, van loading, inspections and after-sales](docs/images/outils-05-en.png)
+
+Full details are in the [changelog](CHANGELOG.md) (French).
+
+## Hosted or self-hosted
+
+The same software comes in two forms, with the same features.
+
+|                           | Hosted by ElectroniSafe                                                                                                                  | Free software, self-hosted                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Getting started           | workspace created automatically in a few minutes                                                                                         | install on your server (Windows, Linux or macOS, Node.js 24 or later)                         |
+| Price                     | subscription per company, not per technician ([pricing](https://terrain.electronisafe.cloud/#tarifs)), 14-day free trial, no credit card | free, no subscription, no user limit                                                          |
+| Data                      | hosted in the European Union, a separate encrypted database and service per company                                                      | on your server                                                                                |
+| Backups and updates       | every night, included                                                                                                                    | your responsibility                                                                           |
+| Phone access (HTTPS)      | ready                                                                                                                                    | domain name, certificate and reverse proxy to set up                                          |
+| Sending reports by e-mail | already configured                                                                                                                       | your SMTP relay                                                                               |
+| SMS reminders             | not offered yet                                                                                                                          | possible with your own SMS provider ([guide](docs/SMS.md), French)                            |
+| Full data export          | at any time, encrypted archive                                                                                                           | at any time, encrypted archive                                                                |
+| Support                   | ElectroniSafe team                                                                                                                       | community ([Discussions](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/discussions)) |
+
+## Quick start (self-hosted)
+
+**Windows**: install [Node.js](https://nodejs.org/) 24 or later, download the [latest release](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/releases/latest), extract the archive, then double-click **Demo.cmd** for the demonstration or **Demarrer.cmd** for your own workspace. Modules are installed automatically on first launch. Step by step on video: [installing on Windows (4 min)](docs/videos/ElectroniSafe-Terrain-installation.mp4).
+
+**Linux or macOS**:
+
+```sh
+npm ci --include=optional --ignore-scripts
+node server.js --demo   # demonstration on http://127.0.0.1:4318
+node server.js          # your workspace on http://127.0.0.1:4317
+```
+
+The demonstration contains fictitious examples: never enter real data in it. To open your own workspace, give phones HTTPS access, and handle security, backups and updates, follow the [full installation guide](docs/INSTALLATION.md) (French).
+
+## FAQ
+
+**Who is Terrain for?**
+Companies that install and maintain intrusion alarms and video surveillance, from a one-person business to a team of several technicians. One Terrain installation serves one company.
+
+**Do phones need an app?**
+No. Terrain opens in the phone’s browser and can be added to the home screen.
+
+**What happens without a network at the customer’s site?**
+The day’s route is prepared in advance and encrypted on the phone. The visit can be completed up to signature and closing; confirmed closings are sent when the network is back.
+
+**Are technicians tracked?**
+No. The directions button simply opens the phone’s navigation app with the site address. Terrain collects no location data.
+
+**Where is my data, and can I get it back?**
+Hosted version: in the European Union, in an encrypted database for your company only; a data processing agreement is provided when the workspace is opened. Self-hosted: on your server. In both cases the manager can [export all data](docs/EXPORT.md) in an encrypted archive, with or without a subscription.
+
+**What data goes to external services?**
+In France, only addresses and coordinates are sent to IGN public services to place sites and compute routes, never a name or a report. See [data sent](docs/DONNEES.md) (French).
+
+**Does Terrain work outside France?**
+The software does, but address geocoding and key-free routing rely on IGN, which covers France. Elsewhere, [mapping services](docs/TOURNEES.md) are configured on the server.
+
+**Are SMS reminders available?**
+In the self-hosted version, SMS invitations and reminders work with a provider you declare ([SMS guide](docs/SMS.md)). They are not offered in the hosted version yet.
+
+**Does Terrain replace accounting software?**
+No. It produces PDF invoices and credit notes and tracks payments. Accounting and regulated electronic invoice transmission are not included.
+
+**How do I upgrade from 0.4 to 0.5?**
+Stop the server and make a backup with 0.4 **before** installing 0.5, then follow [Updating and rolling back](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière) (French).
+
+## Contributing, security, licence
+
+- Questions and ideas: [Discussions](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/discussions). Bugs: [issues](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/issues/new/choose), with fictitious data only.
+- Contributing code or documentation: [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md) (French).
+- Security vulnerabilities: never in public, write to [security@electronisafe.fr](mailto:security@electronisafe.fr) ([policy](SECURITY.md)).
+- Code under [GNU AGPL-3.0-only](LICENSE). The “ElectroniSafe Terrain” name and logo remain the property of ElectroniSafe and are not covered by the code licence.
+
+ElectroniSafe SAS · La Bâthie (Savoie), France · [electronisafe.cloud](https://electronisafe.cloud/)

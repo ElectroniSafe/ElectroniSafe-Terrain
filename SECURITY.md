@@ -16,8 +16,9 @@ N’envoyez aucun mot de passe, clé, cookie, fichier de base, journal brut, rap
 
 | Version   | Suivi prévu                                                                                               |
 | --------- | --------------------------------------------------------------------------------------------------------- |
-| 0.4.x     | Les corrections de sécurité visent la dernière révision de cette série.                                   |
-| 0.1 à 0.3 | Pilotes privés. Les signalements restent utiles pour vérifier la version 0.4. Aucun rétroportage garanti. |
+| 0.5.x     | Les corrections de sécurité visent la dernière révision de cette série.                                   |
+| 0.4.x     | Corrections au cas par cas jusqu’à la migration vers la 0.5. Mettre à jour dès que possible.              |
+| 0.1 à 0.3 | Pilotes privés. Les signalements restent utiles pour vérifier la version 0.5. Aucun rétroportage garanti. |
 
 ## Suivi du signalement
 
@@ -32,3 +33,7 @@ Les délais ci-dessous sont des **objectifs indicatifs à valider par ElectroniS
 Le délai de correction dépend de l’impact et des moyens de réduction du risque. Convenons en privé des précautions à prendre et du calendrier de publication des détails techniques.
 
 Pour protéger une installation, consultez le [guide de sécurité](docs/SECURITE.md) et le [guide des sauvegardes et des données](docs/DONNEES.md).
+
+## In English
+
+Please report vulnerabilities **privately** to [security@electronisafe.fr](mailto:security@electronisafe.fr) with the subject “ElectroniSafe Terrain — security report”, or through **Security → Report a vulnerability** on GitHub when available. Never open a public issue, discussion or pull request for a vulnerability. Include the Terrain version or commit, Node.js and browser versions, the affected feature and minimal steps to reproduce with fictitious data on an instance you are allowed to test. Never send passwords, keys, databases, raw logs or customer data. Security fixes target the latest 0.5.x release.

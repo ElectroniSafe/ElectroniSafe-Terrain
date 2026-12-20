@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Proposer une idée · Suggest an idea
+description: Un besoin du responsable, du technicien ou de l’installateur. A need from the manager, technician or installer.
+title: '[Idée] '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Confidentialité : jamais de données réelles ni de captures de clients.** Utilisez un exemple fictif. Pour en discuter d’abord, ouvrez plutôt une [discussion](https://github.com/ElectroniSafe/ElectroniSafe-Terrain/discussions).
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Besoin sur le terrain · The need
+      description: Qui rencontre la difficulté ? À quelle étape du travail et à quelle fréquence ?
+    validations:
+      required: true
+  - type: textarea
+    id: resultat
+    attributes:
+      label: Résultat souhaité · Expected result
+      description: Que devrait pouvoir faire cette personne ? Donnez un exemple simple permettant de vérifier le résultat.
+    validations:
+      required: true
+  - type: textarea
+    id: contraintes
+    attributes:
+      label: Contraintes · Constraints
+      description: Droits d’accès, appareils ou conditions de connexion à prendre en compte. Comment gérez-vous ce cas aujourd’hui ?

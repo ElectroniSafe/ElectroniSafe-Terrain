@@ -1,6 +1,6 @@
 # Guides ElectroniSafe Terrain
 
-Pour installer Terrain ou ouvrir la démonstration, commencer par le [README du projet](../README.md).
+Pour installer Terrain ou ouvrir la démonstration, suivre le [guide d’installation](INSTALLATION.md). Présentation rapide dans le [README du projet](../README.md).
 
 Les guides ci-dessous s’adressent à l’installateur et à l’administrateur du serveur. Les utilisateurs disposent de notices pas à pas dans le menu **Aide & support** de Terrain. Voir [Notices d’utilisation](NOTICES.md).
 

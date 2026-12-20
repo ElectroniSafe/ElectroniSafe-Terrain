@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+blank_issues_enabled: false
+contact_links:
+  - name: Question ou retour d’expérience · Question or feedback
+    url: https://github.com/ElectroniSafe/ElectroniSafe-Terrain/discussions
+    about: Posez vos questions et partagez vos usages dans les Discussions. Ask questions and share your use in Discussions.
+  - name: Faille de sécurité · Security vulnerability
+    url: https://github.com/ElectroniSafe/ElectroniSafe-Terrain/blob/main/SECURITY.md
+    about: Jamais en public. Écrivez à security@electronisafe.fr. Never in public, write to security@electronisafe.fr.
+  - name: Version hébergée et abonnement · Hosted version and subscription
+    url: https://terrain.electronisafe.cloud/
+    about: Essai gratuit de 14 jours, tarifs et assistance de la version hébergée. 14-day free trial, pricing and hosted support.
