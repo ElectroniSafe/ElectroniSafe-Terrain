@@ -57,6 +57,8 @@ function fingerprint(db) {
         row.jpeg = createHash('sha256')
           .update(vault.photoBytes(db, row.id, row.jpeg))
           .digest('hex');
+      if (['site_plans', 'espace_photos', 'report_logos'].includes(table) && row.jpeg)
+        row.jpeg = createHash('sha256').update(row.jpeg).digest('hex');
       sha.update(JSON.stringify(row));
     }
   }
@@ -68,17 +70,27 @@ function snapshot(db, file, mode) {
   check(!fs.existsSync(file + '.photos'), 'EEXIST · Dossier de photos déjà présent.');
   const fd = fs.openSync(file, 'wx', 0o600);
   fs.closeSync(fd);
-  db.prepare('VACUUM INTO ?').run(file);
-  const copy = vault.open(file, { secure: !!vault.storage(db).photoKey });
+  const created = fs.statSync(file, { bigint: true });
   try {
-    transfer.files(db, copy);
-    copy.exec('PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON; DELETE FROM sessions;');
-    if (copy.prepare("SELECT 1 FROM sqlite_schema WHERE name='mobile_tickets'").get())
-      copy.exec('DELETE FROM mobile_tickets');
-    verify(copy, mode);
-    check(fingerprint(db) === fingerprint(copy), 'La sauvegarde diffère de la base.');
-  } finally {
-    copy.close();
+    db.prepare('VACUUM INTO ?').run(file);
+    const copy = vault.open(file, { secure: !!vault.storage(db).photoKey });
+    try {
+      copy.exec('PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON; DELETE FROM sessions;');
+      for (const table of ['mobile_tickets', 'password_resets', 'espace_links', 'route_cache']) {
+        if (copy.prepare('SELECT 1 FROM sqlite_schema WHERE name=?').get(table))
+          copy.exec('DELETE FROM ' + table);
+      }
+      transfer.files(db, copy);
+      verify(copy, mode);
+      check(fingerprint(db) === fingerprint(copy), 'La sauvegarde diffère de la base.');
+    } finally {
+      copy.close();
+    }
+  } catch (error) {
+    // Ne jamais retirer un fichier existant ou substitué par un autre processus.
+    const current = fs.lstatSync(file, { bigint: true, throwIfNoEntry: false });
+    if (current?.isFile() && current.ino === created.ino && current.dev === created.dev) fs.unlinkSync(file);
+    throw error;
   }
 }
 
