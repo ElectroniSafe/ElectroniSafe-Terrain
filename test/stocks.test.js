@@ -316,19 +316,40 @@ test('Une annulation de réservation et un changement de tournée invalident les
   await assert.rejects(confirm([{ itemId: id, qty: 1 }], { version: before.version }), { status: 409 });
   assert.deepEqual((await get()).vehicle, []);
 });
-test('Parcours métier de pose et clôture, sans montant dans les données du rapport',async t=>{
- const {s,item,get}=fixture(t);
- const {mutate}=require('../lib/business');
- const actor=s.get('users','admin');
- await item({kind:'piece',ref:'M1',cost:700});
- await item({cost:150});
- s.update('jobs','j1',{...job,date:'2020-04-04',status:'active',duration:60,contractId:'',hourlyRate:0});
- s.atomic(()=>mutate(s,actor,'equipment','POST',null,{clientId:'s1',name:'Élément test',kind:'Alarme',model:'M1',installJobId:'j1'}));
- const visit=s.get('jobs','j1');
- assert.equal(visit.lines.length,1);
- visit.lines.push({equipmentId:'e1',changes:[pile]});
- s.atomic(()=>mutate(s,actor,'jobs','PUT',visit.id,{...visit,status:'done',summary:'Pose et changement de piles'}));
- assert.deepEqual(stocks.costs(s,'j1'),{cents:1150,unknown:0});
- assert.doesNotMatch(JSON.stringify(s.get('jobs','j1')),/stock_usage|1150|supplier|warranty|cost/);
- assert.equal((await get()).vehicle.length,2);
+test('Parcours métier de pose et clôture, sans montant dans les données du rapport', async (t) => {
+  const { s, item, get } = fixture(t);
+  const { mutate } = require('../lib/business');
+  const actor = s.get('users', 'admin');
+  await item({ kind: 'piece', ref: 'M1', cost: 700 });
+  await item({ cost: 150 });
+  s.update('jobs', 'j1', {
+    ...job,
+    date: '2020-04-04',
+    status: 'active',
+    duration: 60,
+    contractId: '',
+    hourlyRate: 0,
+  });
+  s.atomic(() =>
+    mutate(s, actor, 'equipment', 'POST', null, {
+      clientId: 's1',
+      name: 'Élément test',
+      kind: 'Alarme',
+      model: 'M1',
+      installJobId: 'j1',
+    }),
+  );
+  const visit = s.get('jobs', 'j1');
+  assert.equal(visit.lines.length, 1);
+  visit.lines.push({ equipmentId: 'e1', changes: [pile] });
+  s.atomic(() =>
+    mutate(s, actor, 'jobs', 'PUT', visit.id, {
+      ...visit,
+      status: 'done',
+      summary: 'Pose et changement de piles',
+    }),
+  );
+  assert.deepEqual(stocks.costs(s, 'j1'), { cents: 1150, unknown: 0 });
+  assert.doesNotMatch(JSON.stringify(s.get('jobs', 'j1')), /stock_usage|1150|supplier|warranty|cost/);
+  assert.equal((await get()).vehicle.length, 2);
 });
