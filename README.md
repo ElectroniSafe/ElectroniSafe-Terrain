@@ -2,13 +2,17 @@
 
 [![Tests et contrôles](https://github.com/matt73200/ElectroniSafe-Terrain/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/matt73200/ElectroniSafe-Terrain/actions/workflows/ci.yml)
 
-Application web en français de gestion des interventions d’alarme et de vidéosurveillance. Une installation correspond à une entreprise. Le responsable planifie les visites. Chaque technicien retrouve ses missions et publie ses comptes rendus depuis son navigateur.
+ElectroniSafe Terrain est un logiciel conçu en France pour gérer les interventions d’alarme et de vidéosurveillance. Une installation correspond à une entreprise. Le responsable planifie les visites. Chaque technicien retrouve ses missions et publie ses comptes rendus depuis son navigateur.
 
 **Version 0.4.0 en préparation.** L’édition libre fonctionne sans compte éditeur ni abonnement. Les dossiers sont conservés sur le serveur de l’installateur. En France, les services de l’IGN assurent le positionnement et le calcul des trajets sans clé. Avant de saisir des adresses, consultez les [données transmises](docs/DONNEES.md).
 
 [Guides](docs/README.md) · [Nouveautés](CHANGELOG.md) · [Contribuer](CONTRIBUTING.md) · [Signaler une faille en privé](SECURITY.md)
 
 ![Tableau de bord avec des données de démonstration](docs/images/apercu.png)
+
+## Trouver les nouvelles fonctions
+
+Depuis **Planning → Plusieurs semaines**, comparer les propositions avant de valider les affectations. Le menu **Outils métier** regroupe les stocks, les contrôles et le SAV, les abonnements SIM, les plans, les imports, le suivi des contrats et les accès clients. Sur téléphone, ouvrir **Plus → Outils métier**. Les [guides par fonction](docs/README.md) décrivent les réglages et les limites.
 
 ## Essayer en cinq minutes
 
@@ -70,7 +74,7 @@ terrain.exemple.fr {
 ```
 
 4. Sur le téléphone, ouvrir le domaine HTTPS, se connecter et vérifier la tournée. Suivre la [fiche d’essai Android et iPhone](docs/ESSAI-TELEPHONE.md). La liste s’actualise au retour au premier plan et toutes les 45 secondes hors saisie. Dans la visite, ouvrir **Itinéraire** ou **Waze** pour transmettre la destination à l’application de navigation. En production, Terrain géocode les sites français et calcule les [tournées en voiture](docs/TOURNEES.md) avec l’IGN. Consulter les [données transmises](docs/DONNEES.md) avant de renseigner des adresses.
-5. Avant le pilote, tester sur les téléphones concernés la prise de vue, la récupération après coupure et l’impression. Consulter le [guide mobile](docs/MOBILE.md) pour installer la PWA, scanner une étiquette et préparer la tournée hors ligne chiffrée. Les brouillons se synchronisent volontairement au retour du réseau. Le chronomètre, la création de matériel, la signature et la clôture nécessitent le serveur. Aucune localisation du technicien n’est collectée par Terrain.
+5. Avant le pilote, tester sur les téléphones concernés la prise de vue, la récupération après coupure et l’impression. Consulter le [guide mobile](docs/MOBILE.md) pour installer la PWA, scanner une étiquette et préparer la tournée hors ligne chiffrée. Le technicien peut ajouter et remplacer du matériel, utiliser le chronomètre, vérifier les travaux et signer sur le téléphone. Les brouillons restent sur l’appareil jusqu’à une demande d’envoi. Les clôtures confirmées sont synchronisées au retour du réseau lorsque la tournée est déverrouillée. Le serveur vérifie la version et les droits avant de produire le rapport. Aucune localisation du technicien n’est collectée par Terrain.
 
 ## Sécurité, sauvegardes et RGPD
 

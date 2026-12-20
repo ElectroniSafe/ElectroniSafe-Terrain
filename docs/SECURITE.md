@@ -95,3 +95,11 @@ Une page d’entrée peut ouvrir `/?email=…` pour préremplir une seule fois l
 ## Surveillance
 
 `GET /api/sante` contrôle la lecture de SQLite et l’espace disponible sur le volume des données. La réponse contient seulement `etat`, `version` et `disqueLibrePct` (entier de 0 à 100). En cas d’échec, HTTP 503 renvoie `erreur` et une valeur de disque nulle. L’endpoint est volontairement accessible sans session pour les sondes locales. En production, filtrer ce chemin au niveau du proxy pour réserver les contrôles à l’hébergeur.
+
+## Périmètre des outils métier
+
+Le responsable configure les accès temporaires, les plans, les listes de contrôles, les relevés fabricants, les tarifs et les relances. Le technicien retrouve ses pointages et la préparation de son véhicule. Un plan nécessite à la fois l’accès au site et une autorisation du responsable. Les comptes dédiés aux missions temporaires ont un plafond de droits qui s’applique même si le profil habituel est plus large. Voir [Service et missions](EQUIPE.md).
+
+Les [liens d’accès client](ESPACE.md) confèrent des droits à leur détenteur. Vérifier le destinataire, utiliser la durée nécessaire et révoquer les liens devenus inutiles. Le lien et sa preuve sont exclus du journal et de l’export métier. Éviter les renseignements privés ou les codes dans les champs libres destinés au client.
+
+Une copie hors ligne déjà téléchargée reste sur le téléphone jusqu’à son effacement. La révocation est vérifiée à la prochaine requête. En fin de mission, contrôler la synchronisation, effacer la tournée puis fermer la session. Les données de tournée, photos privées et PDF sont exclus du cache des ressources d’interface.
