@@ -1,0 +1,242 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.es-client {
+  background: var(--bg);
+  min-height: 100vh;
+  overflow: auto;
+}
+.es-client .es-shell {
+  width: min(100% - 36px, 860px);
+  margin: 0 auto;
+}
+.es-head {
+  border-bottom: 1px solid var(--stroke);
+  background: var(--nav);
+}
+.es-head .es-shell,
+.es-area article > header,
+.es-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.es-head .es-shell {
+  padding: 16px 0;
+}
+.es-head strong {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.03em;
+}
+.es-row {
+  justify-content: flex-start;
+  align-items: flex-end;
+  gap: 8px;
+}
+.es-row label {
+  flex: 1 1 98px;
+}
+.es-area {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.es-client main.es-area {
+  display: grid;
+  position: static;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 0 0 42px;
+}
+.es-intro {
+  padding: 24px 0 10px;
+}
+.es-intro h1 {
+  font-size: clamp(24px, 5vw, 36px);
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  margin: 8px 0;
+}
+.es-intro small {
+  color: var(--mint);
+  letter-spacing: 0.13em;
+  font-weight: 800;
+}
+.es-area nav {
+  display: flex;
+  flex-flow: row wrap;
+  position: static;
+  padding: 0 0 14px;
+  gap: 6px;
+  border-bottom: 1px solid var(--stroke);
+}
+.es-area nav button {
+  color: var(--sub);
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
+}
+.es-area nav button:is(:hover, [aria-current]) {
+  color: var(--mint);
+  background: var(--raised);
+  border-color: var(--stroke);
+}
+.es-area h2,
+.es-area h3 {
+  margin: 8px 0 0;
+  font-size: 18px;
+  font-weight: 750;
+}
+.es-area article,
+#es-sav,
+.es-blank {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid var(--stroke);
+  background: var(--card);
+}
+.es-area article > header {
+  padding: 0;
+  height: auto;
+  min-height: auto;
+  position: static;
+  box-shadow: none;
+  background: none;
+  border: 0;
+}
+.es-area strong {
+  font-size: 16px;
+}
+.es-area p,
+.es-area footer,
+.es-area small,
+.es-blank {
+  color: var(--sub);
+  line-height: 1.6;
+}
+.es-area .es-text {
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.es-area footer {
+  font-size: 12px;
+  margin: 12px 0;
+}
+.es-tag,
+.es-message {
+  color: var(--mint);
+  background: #123433;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.es-message:not(:empty) {
+  padding: 13px;
+}
+.es-message:empty,
+.es-area [hidden],
+.es-images:empty {
+  display: none;
+}
+.es-area button {
+  width: fit-content;
+  max-width: 100%;
+  height: auto;
+  min-height: 40px;
+  line-height: 1.3;
+  white-space: normal;
+}
+.es-area input:not([type='checkbox']),
+.es-area textarea,
+.es-area select {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  padding: 10px;
+}
+.es-area label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sub);
+}
+.es-area form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.es-area article form {
+  padding-top: 14px;
+  border-top: 1px solid var(--stroke);
+}
+.es-area .es-agree {
+  display: flex;
+  align-items: flex-start;
+  color: var(--ink);
+  gap: 10px;
+}
+.es-area .es-agree input {
+  min-width: 20px;
+  height: 20px;
+  accent-color: var(--mint);
+}
+.es-answer {
+  padding: 12px 16px;
+  border-left: 3px solid var(--mint);
+  background: var(--raised);
+  border-radius: 0 10px 10px 0;
+}
+.es-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.es-images img {
+  max-width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.es-area :focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+@media (max-width: 540px) {
+  .es-area article,
+  #es-sav {
+    padding: 15px;
+  }
+  .es-head .es-shell {
+    gap: 8px;
+  }
+  .es-area .es-row button {
+    flex-grow: 1;
+  }
+  .es-area nav button {
+    font-size: 13px;
+    padding: 8px;
+    flex-grow: 1;
+  }
+  .es-area {
+    gap: 10px;
+  }
+}

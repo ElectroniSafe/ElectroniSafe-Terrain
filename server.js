@@ -65,6 +65,14 @@ function createServer({
   });
   const fabricants = require('./lib/fabricants').service({ database, signedIn, security, demo });
   const mail = demo ? null : mailTransport || require('./lib/rapports').mailConfig(process.env);
+  const espaceApi = require('./lib/espace').service({
+    database,
+    signedIn,
+    security,
+    demo,
+    mail,
+    publicOrigin,
+  });
   const controlesApi = require('./lib/controles').service({
     database,
     signedIn,
@@ -330,6 +338,7 @@ function createServer({
     if (pathname === '/api/positions/recalculate') return positions.recalculate(cartography, req, res);
     if (pathname.startsWith('/api/routes/')) return routing(req, res, pathname);
     if (pathname.startsWith('/api/fabricants/')) return fabricants(req, res, pathname);
+    if (pathname.startsWith('/api/espace/')) return espaceApi(req, res, pathname);
     if (pathname.startsWith('/api/controles/')) return controlesApi(req, res, pathname);
     if (pathname.startsWith('/api/stocks/')) return stocksApi(req, res, pathname);
     if (pathname.startsWith('/api/gestion/')) return gestionApi(req, res, pathname);

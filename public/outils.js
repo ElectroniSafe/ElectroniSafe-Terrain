@@ -38,5 +38,12 @@ const Outils = (() => {
   register('Contrôles et SAV', 'Suivre les défauts et les actions correctives.', 'clipboard-list', () =>
     Controles.open(),
   );
+  register(
+    'Espace client',
+    'Gérer les accès par site, rendez-vous et demandes.',
+    'users',
+    () => Espace.open(),
+    () => admin,
+  );
   return { open, register };
 })();

@@ -1,0 +1,455 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const Espace = (() => {
+  const h = (value) =>
+    String(value ?? '').replace(
+      /[<>"'&]/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    );
+  const fr = (value) => new Date(value).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+  const date = (value) =>
+    new Date(value + 'T12:00:00').toLocaleDateString('fr-FR', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  const money = (value) =>
+    new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(value);
+  const join = (...items) => items.filter(Boolean).map(h).join(' · ');
+  const labels = {
+    pending: 'Changement demandé',
+    approved: 'Changement accepté',
+    declined: 'Changement refusé',
+    confirmed: 'Confirmé',
+    new: 'Reçue',
+    working: 'En cours',
+    closed: 'Clôturée',
+  };
+  const empty = (msg) => `<div class="es-blank">${h(msg)}</div>`;
+  const button = (key, label, id = '', primary = false) =>
+    `<button type="button" class="btn slim ${primary ? 'primary' : ''}" data-es="${key}" data-id="${h(id)}">${h(label)}</button>`;
+  const lines = (arr) => arr.join('');
+  const opt = (key, name, selected) =>
+    `<option value="${h(key)}"${selected ? ' selected' : ''}>${h(name)}</option>`;
+  const yn = (v, label) => (v ? `<span class="es-tag">${h(label)}</span>` : '');
+  const when = (j) => join(date(j.date), j.time);
+  const visitText = (
+    j,
+  ) => `<header><strong>${when(j)}</strong>${yn(j.answer, labels[j.answer?.status])}</header>
+ <p>${join(j.type, j.duration + ' min')}</p>${j.answer?.status === 'pending' ? `<p>Horaire demandé · <b>${when(j.answer)}</b></p>` : ''}`;
+  const ticketText = (t) => `<header><strong>${h(t.subject)}</strong>${yn(true, labels[t.status])}</header>
+ <small>${join(fr(t.at), t.photos ? t.photos + ' photo(s)' : '')}</small><p class="es-text">${h(t.detail)}</p>
+ ${t.response ? `<div class="es-answer"><b>Réponse · ${fr(t.updated)}</b><p class="es-text">${h(t.response)}</p></div>` : ''}`;
+  async function compress(file) {
+    if (!file.type.startsWith('image/') || file.size > 16000000)
+      throw Error('Choisissez une image de moins de 16 Mo.');
+    const image = await createImageBitmap(file);
+    try {
+      const c = document.createElement('canvas'),
+        scale = Math.min(1, 1400 / Math.max(image.width, image.height));
+      c.width = Math.max(1, Math.round(image.width * scale));
+      c.height = Math.max(1, Math.round(image.height * scale));
+      c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
+      const data = c.toDataURL('image/jpeg', 0.76);
+      if (data.length > 1398000) throw Error('Photo trop lourde après réduction. Essayez une autre image.');
+      return data;
+    } finally {
+      image.close();
+    }
+  }
+  function client(root) {
+    let token = location.hash.slice(1);
+    history.replaceState(null, '', location.pathname);
+    let data,
+      until,
+      watch,
+      tab = 'visits',
+      busy = false;
+    function close(message) {
+      clearInterval(watch);
+      token = '';
+      data = null;
+      root.innerHTML = empty(
+        message || 'Votre espace est fermé. Rouvrez votre lien personnel pour y accéder.',
+      );
+    }
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token))
+      return close('Ouvrez le lien complet reçu de votre installateur.');
+    window.addEventListener('pagehide', () => close());
+    const touch = () => (until = Date.now() + 20 * 60000);
+    touch();
+    for (const event of ['pointerdown', 'keydown']) window.addEventListener(event, touch);
+    watch = setInterval(() => {
+      if (Date.now() > until || Date.now() > data?.expires) close();
+    }, 10000);
+    async function send(path, body = {}) {
+      if (!token) throw Error('Accès fermé.');
+      const response = await fetch('/api/espace/client/' + path, {
+        method: 'POST',
+        credentials: 'omit',
+        cache: 'no-store',
+        redirect: 'error',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        const err = await response.json();
+        if (response.status === 403) close(err.error);
+        throw Error(err.error || 'Demande impossible.');
+      }
+      if (!token) throw Error('Accès fermé.');
+      return path === 'pdf' ? response.blob() : response.json();
+    }
+    const sections = {
+      visits: 'Rendez-vous',
+      reports: 'Rapports',
+      contracts: 'Contrats',
+      documents: 'Documents',
+      tickets: 'Assistance',
+    };
+    function section() {
+      if (tab === 'visits')
+        return (
+          lines(
+            data.visits.map(
+              (j) => `<article>${visitText(j)}
+ ${j.answer?.status === 'pending' ? '<p>Votre horaire actuel reste valable jusqu’à la réponse du responsable.</p>' : ''}
+ <div class="es-row">${!['confirmed', 'approved'].includes(j.answer?.status) ? button('confirm', 'Confirmer ce rendez-vous', j.id, true) : ''}${button('slots', 'Demander un autre horaire', j.id)}</div><div class="es-options" hidden></div></article>`,
+            ),
+          ) || empty('Aucun rendez-vous à venir.')
+        );
+      if (tab === 'contracts')
+        return (
+          lines(
+            data.contracts.map(
+              (c) =>
+                `<article><header><strong>${h(c.number)}</strong>${yn(c.paid, 'Payé')}</header><p>Du ${date(c.start)} au ${date(c.end)}</p><p>${join(c.visits + ' visite(s) par an', money(c.amount) + ' HT', c.hourlyRate ? money(c.hourlyRate) + ' HT par heure' : '')}</p></article>`,
+            ),
+          ) || empty('Aucun contrat disponible.')
+        );
+      if (tab === 'reports')
+        return (
+          lines(
+            data.reports.map(
+              (r) =>
+                `<article><strong>${join(r.type, date(r.date))}</strong><p class="es-text">${h(r.summary)}</p>${r.next ? `<p>Prochaine maintenance conseillée le ${date(r.next)}</p>` : ''}${button('pdf', 'Télécharger le rapport PDF', r.id)}</article>`,
+            ),
+          ) || empty('Aucun rapport disponible.')
+        );
+      if (tab === 'documents')
+        return (
+          lines(
+            data.documents.map(
+              (
+                d,
+              ) => `<article><header><strong>${join({ devis: 'Devis', facture: 'Facture', renouvellement: 'Proposition de renouvellement' }[d.kind], d.number)}</strong><b>${money(d.amount)} HT</b></header><small>${date(d.date)}</small><p class="es-text">${h(d.description)}</p>
+ ${d.accepted ? yn(true, 'Accord enregistré le ' + fr(d.accepted)) : d.kind !== 'facture' ? `<form data-doc="${h(d.id)}"><label class="es-agree"><input type="checkbox" required> J’accepte cette proposition de ${money(d.amount)} HT et je suis habilité à donner cet accord.</label><button class="btn primary" type="submit">Enregistrer mon accord</button></form>` : ''}</article>`,
+            ),
+          ) || empty('Aucun devis, facture ou renouvellement partagé.')
+        );
+      return `<form id="es-sav"><h3>Demander une intervention</h3><label>Objet<input name="subject" required maxlength="120" placeholder="Défaut sur un détecteur"></label>
+ <label>Description<textarea name="detail" required rows="4" maxlength="3000" placeholder="Expliquez ce que vous avez constaté et depuis quand."></textarea></label>
+ <label>Photos facultatives · 3 maximum<input type="file" name="photos" accept="image/*" multiple></label>
+ <small>Évitez les visages, codes d’accès et numéros de carte. L’installateur recevra vos photos réduites. Pour une urgence, contactez-le directement.</small>
+ <button type="submit" class="btn primary">Envoyer la demande</button></form>
+ <h3>Suivi des demandes</h3>${lines(data.tickets.map((t) => `<article>${ticketText(t)}</article>`)) || empty('Aucune demande en cours.')}`;
+    }
+    function draw(message = '') {
+      if (!data || !token) return;
+      const s = data.site;
+      root.innerHTML = `<div class="es-head"><div class="es-shell"><strong>${h(data.company)}</strong><div class="es-row">${button('reload', 'Actualiser')}${button('close', 'Fermer')}</div></div></div>
+ <main class="es-shell es-area"><div class="es-intro"><small>MON ESPACE CLIENT</small><h1>${h(s.name)}</h1><p>${join(s.address, [s.zip, s.city].filter(Boolean).join(' '))}</p></div>
+ <nav aria-label="Rubriques">${lines(Object.entries(sections).map(([id, label]) => `<button type="button" data-es="tab" data-id="${id}" ${tab === id ? 'aria-current="page"' : ''}>${label}</button>`))}</nav>
+ <div class="es-message" role="status">${h(message)}</div>
+ <h2>${sections[tab]}</h2>${section()}
+ <footer>Accès personnel jusqu’au ${fr(data.expires)}. Fermez cet espace après utilisation.</footer></main>`;
+    }
+    async function refresh(message = '') {
+      const value = await send('view');
+      if (token) {
+        data = value;
+        draw(message);
+      }
+    }
+    async function run(el, fn) {
+      if (busy || !token) return;
+      busy = true;
+      el.disabled = true;
+      try {
+        await fn();
+      } catch (e) {
+        if (!token) return;
+        const msg = root.querySelector('.es-message');
+        if (!msg) close('Impossible d’ouvrir cet espace. Vérifiez la connexion puis rouvrez le lien.');
+        else {
+          msg.textContent = e.message;
+          msg.scrollIntoView({ block: 'center' });
+        }
+      } finally {
+        busy = false;
+        el.disabled = false;
+      }
+    }
+    root.onclick = (e) => {
+      const b = e.target.closest('button[data-es]');
+      if (!b) return;
+      const { es: key, id } = b.dataset;
+      if (key === 'close') return close();
+      run(b, async () => {
+        if (key === 'tab') {
+          tab = id;
+          return draw();
+        }
+        if (key === 'reload') return refresh();
+        if (key === 'pdf') {
+          const blob = await send('pdf', { id });
+          if (!token) return;
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'Rapport-' + id.slice(0, 8) + '.pdf';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+          return;
+        }
+        const j = data.visits.find((item) => item.id === id);
+        const q = { id, version: j.version };
+        if (key === 'slots') {
+          const box = b.closest('article').querySelector('.es-options');
+          if (!box.hidden) {
+            box.hidden = true;
+            return;
+          }
+          const { slots } = await send('slots', q);
+          box.hidden = false;
+          box.innerHTML = slots.length
+            ? `<form data-slot="${h(id)}"><label>Horaire souhaité<select name="slot" required><option value="">Choisir…</option>${lines(slots.map((o) => opt(o.date + ' ' + o.time, when(o))))}</select></label><small>Ce choix doit être validé par le responsable.</small><button class="btn primary" type="submit">Proposer cet horaire</button></form>`
+            : empty('Aucun autre créneau disponible. Contactez votre installateur.');
+          return;
+        }
+        if (key === 'confirm' && confirm('Confirmer le rendez-vous du ' + when(j) + ' ?')) {
+          await send('confirm', q);
+          await refresh('Rendez-vous confirmé.');
+        }
+      });
+    };
+    root.onsubmit = (e) => {
+      e.preventDefault();
+      const form = e.target,
+        f = new FormData(form);
+      run(form.querySelector('button'), async () => {
+        if (form.dataset.slot) {
+          const j = data.visits.find((item) => item.id === form.dataset.slot);
+          const [date, time] = f.get('slot').split(' ');
+          await send('change', { id: j.id, version: j.version, date, time });
+          return refresh('Demande envoyée. Votre rendez-vous initial reste en place.');
+        }
+        if (form.dataset.doc) {
+          const d = data.documents.find((row) => row.id === form.dataset.doc);
+          if (!confirm('Enregistrer votre accord pour ' + d.number + ' à ' + money(d.amount) + ' HT ?'))
+            return;
+          await send('accept', { id: d.id, stamp: d.stamp, consent: true });
+          return refresh('Votre accord a été enregistré.');
+        }
+        const files = f.getAll('photos').filter((file) => file.size);
+        if (files.length > 3) throw Error('Sélectionnez trois photos au maximum.');
+        const photos = [];
+        for (const file of files) photos.push(await compress(file));
+        if (!token) return;
+        await send('sav', { subject: f.get('subject'), detail: f.get('detail'), photos });
+        return refresh('Demande enregistrée. Retrouvez la réponse dans cette rubrique.');
+      });
+    };
+    run(root, refresh);
+  }
+
+  async function open(chosen = '') {
+    if (!admin) return;
+    const call = (action, body = {}) => request('espace/' + action, body);
+    const inbox = await call('inbox');
+    if (!admin) return;
+    const count = (id) =>
+      [...inbox.requests, ...inbox.pending]
+        .filter((item) => item.clientId === id)
+        .reduce((n, item) => n + item.n, 0);
+    const sites = db.clients
+      .filter((s) => !s.archivedOn)
+      .sort((a, b) => count(b.id) - count(a.id) || a.name.localeCompare(b.name, 'fr'));
+    const clientId = sites.some((site) => site.id === chosen) ? chosen : sites[0]?.id;
+    if (!clientId) {
+      show('Espace client', empty('Créez un site pour ouvrir un espace client.'));
+      return;
+    }
+    const ask = (key, body = {}) => call(key, { ...body, clientId });
+    const info = await ask('status');
+    if (!admin) return;
+    const link = info.link;
+    const name = (s) => join(s.name, s.city, count(s.id) ? count(s.id) + ' à traiter' : '');
+    const alerts =
+      inbox.requests.reduce((n, r) => n + r.n, 0) +
+      ' demande(s) SAV en cours · ' +
+      inbox.pending.reduce((n, r) => n + r.n, 0) +
+      ' changement(s) à valider';
+    show(
+      'Espace client',
+      `<section class="es-area" id="es-admin">
+ <p>${alerts}</p>
+ <label>Site<select id="es-site">${lines(sites.map((s) => opt(s.id, name(s), clientId === s.id)))}</select></label>
+ <article><header><strong>Accès personnel</strong>${yn(link, 'Actif')}</header>
+ <p>${link ? 'Valable jusqu’au ' + fr(link.expires) + '. Un nouveau lien révoque le précédent.' : 'Aucun lien actif pour ce site.'}</p>
+ <div class="es-row"><label>Durée<select id="es-days">${[1, 3, 7, 14, 30].map((n) => opt(n, n === 1 ? '24 heures' : n + ' jours', n === 7)).join('')}</select></label>
+ ${button('issue', link ? 'Remplacer le lien' : 'Créer un lien', '', true)}${link ? button('revoke', 'Révoquer') : ''}</div>
+ <small>Ce lien donne accès aux rapports et documents du site et permet de donner un accord. Vérifiez le destinataire avant de le partager.</small>
+ </article>
+ <h3>Rendez-vous</h3>${
+   lines(
+     info.visits.map(
+       (j) => `<article>${visitText(j)}
+ ${j.answer?.status === 'pending' ? `<small>Contrôlez les temps de trajet avant de valider la modification.</small><div class="es-row">${button('approve', 'Accepter le changement', j.id, true)}${button('decline', 'Garder le créneau actuel', j.id)}</div>` : ''}</article>`,
+     ),
+   ) || empty('Aucun rendez-vous à venir.')
+ }
+ <h3>Demandes de service après-vente</h3>${
+   lines(
+     info.tickets.map(
+       (t) => `<article>${ticketText(t)}
+ <div class="es-images">${lines(t.images.map((id, i) => button('photo', 'Voir la photo ' + (i + 1), id)))}</div>
+ <form data-ticket="${h(t.id)}"><label>Réponse visible par le client<textarea required name="response" rows="2" maxlength="3000">${h(t.response)}</textarea></label>
+ <div class="es-row"><label>État<select name="status">${opt('working', 'En cours')}${opt('closed', 'Clôturée', t.status === 'closed')}</select></label><button class="btn slim" type="submit">Publier la réponse</button></div></form></article>`,
+     ),
+   ) || empty('Aucune demande pour ce site.')
+ }
+ ${typeof Gestion !== 'undefined' ? button('gestion', 'Gérer les devis et factures') : ''}
+ <div class="error" role="alert"></div></section>`,
+      null,
+      'wide',
+    );
+    const host = document.getElementById('es-admin');
+    const pick = document.getElementById('es-site');
+    let issued;
+    pick.onchange = () => {
+      if (
+        (editing || issued) &&
+        !confirm('Changer de site et quitter cette fiche ? Le lien généré ne sera plus affiché.')
+      ) {
+        pick.value = clientId;
+        return;
+      }
+      open(pick.value).catch(failure);
+    };
+    host.oninput = (e) => {
+      if (!e.target.closest('[data-ticket]')) e.stopPropagation();
+    };
+    function drawShare() {
+      host.querySelector('[data-es="issue"]').closest('article').innerHTML =
+        `<strong>Accès créé jusqu’au ${fr(issued.expires)}</strong>
+ <p>Copiez ce lien maintenant. Il ne sera plus affiché à la fermeture de cette fenêtre.</p>
+ <label>Lien confidentiel<input id="es-url" readonly autocomplete="off"></label>
+ <div class="es-row">${button('copy', 'Copier le lien', '', true)}${button('revoke', 'Révoquer')}</div>
+ ${info.mail ? `<label>Courriel à ${h(info.recipient)}<select id="es-invite">${opt('', 'Accès seul')}${lines(info.visits.map((j) => opt(j.id, 'Confirmer · ' + when(j))))}</select></label>${button('invite', 'Envoyer le lien par courriel')}` : '<small>Envoi indisponible. Vérifiez l’adresse, la configuration de la messagerie et l’origine HTTPS du serveur. Aucun envoi en démonstration.</small>'}`;
+      document.getElementById('es-url').value = location.origin + '/espace.html#' + issued.token;
+    }
+    async function action(b) {
+      const { es: key, id } = b.dataset;
+      if (key === 'gestion') return Gestion.open();
+      if (key === 'photo') {
+        const { jpeg } = await ask('photo', { id });
+        const img = document.createElement('img');
+        img.src = jpeg;
+        img.alt = 'Photo jointe à la demande';
+        b.replaceWith(img);
+        return;
+      }
+      if (key === 'issue') {
+        if (link && !confirm('Remplacer le lien en cours et le rendre inutilisable ?')) return;
+        issued = await ask('issue', {
+          previous: link?.id || null,
+          days: +document.getElementById('es-days').value,
+        });
+        if (host.isConnected) drawShare();
+        return;
+      }
+      if (key === 'copy') {
+        const input = document.getElementById('es-url');
+        input.select();
+        try {
+          await navigator.clipboard.writeText(input.value);
+          toast('Lien copié');
+        } catch {
+          toast('Copiez le lien sélectionné.');
+        }
+        return;
+      }
+      if (key === 'invite') {
+        const j = info.visits.find((job) => job.id === document.getElementById('es-invite').value);
+        if (
+          !confirm(
+            'Envoyer le lien personnel à ' +
+              info.recipient +
+              (j ? ' avec le rendez-vous du ' + when(j) : '') +
+              ' ?',
+          )
+        )
+          return;
+        await ask('invite', {
+          id: j?.id,
+          version: j?.version,
+          recipient: info.recipient,
+          linkId: issued.id,
+          token: issued.token,
+        });
+        toast('Courriel accepté par le relais');
+        return;
+      }
+      if (key === 'revoke') {
+        if (!confirm('Révoquer immédiatement le lien de ce site ?')) return;
+        await ask('revoke', { previous: issued?.id || link.id });
+      } else if (['approve', 'decline'].includes(key)) {
+        const j = info.visits.find((job) => job.id === id);
+        if (
+          !confirm(
+            key === 'approve'
+              ? 'Déplacer la visite au ' + when(j.answer) + ' ?'
+              : 'Refuser le changement et conserver la visite actuelle ?',
+          )
+        )
+          return;
+        await ask('decide', {
+          id,
+          version: j.version,
+          date: j.answer.date,
+          time: j.answer.time,
+          at: j.answer.at,
+          decision: key,
+        });
+        await load();
+        render();
+      } else return;
+      if (host.isConnected) await open(clientId);
+    }
+    host.onclick = async (e) => {
+      const b = e.target.closest('button[data-es]');
+      if (!b) return;
+      b.disabled = true;
+      try {
+        await action(b);
+      } catch (err) {
+        if (host.isConnected) failure(err);
+      } finally {
+        b.disabled = false;
+      }
+    };
+    for (const form of host.querySelectorAll('form[data-ticket]')) {
+      const item = info.tickets.find((t) => t.id === form.dataset.ticket);
+      onSubmit(form, async (data) => {
+        await ask('respond', { id: item.id, updated: item.updated, ...data });
+        if (host.isConnected) await open(clientId);
+        toast('Réponse publiée');
+      });
+    }
+  }
+
+  const portal = document.getElementById('es-client');
+  if (portal) client(portal);
+  return { open };
+})();
