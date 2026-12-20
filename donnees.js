@@ -43,7 +43,15 @@ function fingerprint(db) {
   const sha = createHash('sha256');
   for (const table of transfer.tableNames(db)) {
     sha.update(table);
-    const order = table === 'settings' ? 'key' : table === 'manufacturer_readings' ? 'equipmentId' : 'id';
+    const order =
+      table === 'settings'
+        ? 'key'
+        : db
+              .prepare(`PRAGMA table_info(${table})`)
+              .all()
+              .some((c) => c.name === 'id')
+          ? 'id'
+          : 'rowid';
     for (const row of db.prepare(`SELECT * FROM ${table} ORDER BY ${order}`).iterate()) {
       if (transfer.isImage(table))
         row.jpeg = createHash('sha256')

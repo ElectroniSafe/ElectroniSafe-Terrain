@@ -335,7 +335,7 @@ function render() {
  <aside>
  ${wordmark()}
  <nav><h4>Activité</h4>${nav(['home', 'planning', 'jobs', 'reports'])}
- <h4>Gestion</h4>${nav(['clients', 'equipment', 'catalog', 'consumption', 'contracts', 'users'])}</nav>
+ <h4>Gestion</h4>${nav(['clients', 'equipment', 'catalog', 'consumption', 'contracts', 'users'])}${btn('outils', 'Outils métier', 'box', 'navlink')}</nav>
  <div class="sidefoot">
  ${db.demo ? act('profile', `${icon('repeat-2', 17)} Mode démo ${icon('chevrons-up-down', 14)}`, 'demo', 'Changer de profil en démonstration') : ''}
  ${btn('settings', 'Paramètres', 'settings-2', 'navlink')}
@@ -869,6 +869,7 @@ async function action(key) {
   if (a === 'export-entreprise' && admin) return ExportEntreprise.open();
   if (a === 'licence' && admin) return Licence.action(k);
   if (a === 'retention' && admin) return Conservation.action(k, id);
+  if (a === 'outils') return Outils.open();
   if (a === 'fabricants' && admin) return Fabricants.open();
   if (a === 'edit-sim') return Materiel.sim(k);
   if (a === 'usage' && can('exporter_consommations')) return navigate('consumption', k);
@@ -896,6 +897,7 @@ async function action(key) {
           .filter(([p]) => allowedPage(p))
           .map(([p, [i, t]]) => btn('page:' + p, t, i, 'navlink'))
           .join('') +
+          btn('outils', 'Outils métier', 'box', 'navlink') +
           btn('settings', 'Paramètres', 'settings-2', 'navlink') +
           btn('help', 'Aide', 'circle-help', 'navlink'),
       );

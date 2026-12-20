@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const Outils = (() => {
+  const entries = [];
+  function register(title, description, image, open, allowed = () => true) {
+    entries.push({ title, description, image, open, allowed });
+  }
+  function open() {
+    const visible = entries.filter((e) => e.allowed());
+    show(
+      'Outils métier',
+      `<div class="outils">${visible.map((e, i) => `<button class="outil" type="button" data-outil="${i}">${icon(e.image, 24)}<span><b>${esc(e.title)}</b><small>${esc(e.description)}</small></span>${icon('chevron-right', 17)}</button>`).join('')}</div>${errorBox}`,
+      null,
+      'wide',
+    );
+    modal.querySelectorAll('[data-outil]').forEach(
+      (button) =>
+        (button.onclick = async () => {
+          const item = visible[+button.dataset.outil];
+          try {
+            if (item.allowed()) await item.open();
+          } catch (e) {
+            failure(e);
+          }
+        }),
+    );
+  }
+  register(
+    'Relevés fabricants',
+    'Comparer et importer les relevés d’un site.',
+    'inbox',
+    () => Fabricants.open(),
+    () => admin,
+  );
+  return { open, register };
+})();
