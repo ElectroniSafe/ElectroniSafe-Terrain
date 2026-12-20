@@ -2,14 +2,30 @@
 .bill-line,
 .bill-item,
 .bill-preview {
-  border: 1px solid #d5e0e5;
+  border: 1px solid var(--stroke);
   border-radius: 12px;
   padding: 16px;
   margin: 12px 0;
   overflow-wrap: anywhere;
   min-width: 0;
-  background: #fff;
-  color: #183747;
+  background: var(--raised);
+  color: var(--ink);
+}
+.bill-item header,
+.bill-preview header {
+  height: auto;
+  padding: 0 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.bill-preview h3 {
+  margin: 0;
+  color: var(--mint);
+}
+.bill-preview p,
+.bill-item p {
+  color: #c6d6e8;
 }
 .bill-item header,
 .bill-preview header,
@@ -22,7 +38,7 @@
   flex-wrap: wrap;
 }
 .bill-preview div {
-  border-top: 1px solid #e1eaec;
+  border-top: 1px solid var(--stroke);
   padding: 10px 0;
 }
 .bill-preview span {
@@ -31,13 +47,13 @@
 .bill-item small,
 .bill-preview small {
   display: block;
-  color: #46616d;
+  color: var(--sub);
   margin: 6px 0;
   line-height: 1.55;
 }
 .bill-preview footer {
-  background: #183747;
-  color: white;
+  background: var(--mint);
+  color: var(--deep);
   padding: 13px;
   border-radius: 8px;
   font-size: 1.1rem;
@@ -47,7 +63,7 @@
   grid-template-columns: 1.5fr repeat(4, 1fr);
   gap: 10px;
   align-items: end;
-  background: #f6fafb;
+  background: var(--card);
 }
 .bill-line .field,
 .bill-line input,
@@ -74,7 +90,7 @@
   flex-wrap: wrap;
 }
 #billing input {
-  border: 1px solid #bdcdd6;
+  border: 1px solid var(--stroke);
   padding: 10px;
   border-radius: 10px;
 }

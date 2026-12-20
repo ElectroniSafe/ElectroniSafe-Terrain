@@ -80,6 +80,7 @@ test('Calcul en centimes, main-d’œuvre à l’heure, remise et arrondi par ta
   for (const b of [
     { qty: 0 },
     { qty: 2.5 },
+    { qty: 1.000001 },
     { qty: '1' },
     { vat: -1 },
     { discount: 101 },
@@ -153,11 +154,16 @@ test('Règlements partiels, avoir intégral, remboursement borné et effacement 
   await assert.rejects(call('payment', p), { status: 409 });
   await assert.rejects(call('payment', { ...p, balance: 4480, amount: 46 }), { status: 409 });
   const cancel = { original: id, reason: 'Annulation de la prestation' };
+  await call('share', { id, shared: true });
   const credit = await issue(cancel);
+  await assert.rejects(call('share', { id, shared: true }), { status: 409 });
   assert.match(credit.number, /^AV-\d{4}-000002$/);
   await assert.rejects(issue(cancel), { status: 409 });
   const [a, b] = (await call('state')).bills;
   assert.equal(a.total, -b.total);
+  assert.equal(b.shared, false);
+  assert.equal(a.balance, 0);
+  assert.deepEqual(a.history, []);
   assert.equal(b.balance, -2000);
   await call('payment', { ...p, balance: -2000 });
   assert.equal((await call('state')).bills[1].balance, 0);
@@ -196,4 +202,49 @@ test('Devis accepté du site, contrôle du HT, nouvelle facturation seulement ap
   await assert.rejects(issue(body), { status: 409 });
   await issue({ original: bill.id, reason: 'Correction' });
   assert.match((await issue(body)).number, /000003$/);
+});
+test('Facturation refusée pour les devis et prestations antérieurs au changement de titulaire', async (t) => {
+  const { s, call, admin, input, site } = await setup(t);
+  const { mutate } = require('../lib/business');
+  const customerId = s.insert('customers', { name: 'Compte suivant' });
+  const clientId = s.insert('clients', {
+    customerId: site.customerId,
+    name: 'Site à transférer',
+    address: 'Rue de test',
+    city: 'Ville',
+  });
+  const { id: job } = s.atomic(() =>
+    mutate(s, admin, 'jobs', 'POST', null, {
+      clientId,
+      userId: admin.id,
+      type: 'Maintenance',
+      status: 'done',
+      date: day,
+      time: '09:00',
+      summary: 'Visite de test',
+    }),
+  );
+  const { id: quote } = gestion.action(s, admin, 'document', {
+    clientId,
+    kind: 'devis',
+    number: 'DEV-INITIAL',
+    amount: 54,
+    description: 'Forfait initial',
+    shared: true,
+  });
+  gestion.accept(s, clientId, quote);
+  const forms = [
+    { ...input, clientId, quote },
+    { ...input, clientId, job },
+  ];
+  const previews = await Promise.all(forms.map((body) => call('preview', body)));
+  s.atomic(() => mutate(s, admin, 'clients', 'PUT', clientId, { ...s.get('clients', clientId), customerId }));
+  for (const [index, body] of forms.entries()) {
+    await assert.rejects(call('preview', body), { status: 409 });
+    await assert.rejects(call('issue', { ...previews[index], input: body, confirm: true }), { status: 409 });
+  }
+  const state = await call('state');
+  assert.ok(!state.quotes.some((q) => q.id === quote));
+  assert.equal(state.next, 1);
+  assert.equal((await call('preview', { ...input, clientId })).doc.buyer.name, 'Compte suivant');
 });

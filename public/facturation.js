@@ -151,7 +151,10 @@ const Facturation = (() => {
       e.origin.innerHTML =
         option('free', 'Saisie libre') +
         db.jobs
-          .filter((j) => j.clientId === site && j.status === 'done' && !used.has('visite/' + j.id))
+          .filter(
+            (j) =>
+              !j.formerOwner && j.clientId === site && j.status === 'done' && !used.has('visite/' + j.id),
+          )
           .map((j) => option('job/' + j.id, `${j.type} du ${format(j.date)} · ${j.id.slice(0, 8)}`, selected))
           .join('') +
         state.quotes
@@ -163,7 +166,9 @@ const Facturation = (() => {
     e.clientId.onchange = () => {
       const c = byId('clients', e.clientId.value);
       e.address.value = c ? [c.address, c.zip, c.city].filter(Boolean).join(' ') : '';
-      e.registration.value = e.vatBuyer.value = e.order.value = e.note.value = '';
+      e.registration.value = e.vatBuyer.value = e.order.value = e.note.value = e.exemption.value = '';
+      e.delivery.value = state.date;
+      e.due.value = shift(state.date, 30);
       init('free');
       lines.innerHTML = row();
       sync();
@@ -252,7 +257,7 @@ const Facturation = (() => {
   function credit(d) {
     form(
       'Avoir intégral · ' + d.number,
-      `<p class="span">L’avoir annule les ${euros(d.total)} TTC. Si une somme a déjà été encaissée, le solde à rembourser sera indiqué.</p>` +
+      `<p class="span">L’avoir annule les ${euros(d.total)} TTC. Le partage de la facture sera retiré. Si une somme a déjà été encaissée, le solde à rembourser sera indiqué.</p>` +
         txt('reason', 'Motif de l’annulation', '', 350, true),
       'Vérifier l’avoir',
       (b) => preview({ original: d.id, reason: b.reason }, () => credit(d)),
@@ -266,7 +271,7 @@ const Facturation = (() => {
  ${d.original ? '' : `<p>${d.balance ? balance + ' · ' + euros(Math.abs(d.balance)) + ' · échéance du ' + format(d.due) : 'Soldée'}</p>${d.history.map((p) => `<small>${join(format(p.day), euros(p.cents), p.method, p.ref)}</small>`).join('')}`}
  <div class="metier-bar"><a class="btn slim" href="/api/facturation/pdf/${encodeURIComponent(d.id)}" download>PDF</a>
  ${!d.original && d.balance ? button('payment', d.balance > 0 ? 'Règlement' : 'Remboursement', d.id) : ''}
- ${button('share', d.shared ? 'Retirer de l’espace client' : 'Partager au client', d.id)}
+ ${d.credit ? '' : button('share', d.shared ? 'Retirer de l’espace client' : 'Partager au client', d.id)}
  ${!d.credit && !d.original ? button('credit', 'Établir un avoir', d.id) : ''}</div></article>`;
   }
   async function open() {
