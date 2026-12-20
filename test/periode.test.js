@@ -217,6 +217,37 @@ test('Stock véhicule cumulé sur deux semaines, sans réservation, recontrôlé
   assert.equal(next.routes.length, 2);
 });
 
+test('Les articles des visites déjà affectées sont retirés du stock véhicule', async (t) => {
+  const { call, visit, site, rule, stock, read } = fixture(t);
+  stock.u1 = [{ ref: 'BAT-X', qty: 2 }];
+  const needs = { parts: [{ ref: 'bat-x', qty: 2 }] };
+  const assigned = site(),
+    other = site(1.01),
+    bare = site(1.02);
+  await rule('site', assigned, needs);
+  await rule('site', other, needs);
+  visit(bare, { userId: 'u1', time: '09:00', duration: 30 });
+  const id = visit(other);
+  const q = period([id], { workers: ['u1'], tolerance: 0 });
+  // Une visite affectée sans matériel requis ne consomme rien.
+  assert.equal((await call('preview', q)).count, 1);
+  const fixed = visit(assigned, { userId: 'u1', time: '14:00' });
+  const p = await call('preview', q);
+  assert.equal(p.count, 0);
+  assert.equal(p.token, undefined);
+  assert.deepEqual(
+    p.blocked.map((j) => j.id),
+    [id],
+  );
+  assert.match(p.blocked[0].reason, /véhicule/);
+  assert.equal(read(fixed).userId, 'u1');
+  stock.u1[0].qty = 4;
+  const next = await call('preview', q);
+  assert.equal(next.count, 1);
+  assert.deepEqual(await call('apply', { token: next.token }), { count: 1 });
+  assert.equal(read(id).userId, 'u1');
+});
+
 test('Contrat et tolérance empêchent les reports hors délai, contrôle manuel sans effet sur la file', async (t) => {
   const { s, call, visit, site, rule, read } = fixture(t);
   const clientId = site();
