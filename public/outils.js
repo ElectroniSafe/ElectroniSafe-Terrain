@@ -55,5 +55,12 @@ const Outils = (() => {
   register('Plans des sites', 'Repérer les équipements sur le plan d’installation.', 'map-pin', () =>
     Plans.open(),
   );
+  register(
+    'Importer des sites',
+    'Contrôler un tableau avant de créer les fiches.',
+    'building-2',
+    () => Importation.open(),
+    () => admin,
+  );
   return { open, register };
 })();

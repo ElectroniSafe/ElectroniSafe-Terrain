@@ -48,6 +48,7 @@ const terrainSecurity = (() => {
     plan: 'Planification',
     geocodage: 'Recalcul de la position',
     'affectation-tournee': 'Affectation de tournée',
+    importation: 'Import de sites',
     'plan-site': 'Modification de plan',
     'plan-acces': 'Accès au plan',
     'plan-vu': 'Consultation du plan',
