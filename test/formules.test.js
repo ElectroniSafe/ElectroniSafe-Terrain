@@ -188,3 +188,72 @@ test('version libre : aucune limite de places', async (t) => {
   const view = await (await fetch(origin + '/api/state')).json();
   assert.equal(view.plan, undefined);
 });
+
+test('mission temporaire : le compte occupe une place, ni la limite ni sa levée ne contournent la formule', async (t) => {
+  const { today } = require('../lib/business');
+  const server = createServer({
+    filename: ':memory:',
+    hostingEnv: { ...env, TERRAIN_PLAN: 'artisan' },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  let cookie;
+  const call = async (path, body, method = body === undefined ? 'GET' : 'POST') => {
+    const headers = { origin, 'content-type': 'application/json' };
+    if (cookie) headers.cookie = cookie;
+    const res = await fetch(origin + '/api/' + path, { method, headers, body: JSON.stringify(body) });
+    if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0];
+    return { status: res.status, data: await res.json() };
+  };
+  const password = randomUUID();
+  const setup = await call('setup', {
+    company: 'Entreprise fictive',
+    name: 'Patron',
+    email: 'patron@example.org',
+    password,
+  });
+  assert.equal(setup.status, 200, JSON.stringify(setup.data));
+  const tech = (n) => ({
+    name: 'Renfort ' + n,
+    email: `renfort${n}@example.org`,
+    password,
+    role: 'tech',
+    informed: true,
+  });
+  const from = today();
+  const to = new Date(Date.parse(from + 'T12:00:00Z') + 7 * 86400000).toISOString().slice(0, 10);
+
+  // Compte créé pour une mission temporaire : il prend une place comme les autres.
+  const a = await call('users', tech(1));
+  assert.equal(a.status, 200, JSON.stringify(a.data));
+  const mission = await call('equipe/limit', { id: a.data.id, from, to });
+  assert.equal(mission.status, 200, JSON.stringify(mission.data));
+  assert.equal((await call('state')).data.plan.used, 2);
+  assert.equal((await call('users', tech(2))).status, 200);
+
+  // Formule pleine (3 places) : un nouveau renfort est refusé, même destiné à une mission.
+  const refused = await call('users', tech(3));
+  assert.equal(refused.status, 403);
+  assert.match(refused.data.error || JSON.stringify(refused.data), /places de la formule Artisan/);
+
+  // Lever la mission ne crée ni ne libère de place.
+  assert.equal((await call('equipe/limit', { id: a.data.id, clear: true })).status, 200);
+  let view = (await call('state')).data;
+  assert.equal(view.plan.used, 3);
+  assert.equal(view.plan.full, true);
+
+  // Désactiver le renfort libère la place ; le réactiver quand c'est plein est refusé,
+  // y compris après lui avoir posé une nouvelle période de mission.
+  const renfort = view.users.find((u) => u.id === a.data.id);
+  assert.equal((await call('users/' + renfort.id, { ...renfort, active: false }, 'PUT')).status, 200);
+  assert.equal((await call('users', tech(3))).status, 200);
+  view = (await call('state')).data;
+  const inactive = view.users.find((u) => u.id === a.data.id);
+  assert.equal(inactive.active, false);
+  await call('equipe/limit', { id: inactive.id, from, to });
+  const again = await call('users/' + inactive.id, { ...inactive, active: true }, 'PUT');
+  assert.equal(again.status, 403, JSON.stringify(again.data));
+  assert.equal((await call('state')).data.plan.used, 3);
+});
