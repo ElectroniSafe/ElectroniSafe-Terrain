@@ -97,6 +97,7 @@ test('export lisible hors ligne des fiches, archives, photos sur disque, contrat
     try {
       database.set('company', 'Société fictive');
       database.set('licence.pro', secret);
+      database.set('contraintes.v1.worker.boss', JSON.stringify({ skills: ['alarme'] }));
       database.set('droits.v1', JSON.stringify({ profiles: [], assignments: {} }));
       database.insert(
         'users',
@@ -192,6 +193,9 @@ test('export lisible hors ligne des fiches, archives, photos sur disque, contrat
       const files = tar(path + '.tar');
       assert.match(files['LIRE-MOI.txt'].toString(), /contrats/);
       assert.equal(JSON.parse(files['entreprise.json']).company, 'Société fictive');
+      assert.deepEqual(JSON.parse(files['entreprise.json']).options['contraintes.v1.worker.boss'].skills, [
+        'alarme',
+      ]);
       for (const folder of ['users', 'customers', 'clients', 'equipment', 'contracts', 'jobs', 'catalog'])
         assert.ok(Object.keys(files).some((n) => n.startsWith('fiches/' + folder + '/')));
       assert.equal(JSON.parse(files['fiches/contracts/abonnement.json']).amount, 83);

@@ -169,6 +169,7 @@ function purge(db, id, name, backup, mode) {
     for (const table of ['jobs', 'contracts', 'equipment']) {
       db.prepare(`DELETE FROM ${table} WHERE clientId=?`).run(id);
     }
+    db.prepare('DELETE FROM settings WHERE key=?').run('contraintes.v1.site.' + id);
     check(db.prepare('DELETE FROM clients WHERE id=?').run(id).changes === 1, 'Site introuvable.');
     db.exec('COMMIT');
     vault.finish(db, true);

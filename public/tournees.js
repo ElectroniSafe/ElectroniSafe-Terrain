@@ -224,7 +224,7 @@ const Tournees = (() => {
      ${
        admin
          ? `<div class="rt-head"><div class="rt-title"><span class="rt-count">${n}</span><div><h3>Maintenances à affecter</h3><small>Toutes les échéances · sans réservation</small></div></div>
-     <div class="rt-buttons">${task('queue', 'Voir la liste')}${task('plan', 'Proposer une tournée', true)}<button class="ib" data-route="settings" title="Réglages des tournées" aria-label="Réglages des tournées">${icon('settings-2')}</button></div></div>`
+     <div class="rt-buttons">${task('queue', 'Voir la liste')}${task('plan', 'Proposer une tournée', true)}${task('period', 'Plusieurs semaines')}<button class="ib" data-route="settings" title="Réglages des tournées" aria-label="Réglages des tournées">${icon('settings-2')}</button></div></div>`
          : ''
      }
      <div class="rt-body"><div class="rt-heading"><h3>${admin ? 'Tournée' : 'Ma tournée'} · ${smallDate(date)}</h3><div class="rt-buttons"><input type="date" id="rt-date" aria-label="Jour de la tournée" value="${esc(date)}">${admin ? `<select id="rt-worker" aria-label="Tournée de l’intervenant">${workerOptions(person.id)}</select>` : ''}</div></div>
@@ -309,7 +309,7 @@ const Tournees = (() => {
     show(
       'Proposer une tournée',
       `<form id="rt-plan">
-     <p>Les rendez-vous attribués gardent leurs horaires. Vous pourrez vérifier la proposition avant de la valider.</p>
+     <p>Les rendez-vous attribués gardent leurs horaires. Pour intégrer les pauses et les disponibilités au calcul, utilisez « Plusieurs semaines », même pour une journée.</p>
      <div class="rt-form">${select('userId', 'Intervenant', workerOptions(person))}${field('date', 'Jour de la tournée', date, 'date', `min="${now()}" required`)}
      ${field('start', 'Départ dès', previous?.start || '08:30', 'time', 'required')}${field('end', 'Fin au plus tard', previous?.end || '17:30', 'time', 'required')}
      ${field('limit', 'Ajouts maximum', previous?.limit || 5, 'number', 'min="1" max="10" required')}</div>
@@ -427,6 +427,276 @@ const Tournees = (() => {
       }
     };
   }
+  const periodButton = (key, title) =>
+    `<button class="btn slim" type="button" data-period="${key}">${esc(title)}</button>`;
+  function rules(r, back, kind = 'worker', id = '') {
+    const worker = kind === 'worker';
+    const items = worker
+      ? workers()
+      : db.clients.filter((c) => !c.archivedOn).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    id = id || items[0]?.id;
+    const saved = (worker ? r.workers : r.sites).find((v) => v.id === id);
+    const rule = saved?.rule || (worker ? r.defaultWorker : r.defaultSite);
+    const rows = (key) =>
+      `<div id="rt-${key}"></div>${periodButton(key, key === 'parts' ? 'Ajouter une référence' : 'Ajouter une indisponibilité')}`;
+    const weekdays = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+    show(
+      'Disponibilités et compétences',
+      `<form id="rt-rules">
+     <div class="grid">${select('kind', 'Réglages de', option('worker', 'Intervenant', kind) + option('site', 'Site', kind))}
+      ${select('target', worker ? 'Intervenant' : 'Site', items.map((o) => option(o.id, worker ? o.name : [o.name, o.city].filter(Boolean).join(' · '), id)).join(''))}</div>
+      <p class="rt-note">${saved ? 'Règle enregistrée. Elle s’applique aussi aux nouvelles affectations manuelles.' : 'Valeurs proposées pour la simulation. Enregistrer pour appliquer ces contraintes aux nouvelles affectations.'} Les anciens créneaux restent inchangés.</p>
+      <h3>${worker ? 'Jours de travail' : 'Jours d’accès'}</h3>
+      <div class="rt-week">${weekdays.map((label, i) => `<label class="checkbox"><input type="checkbox" name="weekday" value="${(i + 1) % 7}" ${rule.weekdays.includes((i + 1) % 7) ? 'checked' : ''}> ${label}</label>`).join('')}</div>
+      <div class="grid">${field('start', worker ? 'Début du service' : 'Ouverture', rule.start, 'time', 'required')}${field('end', worker ? 'Fin du service' : 'Fermeture', rule.end, 'time', 'required')}
+      ${worker ? field('breakStart', 'Début de pause', rule.breakStart, 'time') + field('breakEnd', 'Fin de pause', rule.breakEnd, 'time') : ''}
+      ${field('skills', worker ? 'Compétences' : 'Compétences requises', rule.skills.join(', '), 'text', 'placeholder="Ajax, vidéo" maxlength="1600"', true)}</div>
+      <p class="rt-note">Séparez les compétences par une virgule. Toutes les compétences demandées par le site doivent figurer sur la fiche de l’intervenant.</p>
+      <h3>${worker ? 'Congés et absences' : 'Fermetures du site'}</h3>${rows('absence')}
+      ${!worker && (r.stock || rule.parts?.length) ? `<h3>Matériel requis par visite</h3><p class="rt-note">Saisissez les références exactes du stock. Les besoins sont cumulés sur la période, sans réapprovisionnement ni réservation.</p>${rows('parts')}` : ''}
+      ${errorBox}
+      <div class="actions">${saved ? periodButton('reset', 'Rétablir par défaut') : ''}${btn('close', 'Retour')}${submit('Enregistrer')}</div>
+    </form>`,
+      back,
+    );
+    const form = $('#rt-rules'),
+      f = form.elements;
+    // Changer de fiche n’est pas une modification des contraintes.
+    form.addEventListener('input', (e) => {
+      if (e.target === f.kind || e.target === f.target) e.stopPropagation();
+    });
+    const go = (targetKind, targetId) => {
+      if (editing && !confirm('Changer de fiche sans enregistrer ?')) {
+        f.kind.value = kind;
+        f.target.value = id;
+        return;
+      }
+      rules(r, back, targetKind, targetId);
+    };
+    f.target.onchange = () => go(kind, f.target.value);
+    f.kind.onchange = () => go(f.kind.value, '');
+    for (const k of ['absence', 'parts']) {
+      const box = $('#rt-' + k);
+      if (!box) continue;
+      const add = (line = {}) => {
+        const row = document.createElement('div');
+        row.className = 'rt-rule-line';
+        row.innerHTML =
+          (k === 'absence'
+            ? field('from', 'Du', line.from, 'date', 'required') +
+              field('to', 'Au inclus', line.to, 'date', 'required')
+            : field('ref', 'Référence', line.ref, 'text', 'required maxlength="100"') +
+              field('qty', 'Quantité', line.qty ?? 1, 'number', 'min="1" max="10000" required')) +
+          periodButton('remove', 'Retirer');
+        row.querySelector('button').onclick = () => {
+          row.remove();
+          editing = true;
+        };
+        box.append(row);
+      };
+      for (const row of rule[k] || []) add(row);
+      form.querySelector(`[data-period="${k}"]`).onclick = () => {
+        add();
+        editing = true;
+      };
+    }
+    const save = async (rule) => {
+      const next = await request('routes/period/rules', { id, kind, version: r.version, rule });
+      if (!form.isConnected) return;
+      Object.assign(r, next);
+      rules(r, back, kind, id);
+      toast(rule ? 'Contraintes enregistrées' : 'Réglages rétablis');
+    };
+    const reset = form.querySelector('[data-period="reset"]');
+    if (reset)
+      reset.onclick = async () => {
+        if (!confirm('Supprimer ces contraintes et revenir aux réglages par défaut ?')) return;
+        try {
+          await save(null);
+        } catch (e) {
+          failure(e);
+        }
+      };
+    const lines = (k) =>
+      [...form.querySelectorAll('#rt-' + k + ' .rt-rule-line')].map((row) =>
+        [...row.querySelectorAll('input')].map((x) => x.value),
+      );
+    onSubmit(form, async (data) => {
+      await save({
+        start: data.start,
+        end: data.end,
+        breakStart: data.breakStart,
+        breakEnd: data.breakEnd,
+        weekdays: new FormData(form).getAll('weekday').map(Number),
+        skills: data.skills
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        absence: lines('absence').map(([from, to]) => ({ from, to })),
+        parts: lines('parts').map(([ref, qty]) => ({ ref, qty: +qty })),
+      });
+    });
+    editing = false;
+  }
+  async function period(previous, r) {
+    if (!r) {
+      r = await request('routes/period/rules');
+      if (!admin || !$('#rt')) return;
+    }
+    const from = previous?.from || (day >= now() ? day : now());
+    const list = queue();
+    const active = workers();
+    const hasTech = active.some((u) => u.role === 'tech');
+    show(
+      'Planifier plusieurs semaines',
+      `<form id="rt-period">
+    <div class="rt-heading"><h3>Jusqu’à 30 jours</h3>${periodButton('rules', 'Disponibilités et compétences')}</div>
+    <div class="rt-period-grid">
+      ${field('from', 'Du', from, 'date', `min="${now()}" required`)}
+      ${field('to', 'Au inclus', previous?.to || shift(from, 29), 'date', 'required')}
+      ${field('limit', 'Ajouts / jour / personne', previous?.limit ?? 5, 'number', 'min="1" max="10" required')}
+      ${field('tolerance', 'Écart maximal (jours)', previous?.tolerance ?? 7, 'number', 'min="0" max="365" required')}
+    </div>
+    <p class="rt-note">L’écart autorise à avancer ou retarder la visite par rapport à son échéance, dans les dates du contrat. Les rendez-vous fixés sont conservés.</p>
+    <h3>Équipe</h3>
+    <div class="rt-people">${active
+      .map((u, i) => {
+        const rule = r.workers.find((a) => a.id === u.id)?.rule || r.defaultWorker;
+        const selected = previous
+          ? previous.workers.includes(u.id)
+          : (u.role === 'tech' || !hasTech) && i < 20;
+        return `<label class="rt-choice"><input type="checkbox" name="worker" value="${esc(u.id)}" ${selected ? 'checked' : ''}><span><b>${esc(u.name)}</b><small>${join(rule.start + ' – ' + rule.end, rule.skills.join(', '))}<br>${esc(baseNote(u.id))}</small></span></label>`;
+      })
+      .join('')}</div>
+    <div class="rt-heading"><h3>Maintenances à comparer</h3><span id="rt-n"></span></div>
+    <div class="rt-buttons">${periodButton('due', 'Échéances de la période')}${periodButton('clear', 'Tout décocher')}</div>
+    <div class="rt-pending">${list.map((j) => `<label class="rt-choice"><input type="checkbox" name="job" value="${esc(j.id)}"><span><b>${siteName(j)}</b><small>${join(site(j)?.city, format(j.date))}</small></span><b>${dur(j.duration)}</b></label>`).join('') || '<p>Aucune maintenance en attente.</p>'}</div>
+    <p class="rt-note" role="status">Simulation sans réservation. ${db.demo ? 'Estimation locale en démonstration.' : 'Après comparaison locale, chaque trajet retenu est vérifié sur le réseau routier.'}</p>
+    ${errorBox}<div class="actions">${btn('close', 'Annuler')}${submit('Simuler la période')}</div></form>`,
+      null,
+      'wide',
+    );
+    const form = $('#rt-period'),
+      f = form.elements;
+    const read = () => {
+      const fields = new FormData(form);
+      return {
+        from: f.from.value,
+        to: f.to.value,
+        limit: +f.limit.value,
+        tolerance: +f.tolerance.value,
+        workers: fields.getAll('worker'),
+        ids: fields.getAll('job'),
+      };
+    };
+    const count = () => {
+      $('#rt-n').textContent = read().ids.length + ' / 120';
+    };
+    function pick(mode) {
+      let n = 0;
+      form.querySelectorAll('input[name="job"]').forEach((el, i) => {
+        const date = list[i].date;
+        el.checked =
+          mode === 'restore'
+            ? previous.ids.includes(el.value)
+            : mode === 'due' && date >= f.from.value && date <= f.to.value && n++ < 120;
+      });
+      count();
+    }
+    const bounds = () => {
+      if (!f.from.value) return;
+      f.to.min = f.from.value;
+      f.to.max = shift(f.from.value, 29);
+      if (f.to.value < f.to.min || f.to.value > f.to.max) f.to.value = f.to.max;
+    };
+    bounds();
+    pick(previous ? 'restore' : 'due');
+    f.from.onchange = () => {
+      bounds();
+      pick('due');
+    };
+    f.to.onchange = () => pick('due');
+    form.onchange = count;
+    // La sélection prépare seulement un calcul. Elle ne modifie aucune fiche.
+    form.addEventListener('input', (e) => e.stopPropagation());
+    form.querySelector('[data-period="rules"]').onclick = () => {
+      const snapshot = read();
+      rules(r, () => period(snapshot, r));
+    };
+    for (const mode of ['clear', 'due'])
+      form.querySelector(`[data-period="${mode}"]`).onclick = () => pick(mode);
+    onSubmit(form, async () => {
+      const q = read();
+      if (!q.ids.length || q.ids.length > 120 || !q.workers.length || q.workers.length > 20)
+        throw Error('Choisissez 1 à 20 intervenants et 1 à 120 maintenances.');
+      const busy = form.querySelector('[role="status"]'),
+        old = busy.textContent;
+      busy.textContent = 'Calcul en cours… La vérification des itinéraires peut prendre plusieurs minutes.';
+      const inputs = form.querySelectorAll('input, [data-period]');
+      for (const el of inputs) el.disabled = true;
+      try {
+        const result = await request('routes/period/preview', q);
+        if (form.isConnected) periodPreview(q, result, r);
+      } finally {
+        busy.textContent = old;
+        for (const el of inputs) el.disabled = false;
+      }
+    });
+  }
+  function periodPreview(q, result, r) {
+    const { comparison, routes, blocked, count, omitted } = result;
+    const totals = (field) => routes.reduce((n, a) => n + a[field], 0);
+    const title = (id) => esc(byId('users', id)?.name);
+    const label = (id) => siteName(byId('jobs', id));
+    const comparisonLine = (m) => `${m.count} ajouts · ${km(m.km)} · ${time(m.minutes)}`;
+    show(
+      'Vérifier la période',
+      `<section class="rt-preview rt-period-preview">
+     <h3>${format(q.from)} – ${format(q.to)}</h3>
+     <p>${many(count, 'maintenance proposée', 'maintenances proposées')} sur ${q.ids.length} · ${many(routes.length, 'tournée modifiée', 'tournées modifiées')}</p>
+     ${routes.length ? `<div class="rt-metrics">${metric('Distance', km(totals('km')))}${metric('Route', time(totals('minutes')))}${metric('Sur site', time(totals('work')))}${metric('À affecter', blocked.length)}</div><p>Totaux des journées modifiées, visites déjà fixées comprises. ${db.demo ? 'Estimations locales.' : ''}</p>` : ''}
+     ${routes.some((a) => a.estimated) ? '<p class="rt-warning" role="alert">Service routier indisponible sur certains trajets. Vérifiez les estimations avant de confirmer.</p>' : ''}
+     <details><summary>Comparer les scénarios</summary><p>Comparaison locale des journées compatibles avant vérification routière, avec les mêmes contraintes. Le scénario de référence remplit les premières journées disponibles dans l’ordre des échéances.</p>
+     <p>Par échéance · ${comparisonLine(comparison.before)}<br>Scénario retenu · ${comparisonLine(comparison.after)}</p>
+     <p>${comparison.comparable ? 'Les deux scénarios portent sur les mêmes visites.' : 'Périmètres différents ou journées écartées après calcul routier. Les totaux ne sont pas directement comparables.'}</p></details>
+     ${blocked.length || omitted.length ? `<details open><summary>À vérifier · ${blocked.length + omitted.length}</summary>${blocked.map((j) => `<p>${label(j.id)} · ${esc(j.reason)}</p>`).join('')}${omitted.map((o) => `<p>${title(o.userId)} ${o.date ? format(o.date) : ''} · ${esc(o.reason)}</p>`).join('')}</details>` : ''}
+     ${routes
+       .sort((a, b) => a.date.localeCompare(b.date))
+       .map(
+         (
+           route,
+           i,
+         ) => `<details ${i === 0 ? 'open' : ''}><summary>${longDate(route.date)} · ${title(route.userId)} · ${clock(route.start)} – ${clock(route.end)} · ${km(route.km)}</summary>
+       <p>${esc(baseNote(route.userId))} Route ${dur(route.minutes)} · Sur site ${dur(route.work)}</p>
+       ${route.stops.map((j) => `<div class="rt-period-stop"><b>${esc(j.time)}</b><span>${label(j.id)}<small>${join(site(byId('jobs', j.id))?.city, dur(byId('jobs', j.id).duration))}</small></span><span>${j.proposed ? 'Ajout' : 'Fixe'}</span></div>`).join('')}</details>`,
+       )
+       .join('')}
+     <p>Aucun client n’est averti automatiquement. Vérifiez les disponibilités et le matériel avant validation.</p>
+     ${errorBox}<div class="actions">${btn('close', 'Ajuster')}${result.token ? `<button class="btn primary" type="button" data-period="apply">Valider ${many(count, 'affectation')}</button>` : ''}</div></section>`,
+      () => period(q, r),
+      'wide',
+    );
+    const apply = modal.querySelector('[data-period="apply"]');
+    if (apply)
+      apply.onclick = async () => {
+        apply.disabled = true;
+        try {
+          const saved = await request('routes/period/apply', { token: result.token });
+          if (!apply.isConnected) return;
+          hide();
+          day = routes[0].date;
+          tech = routes[0].userId;
+          await load();
+          render();
+          toast(many(saved.count, 'maintenance affectée', 'maintenances affectées'));
+        } catch (e) {
+          if (apply.isConnected) failure(e);
+        } finally {
+          apply.disabled = false;
+        }
+      };
+  }
+
   function mount() {
     const host = $('#rt');
     if (!host) return;
@@ -466,6 +736,7 @@ const Tournees = (() => {
       queue: list,
       settings: setup,
       plan: () => planner(),
+      period: () => period(),
       recalculate: Positions.recalculate,
     }[button.dataset.route];
     if (!fn) return;

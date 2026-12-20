@@ -22,7 +22,7 @@ Le TAR et son contenu extrait sont en clair. Limiter les accès, appliquer sa pr
 
 ## Périmètre et traçabilité
 
-- Fiches JSON en UTF-8, liens par identifiants, contrats et montants, utilisateurs et profils, équipements, catalogue, visites ouvertes et clôturées, informations de remise, signatures, journal disponible et réglages métier.
+- Fiches JSON en UTF-8, liens par identifiants, contrats et montants, utilisateurs, profils et disponibilités de planning configurées, équipements, catalogue, visites ouvertes et clôturées, informations de remise, signatures, journal disponible et réglages métier.
 - Rapports PDF générés à partir des données figées à la clôture. Les JPEG sont aussi fournis séparément. Pour les rapports dépassant la limite de 64 Mio de photos incorporées, le PDF renvoie au dossier des clichés.
 - Archives encore conservées incluses. Les éléments déjà effacés restent absents. Aucune copie des clés, mots de passe, sessions, paramètres SMTP ou facteurs d’authentification. Les points de départ personnels des intervenants sont exclus.
 - Le serveur consigne dans le journal le responsable, le début et la fin de transmission ou l’échec. La livraison HTTP ne permet pas de confirmer la conservation du téléchargement sur le poste.

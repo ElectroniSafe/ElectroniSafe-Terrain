@@ -581,3 +581,96 @@
     grid-template-columns: 1fr;
   }
 }
+#rt-period,
+#rt-rules {
+  min-width: 0;
+  container-type: inline-size;
+}
+.rt-period-grid,
+.rt-people {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.rt-people {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 20px;
+}
+.rt-people .rt-choice {
+  grid-template-columns: 24px minmax(0, 1fr);
+}
+.rt-week {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 6px 0 12px;
+}
+.rt-pending,
+.rt-people {
+  max-height: 34vh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.rt-pending {
+  margin: 10px 0;
+}
+.rt-period-preview details {
+  border-top: 1px solid var(--stroke);
+  padding: 12px 0;
+}
+.rt-period-preview summary {
+  color: var(--mint);
+  cursor: pointer;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.rt-rule-line,
+.rt-period-stop {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  gap: 8px;
+  align-items: end;
+  margin: 10px 0;
+}
+.rt-period-stop {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 15px;
+  overflow-wrap: anywhere;
+}
+.rt-period-stop small {
+  display: block;
+  color: var(--sub);
+}
+.rt-period-stop span:last-child {
+  font-size: 12px;
+}
+#rt-period .btn,
+.rt-period-preview .btn {
+  white-space: normal;
+}
+@media (min-width: 800px) {
+  dialog.wide:has(#rt-period) {
+    width: min(940px, 94vw);
+  }
+}
+@container (max-width:680px) {
+  .rt-period-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rt-people {
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width:415px) {
+  .rt-rule-line,
+  #rt-rules .grid,
+  .rt-period-grid {
+    grid-template-columns: 1fr;
+  }
+  .rt-rule-line {
+    padding: 10px;
+    background: var(--raised);
+    border-radius: 8px;
+  }
+}

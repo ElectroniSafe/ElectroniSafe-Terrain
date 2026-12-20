@@ -48,6 +48,7 @@ const terrainSecurity = (() => {
     plan: 'Planification',
     geocodage: 'Recalcul de la position',
     'affectation-tournee': 'Affectation de tournée',
+    'contraintes-planning': 'Disponibilités et contraintes du planning',
     'reglages-tournees': 'Réglages des tournées',
     'depart-personnel': 'Point de départ personnel enregistré',
     'depart-retire': 'Point de départ personnel retiré',
