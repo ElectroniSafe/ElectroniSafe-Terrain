@@ -20,6 +20,18 @@ const Abonnement = (() => {
     const f = info.grille[code];
     return (f.prix_ht + places * info.place_ht) * durees()[duree].mois_payes;
   }
+  // Libellé déduit des durées envoyées par le portail : aucune remise écrite en dur.
+  function libelleDuree(code, d) {
+    if (code === 'mois') return 'Mensuel, sans engagement';
+    if (!Number.isInteger(d.mois) || !Number.isInteger(d.mois_payes) || d.mois < 1)
+      return esc(d.libelle || code);
+    const ans = d.mois / 12;
+    const offerts = d.mois - d.mois_payes;
+    return (
+      (Number.isInteger(ans) ? ans + (ans > 1 ? ' ans' : ' an') : d.mois + ' mois') +
+      (offerts > 0 ? ', ' + offerts + ' mois offerts' : '')
+    );
+  }
   const periode = (duree) => (duree === 'mois' ? 'par mois' : duree === 'an' ? 'pour 1 an' : 'pour 2 ans');
   function status(a) {
     if (!a) {
@@ -55,8 +67,8 @@ const Abonnement = (() => {
     const actuelle = a?.duree || 'mois';
     const choix = Object.entries(durees())
       .map(
-        ([code]) =>
-          `<option value="${code}"${code === actuelle ? ' selected' : ''}>${code === 'mois' ? 'Mensuel, sans engagement' : code === 'an' ? '1 an, 2 mois offerts' : '2 ans, −25 %'}</option>`,
+        ([code, d]) =>
+          `<option value="${code}"${code === actuelle ? ' selected' : ''}>${libelleDuree(code, d)}</option>`,
       )
       .join('');
     return `<form id="abonnement-form"><label>Formule<select name="formule">${options}</select></label>
