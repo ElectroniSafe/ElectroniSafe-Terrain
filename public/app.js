@@ -386,6 +386,11 @@ function paint() {
       'afterbegin',
       '<p class="rt-warning" role="status">Abonnement suspendu · consultation et export uniquement</p>',
     );
+  if (db.rightsAlerts?.late || db.rightsAlerts?.soon)
+    $('main').insertAdjacentHTML(
+      'afterbegin',
+      `<p class="rt-warning" role="status">Demandes de droits · ${db.rightsAlerts.late} en retard · ${db.rightsAlerts.soon} à rendre sous 7 jours · Outils métier, Passations et contrôles</p>`,
+    );
   if (page === 'catalog') Catalogue.bind();
   if (page === 'consumption') Consommation.bind();
   if (page === 'home') positionPins();

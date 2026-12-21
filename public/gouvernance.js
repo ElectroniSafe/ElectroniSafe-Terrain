@@ -96,6 +96,9 @@ const Gouvernance = (() => {
       'J’ai vérifié l’identité, les champs concernés et le traitement demandé.',
     );
     const dsr =
+      (d.alerts.late || d.alerts.soon
+        ? `<p class="rt-warning" role="status">${join(d.alerts.late ? d.alerts.late + ' réponse(s) en retard' : '', d.alerts.soon ? d.alerts.soon + ' réponse(s) dues sous 7 jours' : '')}</p>`
+        : '') +
       line(
         'N’ajoutez aucun justificatif. Corrigez la fiche ou appliquez l’effacement depuis les écrans habituels avant de confirmer ici.',
       ) +
@@ -113,6 +116,7 @@ const Gouvernance = (() => {
         ) +
           choose('kind', 'Demande', d.types) +
           check('name', 'Nom') +
+          check('contact', 'Contact') +
           check('phone', 'Téléphone') +
           check('email', 'Courriel') +
           verified,
@@ -120,8 +124,27 @@ const Gouvernance = (() => {
       ) +
       entries(d.requests, (x) =>
         section(
-          [format(x.date), byId('customers', x.customer)?.name || 'Compte supprimé', x.kind].join(' · '),
+          [
+            format(x.date),
+            byId('customers', x.customer)?.name || 'Compte supprimé',
+            x.kind,
+            (x.due < now() ? 'En retard · réponse due le ' : 'Réponse due le ') + format(x.due),
+          ].join(' · '),
           line('Champs vérifiés', x.fields.join(', ')) +
+            (x.extended
+              ? line('Prolongation', format(x.extended.date), x.extended.reason)
+              : form(
+                  'demande',
+                  { id: x.id, version: x.version, action: 'prolonger' },
+                  field(
+                    'reason',
+                    'Motif de prolongation à communiquer à la personne',
+                    '',
+                    'text',
+                    'required maxlength="400"',
+                  ),
+                  'Prolonger de deux mois',
+                )) +
             (x.kind === 'Accès'
               ? form(
                   'demande',
@@ -139,7 +162,9 @@ const Gouvernance = (() => {
         ),
       ) +
       '<h3>Décisions sans identité</h3>' +
-      entries(d.closed, (x) => line(format(x.date), x.kind, x.outcome));
+      entries(d.closed, (x) =>
+        line(format(x.date), x.kind, x.outcome, x.late ? 'Hors délai' : '', x.extended ? 'Prolongée' : ''),
+      );
     const purges =
       '<h3>Derniers passages</h3>' +
       entries(d.retention.history, (x) =>

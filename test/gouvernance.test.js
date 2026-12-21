@@ -161,3 +161,49 @@ test('F104 · erreurs à confirmer, empreinte du lot conservée sans tableau bru
   assert(!replay.token);
   assert(!JSON.stringify(records(s, 'gouvernance').list('lot')).includes('Rue fictive'));
 });
+test('F101 · échéance d’un mois, prolongation motivée, alerte et demande ouverte jamais purgée', async (t) => {
+  const { s, customerId, send, opt } = setup(t);
+  s.update('customers', customerId, { ...s.get('customers', customerId), contact: 'Personne fictive' });
+  await send('demande', {
+    customer: customerId,
+    action: 'ouvrir',
+    kind: 'Accès',
+    contact: true,
+    verified: true,
+  });
+  let [entry] = (await send('state')).requests;
+  assert.equal(entry.due, plus(today(), 1, 0));
+  const d = { id: entry.id, version: entry.version, action: 'export', verified: true };
+  assert.deepEqual((await send('demande', d)).export, { contact: 'Personne fictive' });
+  assert.deepEqual(api.alerts(s, today()), { late: 0, soon: 0 });
+  assert.deepEqual(api.alerts(s, plus(entry.due, 0, -3)), { late: 0, soon: 1 });
+  assert.deepEqual(api.alerts(s, plus(entry.due, 0, 1)), { late: 1, soon: 0 });
+  await assert.rejects(send('demande', { ...d, action: 'prolonger' }), { status: 400 });
+  await send('demande', { ...d, action: 'prolonger', reason: 'Demandes multiples à rapprocher' });
+  [entry] = (await send('state')).requests;
+  assert.equal(entry.due, plus(today(), 3, 0));
+  await assert.rejects(
+    send('demande', { ...d, version: entry.version, action: 'prolonger', reason: 'Encore' }),
+    {
+      status: 409,
+    },
+  );
+  // Un passage de conservation bien après l’échéance ne retire pas une demande ouverte.
+  const later = plus(today(), 0, 400);
+  const engine = require('../lib/conservation').conservation({
+    ...opt,
+    schedule: false,
+    clock: () => new Date(later + 'T12:00:00'),
+  });
+  t.after(engine.stop);
+  engine.run();
+  const row = s.db.prepare("SELECT expires FROM extension_records WHERE kind='demande'").get();
+  assert.ok(row && row.expires > later);
+  assert.deepEqual(api.alerts(s, later), { late: 1, soon: 0 });
+  await send('demande', { ...d, version: entry.version, action: 'clore', outcome: 'Réponse remise' });
+  assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM extension_records WHERE kind='demande'").get().n, 0);
+  const [closed] = (await send('state')).closed;
+  assert.equal(closed.extended, true);
+  assert.ok(!JSON.stringify(closed).includes(customerId));
+  assert.deepEqual(api.alerts(s, later), { late: 0, soon: 0 });
+});

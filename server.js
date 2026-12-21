@@ -300,6 +300,8 @@ function createServer({
           : undefined,
       permissions: me?.role === 'admin' ? rights.config(database) : undefined,
       retention: me?.role === 'admin' ? retention.plan() : undefined,
+      rightsAlerts:
+        me?.role === 'admin' && database.suite ? require('./lib/gouvernance').alerts(database) : undefined,
       licence: me?.role === 'admin' ? licence.info() : undefined,
       recovery: !!mail,
       hosted: !!automation || !!hosting,
