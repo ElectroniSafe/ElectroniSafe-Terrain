@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { Readable } = require('node:stream');
+const fs = require('node:fs');
+const path = require('node:path');
+const { store } = require('../lib/store');
+const { service, apply, appearance, signals, channel } = require('../lib/liaison');
+const { records } = require('../lib/dossiers');
+const now = Date.now(),
+  day = 86400000;
+function setup(t, box = false) {
+  const s = store(':memory:', require('../seed'));
+  s.extensions = true;
+  const log = [];
+  const actor = s.get('users', 'u0'),
+    tech = s.get('users', 'u2');
+  let dir,
+    env = {};
+  if (box) {
+    const temp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'liaison-'));
+    t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+    dir = path.join(temp, 'formation');
+    fs.mkdirSync(dir);
+    env = { TERRAIN_DOSSIER_ECHANGES: dir, TERRAIN_CODE_AGENCE: 'formation' };
+  }
+  const options = {
+    database: s,
+    signedIn: (req) => req.user,
+    security: { log: (...x) => log.push(x) },
+    clock: () => now,
+    schedule: false,
+    env,
+  };
+  const listener = service(options);
+  t.after(() => {
+    listener.stop();
+    s.db.close();
+  });
+  async function call(key, user = actor, body) {
+    const req = Object.assign(Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []), {
+      user,
+      method: body ? 'POST' : 'GET',
+      headers: { 'content-type': 'application/json' },
+    });
+    let result;
+    await listener.route(
+      req,
+      {
+        writeHead() {},
+        end(data) {
+          result = JSON.parse(data);
+        },
+      },
+      '/api/liaison/' + key,
+    );
+    return result;
+  }
+  const send = (name, data) =>
+    fs.writeFileSync(
+      path.join(dir, 'service-' + name + '.json'),
+      JSON.stringify({ code: 'formation', version: 1, at: now, ...data }),
+    );
+  return { s, log, actor, tech, options, call, send, dir, env, ...listener };
+}
+const event = { equipmentId: 'e1-1', kind: 'batterie', value: 18, at: now };
+test('Accueil réservé au responsable, données limitées, restauration et conflit', async (t) => {
+  const { s, call, tech, actor, log } = setup(t);
+  const b = { title: 'Fictif', message: 'Essai', color: '#123ABC', hours: '', version: 0, cardId: '' };
+  assert.equal((await call('state')).active, false);
+  await assert.rejects(call('state', tech), { status: 403 });
+  await assert.rejects(call('refresh', actor, {}), { status: 409 });
+  await assert.rejects(call('appearance', tech, b), { status: 403 });
+  await assert.rejects(call('appearance', actor, { ...b, color: 'rouge' }), { status: 400 });
+  await call('appearance', actor, b);
+  assert.deepEqual(Object.keys(appearance(s)).sort(), ['color', 'hours', 'message', 'title']);
+  await assert.rejects(call('appearance', actor, b), { status: 409 });
+  const { cardId, version } = await call('state');
+  await call('appearance', actor, { cardId, version, clear: true });
+  assert.equal(appearance(s), null);
+  assert.equal(log.length, 2);
+});
+test('Alertes de session sans adresse ni intitulé, refus si compte désactivé', async (t) => {
+  const { call, tech } = setup(t);
+  const reply = await call('notifications', tech);
+  assert.deepEqual(Object.keys(reply).sort(), ['count', 'owner', 'revision']);
+  assert.equal(reply.owner, tech.id);
+  await assert.rejects(call('notifications', { ...tech, active: false }), { status: 403 });
+});
+test('Alerte du parc, non-rejeu, retrait du matériel et purge réelle des signaux à 24 heures', (t) => {
+  const { s } = setup(t);
+  assert.equal(apply(s, { events: [event] }, now), 1);
+  assert.equal(signals(s, now)[0].fault, true);
+  assert.ok(
+    require('../lib/parc')
+      .overview(s)
+      .some((d) => d.label.includes('18 %')),
+  );
+  assert.equal(apply(s, { events: [event] }, now), 0);
+  assert.throws(() => apply(s, { events: [{ ...event, value: 102 }] }, now), { status: 400 });
+  assert.equal(signals(s, now + day).length, 0);
+  const e = s.get('equipment', event.equipmentId);
+  s.update('equipment', e.id, { ...e, retiredOn: '2026-01-01' });
+  assert.equal(signals(s, now).length, 0);
+  s.db
+    .prepare("UPDATE extension_records SET data=json_set(data,'$.at',?) WHERE domain='liaison'")
+    .run(now - day);
+  const c = require('../lib/conservation').conservation({
+    database: s,
+    security: { log() {} },
+    schedule: false,
+  });
+  c.run();
+  c.stop();
+  assert.equal(records(s, 'liaison').list('signal').length, 0);
+});
+test('Fichiers dédiés, refus de croisement, catalogue fictif sans activation et bilan agrégé', async (t) => {
+  const { env, call, send, tick, dir, options } = setup(t, true);
+  assert.throws(() => channel({ ...env, TERRAIN_HOSTED: '1', TERRAIN_SLUG: 'autre' }));
+  assert.throws(() => channel({ ...env, TERRAIN_DOSSIER_ECHANGES: __dirname }));
+  send('signaux', { code: 'autre', events: [event] });
+  tick();
+  assert.equal((await call('state')).problem, true);
+  assert.equal(fs.existsSync(path.join(dir, 'terrain-etat.json')), false);
+  send('signaux', { events: [event] });
+  for (const flag of ['suspended', 'demo']) service({ ...options, [flag]: true }).tick();
+  assert.equal(fs.existsSync(path.join(dir, 'terrain-etat.json')), false);
+  tick();
+  const data = JSON.parse(fs.readFileSync(path.join(dir, 'terrain-etat.json')));
+  assert.equal(data.metrics.alerts, 1);
+  assert.deepEqual(Object.keys(data.metrics).sort(), [
+    'alerts',
+    'cents',
+    'done',
+    'late',
+    'overdue',
+    'pending',
+    'sites',
+  ]);
+  send('bilan', data);
+  send('catalogue', {
+    catalogue: {
+      supplier: 'FICTIF',
+      revision: 1,
+      items: [{ kind: 'Alarme', name: 'Détecteur FICTIF', model: 'FICTIF-A', brand: 'FICTIF' }],
+    },
+  });
+  const response = await call('state');
+  assert.equal(response.problem, false);
+  assert.equal(response.pack.items.length, 1);
+  assert.equal(response.report.alerts, 1);
+  send('bilan', { ...data, at: now - 32 * day });
+  assert.equal((await call('state')).report, null);
+});
