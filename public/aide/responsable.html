@@ -23,12 +23,13 @@
     <main>
       <h1>Guide du responsable</h1>
       <p class="meta">
-        ElectroniSafe Terrain version 0.5.0 · décembre 2026 · pour le compte responsable de l’entreprise
+        ElectroniSafe Terrain version 0.6.0 · décembre 2026 · pour le compte responsable de l’entreprise
       </p>
       <p>
         Ce guide accompagne pas à pas la personne qui gère l’espace Terrain de l’entreprise : réglages,
-        équipe, clients, planning, rapports, outils métier (facturation, stocks, espace client, SMS…), données
-        et abonnement. Les captures d’écran montrent des données
+        équipe, clients, planning, rapports, outils métier (facturation, stocks, espace client, SMS, et les
+        outils de la version 0.6 s’ils sont activés), données et abonnement. Les captures d’écran montrent des
+        données
         <b>fictives</b>. Les noms de boutons et de menus sont écrits <b class="ui">comme ceci</b>, à
         l’identique de l’écran.
       </p>
@@ -765,6 +766,56 @@
         </li>
       </ul>
 
+      <h3 id="outils-06">Outils de la version 0.6 (si activés)</h3>
+      <p>
+        Ces outils sont <b>désactivés par défaut</b>. Ils apparaissent seulement si l’hébergeur ou
+        l’administrateur du serveur les a activés. Dans <b class="ui">Paramètres</b>, la ligne
+        <b class="ui">Outils métier</b> indique leur état ; vous ne pouvez pas le changer vous-même. Les
+        désactiver masque les écrans sans effacer les dossiers encore valides : ils réapparaissent à la
+        réactivation.
+      </p>
+      <ul>
+        <li>
+          <b class="ui">Pilotage de l’activité</b>, aussi sur le tableau de bord : retards, contrats à
+          échéance, factures échues, dépannages urgents, achats à prévoir, visites à vérifier avant
+          facturation et alertes du parc. <b class="ui">Insérer une urgence</b> compare l’effet d’un dépannage
+          sur la tournée de chaque intervenant disponible ; <b class="ui">Regrouper des visites</b> propose un
+          regroupement par secteur. Rien n’est créé ni affecté avant votre confirmation. Les trajets sont des
+          estimations, hors trafic.
+        </li>
+        <li>
+          <b class="ui">Carnet de santé et réception</b> : échéances des piles, batteries et composants par
+          appareil, étiquettes QR sans donnée confidentielle, plans par bâtiment et par étage avec les repères
+          des appareils. Après une installation clôturée, <b class="ui">Préparer le PV</b> fait signer le
+          procès-verbal de réception par le client ; téléchargez le PDF et remettez-le vous-même. En cas
+          d’erreur, <b class="ui">Annuler le PV</b> avec un motif obligatoire : le PV annulé reste archivé
+          avec la mention « Annulé » et une nouvelle réception peut être signée.
+        </li>
+        <li>
+          <b class="ui">Commerce et prévisions</b> : devis détaillés (matériel, main-d’œuvre, déplacement,
+          remise), puis intervention et facture à partir du devis accepté, sans ressaisie. Le client ne voit
+          jamais vos coûts ni vos marges. Vous y trouvez aussi la rentabilité par client, le prévisionnel des
+          douze prochains mois, la révision des contrats et un export comptable à faire contrôler par votre
+          comptable.
+        </li>
+        <li>
+          <b class="ui">Achats, flotte et garanties</b> : commandes fournisseurs et réceptions, retours en
+          garantie, suivi des lots, véhicules avec kilométrage saisi à la main, comptes de mission temporaires
+          pour les sous-traitants. Aucune position du personnel n’est enregistrée.
+        </li>
+        <li>
+          <b class="ui">Accueil client et échanges</b> : texte d’accueil de l’espace client et, si votre
+          hébergeur l’a prévu, échanges de fichiers avec des services séparés.
+          <b class="ui">Alertes de planning</b> prévient pendant la session en cours d’un changement de
+          planning.
+        </li>
+      </ul>
+      <p>
+        Chaque nouveau dossier a sa propre durée de conservation et s’efface automatiquement, même si les
+        outils sont ensuite désactivés. Le détail est dans le registre des outils métier, à compléter avant
+        d’utiliser ces outils avec des personnes réelles.
+      </p>
+
       <h2 id="rgpd">9. Durées de conservation et RGPD</h2>
       <div class="law">
         <p>
@@ -938,7 +989,7 @@
       </ol>
 
       <p class="foot">
-        ElectroniSafe Terrain · notice d’utilisation du responsable · version 0.5.0. Captures réalisées avec
+        ElectroniSafe Terrain · notice d’utilisation du responsable · version 0.6.0. Captures réalisées avec
         des données fictives. Questions : <a href="faq.html">questions fréquentes</a> ou
         contact@electronisafe.fr.
       </p>
