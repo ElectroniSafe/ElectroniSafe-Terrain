@@ -94,6 +94,8 @@ Une page d’entrée peut ouvrir `/?email=…` pour préremplir une seule fois l
 
 `TERRAIN_PLAN` (`solo`, `artisan`, `equipe`, `entreprise`), `TERRAIN_EXTRA_SEATS` (0 à 50) et `TERRAIN_PRICING` (`lancement` ou `normal`) fixent, en mode hébergé seulement, le nombre d’utilisateurs actifs autorisés. Le serveur refuse toute création ou réactivation de compte au-delà ; modifier un compte actif ou le désactiver reste possible. Après une baisse de formule, les comptes déjà actifs ne sont jamais désactivés automatiquement. Sans `TERRAIN_PLAN`, aucune limite : c’est le cas de la version libre.
 
+`TERRAIN_EXTENSIONS=1` ouvre les outils métier de la 0.6 pour l’entreprise servie par ce processus, comme l’option `--extensions`. Absente, vide ou à `0`, la variable les laisse fermés, comme sur une installation 0.5. Toute autre valeur bloque le démarrage. Contrairement aux formules, elle s’applique aussi hors mode hébergé. Les routes de ces outils répondent alors 404 et leurs menus disparaissent. Les paramètres du responsable indiquent l’état en lecture seule. Une désactivation après usage ne supprime rien : la table `extension_records` reste en base et le passage de conservation y applique toujours les échéances.
+
 ## Surveillance
 
 `GET /api/sante` contrôle la lecture de SQLite et l’espace disponible sur le volume des données. La réponse contient seulement `etat`, `version` et `disqueLibrePct` (entier de 0 à 100). En cas d’échec, HTTP 503 renvoie `erreur` et une valeur de disque nulle. L’endpoint est volontairement accessible sans session pour les sondes locales. En production, filtrer ce chemin au niveau du proxy pour réserver les contrôles à l’hébergeur.

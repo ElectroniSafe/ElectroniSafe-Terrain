@@ -53,12 +53,13 @@ function createServer({
       })
     : null;
   const suspended = !!hosting?.suspended;
+  const withExtensions = extensions === true || require('./lib/hebergement').extensions(hostingEnv);
   const database = store(filename, demo ? demoData : null);
   if (publicOrigin && !database.setting('company')) {
     database.db.close();
     throw new Error('Configurez d’abord le responsable sur 127.0.0.1, sans HOST ni PUBLIC_ORIGIN.');
   }
-  if (extensions === true) {
+  if (withExtensions) {
     database.extensions = true;
     require('./lib/dossiers').init(database);
   }
