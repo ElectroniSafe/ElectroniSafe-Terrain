@@ -850,7 +850,7 @@ const Chantiers = (() => {
             block(
               'Accords · ' + (budget.net == null ? 'à vérifier' : money(budget.net / 100)),
               hint(
-                `Main-d’œuvre ${money(budget.work / 100)} · Frais saisis ${money(budget.charges / 100)} · ${budget.missing} durée(s) à vérifier`,
+                `Main-d’œuvre ${money(budget.work / 100)} · Frais saisis ${money(budget.charges / 100)} · ${budget.durations} durée(s) à vérifier · ${budget.unpriced} pièce(s) posée(s) ou consommée(s) sans prix`,
               ) +
                 budget.costs
                   .map((x) => `<div>${join(x.category, x.ref, money(x.cents / 100))}</div>`)
@@ -941,6 +941,13 @@ const Chantiers = (() => {
             choices('category', 'Catégorie', ['Matières', 'Trajet', 'Location', 'Sous-traitance']) +
               input('reference', 'Référence unique de pièce') +
               number('amount', 'Montant HT (€)') +
+              choose(
+                'jobId',
+                'Visite dont les pièces sans prix sont chiffrées (matières)',
+                c.visits.flatMap((x) => x.crew.map((m) => [m.id, x.date + ' · ' + m.name])),
+                '',
+                true,
+              ) +
               hint(
                 'Une référence par pièce ou ventilation. La main-d’œuvre provient des chronos. Ne la ressaisissez pas.',
               ),

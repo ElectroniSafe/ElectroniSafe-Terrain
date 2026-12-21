@@ -374,6 +374,50 @@ test('F027 · coût horaire cumulé, contrôle des dépenses et des données man
   assert.equal(final.work, 3500);
   assert.equal(final.margin, final.net - 3825);
 });
+test('F027 · le matériel posé sans prix compte parmi les coûts manquants jusqu’à son chiffrage', async (t) => {
+  const { s, call, project, schedule, get } = setup(t);
+  const c = await project(),
+    v = await schedule(c);
+  const [first] = v.jobIds;
+  const j = s.get('jobs', first);
+  s.update('jobs', first, { ...j, status: 'active' });
+  const x = await get(c.id);
+  await call('install', {
+    ...version(x),
+    visitId: v.visitId,
+    jobId: first,
+    key: x.positions[0].key,
+    modelId: x.positions[0].modelId,
+    serial: 'ESSAI-SANS-PRIX',
+    location: 'Zone témoin',
+  });
+  s.atomic(() => {
+    for (const id of v.jobIds) {
+      const job = s.get('jobs', id);
+      const done = { ...job, status: 'done', timer: { elapsedMs: 1800000, state: 'stopped' } };
+      require('../lib/stocks').close(s, done, id);
+      s.update('jobs', id, done);
+    }
+  });
+  const ready = await get(c.id);
+  await call('cost', { ...version(ready), confirm: true });
+  const pending = (await get(c.id)).budget;
+  assert.deepEqual([pending.durations, pending.unpriced, pending.missing], [0, 1, 1]);
+  assert.equal(pending.margin, null);
+  const priced = { reference: 'PIECES-FICTIF', amount: 12, category: 'Matières' };
+  await assert.rejects(call('cost', { ...version(await get(c.id)), ...priced, jobId: 'inconnu' }), {
+    status: 400,
+  });
+  await assert.rejects(
+    call('cost', { ...version(await get(c.id)), ...priced, category: 'Trajet', jobId: first }),
+    { status: 400 },
+  );
+  await call('cost', { ...version(await get(c.id)), ...priced, jobId: first });
+  await call('cost', { ...version(await get(c.id)), confirm: true });
+  const final = (await get(c.id)).budget;
+  assert.deepEqual([final.unpriced, final.missing], [0, 0]);
+  assert.equal(final.margin, final.net - 1200 - final.work);
+});
 test('F028 à F032 · trame conditionnelle figée, test non rétabli, dégradation et levée tracée', async (t) => {
   const { s, call, a, m, admin } = setup(t);
   const { id } = mutate(s, admin, 'jobs', 'POST', null, {
