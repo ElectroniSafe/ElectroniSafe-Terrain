@@ -211,6 +211,20 @@ function exportSite(db, id, folder) {
           data: content,
         };
       });
+  // Comptes nominatifs du portail : titulaire du site et délégation sur ce site, sans secret.
+  if (tables.includes('extension_records') && client.customerId)
+    data.comptes = db
+      .prepare(
+        `SELECT a.id,a.data,a.expires FROM extension_records a WHERE a.domain='portail' AND a.kind='compte'
+         AND json_extract(a.data,'$.customerId')=? AND EXISTS (SELECT 1 FROM extension_records d
+         WHERE d.domain='portail' AND d.kind='droit' AND d.clientId=? AND json_extract(d.data,'$.accountId')=a.id)
+         ORDER BY a.rowid`,
+      )
+      .all(client.customerId, id)
+      .map((row) => {
+        const { name, email } = JSON.parse(row.data);
+        return { id: row.id, name, email, expires: row.expires };
+      });
   fs.writeFileSync(path.join(folder, 'site.json'), JSON.stringify(data, null, 2), options);
 }
 

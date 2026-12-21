@@ -131,3 +131,48 @@ test('Export d’un site avec ses dossiers métier, ses devis et ses plans, sans
   );
   assert.equal(readFileSync(join(folder, 'site.json'), 'utf8').includes('CMD-1'), false);
 });
+test('Export d’un site avec les comptes nominatifs du portail de ce site seulement, sans secret', (t) => {
+  const { mkdtempSync, readFileSync, rmSync } = require('node:fs');
+  const { join } = require('node:path');
+  const { tmpdir } = require('node:os');
+  const { exportSite } = require('../donnees');
+  const s = setup(t);
+  const [site] = s.list('clients');
+  const customerId = site.customerId || s.insert('customers', { name: 'Titulaire fictif' });
+  if (!site.customerId) s.update('clients', site.id, { ...site, customerId });
+  const sibling = s.insert('clients', { name: 'Annexe', customerId, city: 'Ville' });
+  const other = s.insert('clients', {
+    name: 'Ailleurs',
+    customerId: s.insert('customers', { name: 'Autre' }),
+    city: 'Ville',
+  });
+  const r = records(s, 'portail');
+  const account = (name, owner, clientId) => {
+    const id = r.insert('compte', {
+      customerId: owner,
+      name,
+      email: name + '@exemple.test',
+      hash: 'SECRET-' + name,
+    });
+    r.insert('droit', { accountId: id, until: plus(localDay(), 0, 30), rights: {} }, { clientId, days: 30 });
+    return id;
+  };
+  const mine = account('titulaire', customerId, site.id);
+  account('annexe', customerId, sibling);
+  account('voisin', s.get('clients', other).customerId, other);
+  // Un compte d’un autre titulaire ne sort jamais, même rattaché à tort au site exporté.
+  account('intrus', s.get('clients', other).customerId, site.id);
+  const directory = mkdtempSync(join(tmpdir(), 'terrain-export-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const folder = join(directory, 'site');
+  exportSite(s.db, site.id, folder);
+  const text = readFileSync(join(folder, 'site.json'), 'utf8');
+  const data = JSON.parse(text);
+  assert.deepEqual(
+    data.comptes.map((a) => [a.id, a.name, a.email]),
+    [[mine, 'titulaire', 'titulaire@exemple.test']],
+  );
+  assert.ok(data.comptes[0].expires);
+  for (const hidden of ['SECRET', 'annexe@', 'voisin@', 'intrus@'])
+    assert.equal(text.includes(hidden), false);
+});
