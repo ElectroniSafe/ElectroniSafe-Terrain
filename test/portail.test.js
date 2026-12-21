@@ -156,6 +156,9 @@ test('F089 · option bornée, protection des chevauchements et de la visite init
   assert.equal(api.overlap(s, { ...other, ...slot }, now), true);
   assert.equal(api.overlap(s, { ...other, ...slot }, now + 900000), false);
   assert.equal(s.get('jobs', a.id).date, a.date);
+  assert.equal(api.reserve(s, other, null, list, now).length, 0);
+  s.set('portail.intervenants.autres', '1');
+  job({ clientId: b, userId: 'u2', date: plus(today(), 0, 40) });
   assert.equal(api.reserve(s, other, null, list, now).length, 1);
   api.reserve(s, other, slot, list, now);
   assert.equal(new Set(r.list('option').map((o) => o.userId)).size, 2);
@@ -215,4 +218,42 @@ test('F091 · les avis de clôture et de remise en service dépendent du résult
   const { grants } = await send('portail/state');
   await send('portail/remove', grants[0]);
   assert.equal(records(s, 'portail').list('preference').length, 0);
+});
+test('F089 · le créneau proposé garde l’intervenant affecté sauf réglage explicite et remplaçant habilité', async (t) => {
+  const { s, a, send, job, open } = setup(t),
+    { customer } = await open();
+  const id = job(),
+    j = s.get('jobs', id);
+  s.set(
+    'contraintes.v1.worker.u1',
+    JSON.stringify({
+      start: '08:00',
+      end: '18:00',
+      weekdays: [0, 1, 2, 3, 4, 5, 6],
+      absence: [{ from: today(), to: plus(today(), 0, 30) }],
+      skills: [],
+    }),
+  );
+  const ask = () => customer('slots', { id, version: j.version });
+  const later = job({ userId: 'u2', date: plus(today(), 0, 40) });
+  assert.deepEqual((await ask()).slots, []);
+  await assert.rejects(send('portail/intervenants', { enabled: true }, '', '', 'u1'), { status: 403 });
+  await send('portail/intervenants', { enabled: true });
+  assert.equal((await send('portail/state')).others, true);
+  s.set('mission.externe.u2', JSON.stringify({ from: today(), to: plus(today(), 0, 60) }));
+  assert.deepEqual((await ask()).slots, []);
+  s.db.prepare('DELETE FROM settings WHERE key=?').run('mission.externe.u2');
+  s.remove('jobs', later, s.get('jobs', later).version);
+  assert.deepEqual((await ask()).slots, []);
+  job({ userId: 'u2', date: plus(today(), 0, 40) });
+  const [slot] = (await ask()).slots;
+  assert.ok(slot);
+  await customer('change', { id, version: j.version, ...slot });
+  const shown = (await send('espace/status', { clientId: a })).visits.find((x) => x.id === id);
+  assert.equal(shown.answer.status, 'pending');
+  assert.deepEqual(shown.answer.worker, { from: 'u1', to: 'u2', id: 'u2' });
+  const decide = { clientId: a, id, version: j.version, ...slot, at: shown.answer.at, decision: 'approve' };
+  await assert.rejects(send('espace/decide', decide), { status: 409 });
+  await send('espace/decide', { ...decide, userId: 'u2' });
+  assert.equal(s.get('jobs', id).userId, 'u2');
 });

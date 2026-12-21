@@ -62,6 +62,8 @@ const Portail = (() => {
  <button class="btn slim" type="button" data-pt="invite" data-id="${a.id}" data-version="${a.version}">Réinitialiser l’accès</button> <button class="btn slim" type="button" data-pt="revoke" data-id="${a.id}" data-version="${a.version}">Fermer le compte</button></article>`,
    )
    .join('')}
+ <h3>Changement d’horaire demandé par le client</h3><p>${d.others ? 'Si l’intervenant affecté est indisponible, un autre technicien habilité sur le site peut être proposé. Le changement d’intervenant est affiché avant votre validation.' : 'Les horaires proposés gardent toujours l’intervenant affecté.'}</p>
+ <button class="btn slim" type="button" data-pt="intervenants" data-enabled="${d.others ? '' : '1'}">${d.others ? 'Garder toujours l’intervenant affecté' : 'Autoriser un autre intervenant habilité'}</button>
  <h3>Avis de satisfaction</h3>${d.ratings.map((a) => `<p>${esc(site(a.clientId))} · ${a.score}/5 ${a.ticket ? '· Rappel demandé' : ''}<br>${esc(a.comment)}</p>`).join('') || '<p>Aucune évaluation reçue.</p>'}`
       : '';
     show(
@@ -115,10 +117,12 @@ const Portail = (() => {
       const item = e.target.closest('[data-pt]');
       if (!item || !confirm('Confirmer cette modification des accès client ?')) return;
       try {
-        const result = await call(item.dataset.pt, {
-          id: item.dataset.id,
-          version: Number(item.dataset.version),
-        });
+        const result = await call(
+          item.dataset.pt,
+          item.dataset.pt === 'intervenants'
+            ? { enabled: item.dataset.enabled === '1' }
+            : { id: item.dataset.id, version: Number(item.dataset.version) },
+        );
         if (result.invitation) invite(result);
         else await open();
       } catch (err) {

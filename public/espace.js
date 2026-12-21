@@ -469,7 +469,7 @@ const Espace = (() => {
    lines(
      info.visits.map(
        (j) => `<article>${visitText(j)}
- ${j.answer?.status === 'pending' ? `<small>Contrôlez les temps de trajet avant de valider la modification.</small><div class="es-row">${button('approve', 'Accepter le changement', j.id, true)}${button('decline', 'Garder le créneau actuel', j.id)}</div>` : ''}</article>`,
+ ${j.answer?.status === 'pending' ? `${j.answer.worker ? `<p>Changement d’intervenant · <b>${h(j.answer.worker.from)}</b> remplacé par <b>${h(j.answer.worker.to)}</b></p>` : ''}<small>Contrôlez les temps de trajet avant de valider la modification.</small><div class="es-row">${button('approve', 'Accepter le changement', j.id, true)}${button('decline', 'Garder le créneau actuel', j.id)}</div>` : ''}</article>`,
      ),
    ) || empty('Aucun rendez-vous à venir.')
  }
@@ -583,7 +583,12 @@ const Espace = (() => {
         if (
           !confirm(
             key === 'approve'
-              ? 'Déplacer la visite au ' + when(j.answer) + ' ?'
+              ? 'Déplacer la visite au ' +
+                  when(j.answer) +
+                  (j.answer.worker
+                    ? ' avec ' + j.answer.worker.to + ' à la place de ' + j.answer.worker.from
+                    : '') +
+                  ' ?'
               : 'Refuser le changement et conserver la visite actuelle ?',
           )
         )
@@ -594,6 +599,7 @@ const Espace = (() => {
           date: j.answer.date,
           time: j.answer.time,
           at: j.answer.at,
+          userId: j.answer.worker?.id,
           decision: key,
         });
         await load();
