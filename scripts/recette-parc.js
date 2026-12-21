@@ -135,6 +135,17 @@ async function run() {
     await p.getByRole('button', { name: 'Réception d’installation' }).click();
     await p.waitForSelector('.parc [download]');
     console.log('PV depuis le rapport ok');
+    await p.click('[data-parc=revoke]');
+    await p.fill('#pc-revoke [name=reason]', 'Décision saisie par erreur');
+    await submit('#pc-revoke');
+    await p.getByRole('button', { name: 'Réception d’installation' }).click();
+    await p.waitForSelector('#pc-pv');
+    assert.equal(await p.locator('.parc [download]').count(), 1);
+    await p.evaluate(() => Parc.open('c0'));
+    await p.click('.pc-areas details:last-child summary');
+    assert.equal(await p.locator('[data-parc=revoke]').count(), 0);
+    assert.equal(await p.locator('[data-parc=pv]').count(), 1);
+    console.log('annulation du PV ok');
     await p.evaluate(async () => {
       hide();
       await request('demo', { id: 'u2' });

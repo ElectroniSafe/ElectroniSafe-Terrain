@@ -318,6 +318,78 @@ test('la dernière visite clôturée permet son PV, sans rétablir les droits du
   assert.equal((await call(tech, 'reception', b)).visits[0].pv, result.id);
 });
 
+const ink = {
+  name: 'Signataire fictif',
+  strokes: [
+    [
+      [0, 0],
+      [1, 1],
+      [2, 2],
+      [4, 2],
+    ],
+  ],
+};
+test('le responsable annule un PV avec motif, l’archive reste et une nouvelle réception est possible', async (t) => {
+  const { call, admin, tech, s, r, logs } = setup(t);
+  const jobId = installation(s, s.get('equipment', item.equipmentId));
+  const b = {
+    ...site,
+    jobId,
+    trained: true,
+    details: 'Essai',
+    decision: 'Refusée',
+    reserves: 'Motif erroné',
+    warranty: '',
+    maps: [],
+  };
+  const first = await call(admin, 'receipt', {
+    ...b,
+    confirm: true,
+    ...(await call(admin, 'preview', b)),
+    signature: ink,
+  });
+  await assert.rejects(call(admin, 'preview', b), { status: 409 });
+  const before = r.get('pv', first.id);
+  const cancel = { ...site, id: first.id, version: before.version, reason: 'Décision saisie par erreur' };
+  await assert.rejects(call(tech, 'cancel-receipt', cancel), { status: 403 });
+  await assert.rejects(call(admin, 'cancel-receipt', { ...cancel, reason: '  ' }), { status: 400 });
+  await assert.rejects(call(admin, 'cancel-receipt', { ...cancel, version: 2 }), { status: 409 });
+  await assert.rejects(call(admin, 'cancel-receipt', { ...cancel, clientId: 'c2' }), { status: 404 });
+  assert.ok(!logs.some(([, event]) => event === 'parc-reception-annulee'));
+  assert.deepEqual(await call(admin, 'cancel-receipt', cancel), { id: first.id });
+  assert.deepEqual(logs.at(-1), [admin.id, 'parc-reception-annulee', 'clients', site.clientId]);
+  await assert.rejects(call(admin, 'cancel-receipt', { ...cancel, version: 2 }), { status: 409 });
+  const archived = r.get('pv', first.id);
+  assert.equal(archived.expires, before.expires);
+  assert.equal(archived.cancelled.reason, 'Décision saisie par erreur');
+  assert.equal(archived.cancelled.by, admin.id);
+  assert.equal(archived.decision, 'Refusée');
+  assert.deepEqual(archived.ink, before.ink);
+  const listed = (await call(admin, 'reception', b)).visits[0];
+  assert.equal(listed.pv, undefined);
+  assert.deepEqual(
+    listed.cancelled.map((p) => p.id),
+    [first.id],
+  );
+  const { bytes } = await call(admin, 'pdf/' + first.id);
+  assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
+  const fixed = { ...b, decision: 'Sans réserve', reserves: '' };
+  const second = await call(admin, 'receipt', {
+    ...fixed,
+    confirm: true,
+    ...(await call(admin, 'preview', fixed)),
+    signature: ink,
+  });
+  assert.notEqual(second.id, first.id);
+  const site1 = (await call(admin, 'site', site)).visits.find((v) => v.id === jobId);
+  assert.equal(site1.pv, second.id);
+  assert.equal(site1.version, 1);
+  assert.equal(site1.cancelled.length, 1);
+  await assert.rejects(call(admin, 'preview', fixed), { status: 409 });
+  s.db.prepare('DELETE FROM jobs WHERE id=?').run(jobId);
+  assert.equal(r.get('pv', first.id), null);
+});
+
 test('la copie chiffrée des niveaux expire même sans déverrouillage, le brouillon reste intact', async () => {
   const tour = require('../public/mobile');
   const phrase = require('node:crypto').randomUUID();

@@ -97,7 +97,7 @@ const Parc = (() => {
  <div class="metier-bar">${data.plans.map((m) => button('map', label(m), m.id)).join('')}${admin ? button('newmap', 'Nouveau niveau', '', true) : ''}</div>
  ${!admin && !data.plans.length ? '<p>Aucun plan de niveau autorisé pour ce site.</p>' : ''}</details>
  <details><summary>Réceptions d’installation · ${data.visits.length}</summary>
- ${data.visits.map((v) => `<div class="pc-cycle"><b>${join(date(v.date), v.id.slice(0, 8).toUpperCase())}</b>${v.pv ? `<a class="btn slim" href="/api/parc/pdf/${encodeURIComponent(v.pv)}" download>Télécharger le PV</a>` : button('pv', 'Préparer le PV', v.id)}</div>`).join('') || '<p>Aucune installation clôturée avec droit PDF.</p>'}</details></div>
+ ${data.visits.map((v) => `<div class="pc-cycle"><b>${join(date(v.date), v.id.slice(0, 8).toUpperCase())}</b>${v.pv ? `<a class="btn slim" href="/api/parc/pdf/${encodeURIComponent(v.pv)}" download>Télécharger le PV</a>${admin ? button('revoke', 'Annuler le PV', v.id) : ''}` : button('pv', 'Préparer le PV', v.id)}</div>${archived(v)}`).join('') || '<p>Aucune installation clôturée avec droit PDF.</p>'}</details></div>
  <label class="field"><span>Rechercher un appareil</span><input id="pc-find" type="search" placeholder="Modèle, numéro de série, emplacement…"></label>
  <p>Les indicateurs dépendent des relevés, des dates et des dossiers accessibles. Ils ne constituent pas une surveillance en continu.</p>
  <div id="pc-machines">${rows.map(machine).join('')}</div><p id="pc-none" hidden>Aucun appareil à afficher.</p>`,
@@ -161,6 +161,12 @@ const Parc = (() => {
         if (root.isConnected) level(site, data, plan);
       }
       if (key === 'pv') acceptance(site, data, ref);
+      if (key === 'revoke')
+        revoke(
+          site,
+          data.visits.find((v) => v.id === ref),
+          () => open(site.id),
+        );
     });
   }
 
@@ -494,25 +500,59 @@ const Parc = (() => {
         if (!control.isConnected) return;
         const back = () => report(job);
         const pv = data.visits[0].pv;
-        if (pv)
-          return section(
+        if (pv) {
+          const root = section(
             'Réception d’installation',
-            '<a class="btn primary" download href="/api/parc/pdf/' +
+            '<div class="metier-bar"><a class="btn primary" download href="/api/parc/pdf/' +
               encodeURIComponent(pv) +
-              '">Télécharger le procès-verbal</a>',
+              '">Télécharger le procès-verbal</a>' +
+              (admin ? button('revoke', 'Annuler le PV') : '') +
+              '</div>' +
+              archived(data.visits[0]),
             back,
           );
-        acceptance(
+          const site = { id: job.clientId, name: job.snapshot.client.name };
+          return act(root, async () => revoke(site, data.visits[0], back));
+        }
+        const root = acceptance(
           { id: job.clientId, name: job.snapshot.client.name },
           { ...data, machines: [], back },
           job.id,
         );
+        root.insertAdjacentHTML('afterbegin', archived(data.visits[0]));
       } catch (e) {
         if (control.isConnected) failure(e);
       } finally {
         control.disabled = false;
       }
     };
+  }
+  const archived = (v) =>
+    (v.cancelled || [])
+      .map(
+        (p) =>
+          `<div class="pc-cycle"><small>PV annulé le ${date(p.on)}</small><a class="btn slim" href="/api/parc/pdf/${encodeURIComponent(p.id)}" download>Archive</a></div>`,
+      )
+      .join('');
+  // Réservé au responsable. Le PV annulé reste archivé et une nouvelle réception devient possible.
+  function revoke(site, visit, back) {
+    section(
+      'Annuler le procès-verbal',
+      `<p>${join(site.name, date(visit.date))}</p>
+ <p>Le document annulé reste conservé en archive, marqué annulé, jusqu’à sa date d’effacement prévue. Une nouvelle réception pourra ensuite être signée.</p>
+ <form id="pc-revoke" class="metier-form">${field('reason', 'Motif de l’annulation', '', 'area', 'required maxlength="500"', true)}
+ <div class="actions">${submit('Annuler le procès-verbal')}</div></form>`,
+      back,
+    );
+    onSubmit($('#pc-revoke'), async (b) => {
+      await api('cancel-receipt', {
+        clientId: site.id,
+        id: visit.pv,
+        version: visit.version,
+        reason: b.reason,
+      });
+      await back();
+    });
   }
   function acceptance(site, data, jobId, old = {}) {
     const root = section(
@@ -543,6 +583,7 @@ const Parc = (() => {
         attachments.push(await api('plan', { clientId: site.id, id: m.id, version: m.version }));
       if (root.isConnected) sign(site, data, view, input, stamp, attachments);
     });
+    return root;
   }
   function sign(site, data, v, input, stamp, attachments) {
     const root = section(
