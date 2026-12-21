@@ -50,3 +50,16 @@ test('chaque source maison porte son identifiant de licence, les ressources tier
   assert.equal(lock.packages[''].version, pkg.version);
   assert.equal(pkg.license, 'AGPL-3.0-only');
 });
+test('L’archive couvre les modules, les scripts, les écrans et leurs tests sans inclure les données locales', () => {
+  const root = path.resolve(__dirname, '..');
+  for (const dir of ['public', 'lib', 'test', 'scripts']) {
+    for (const file of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      if (file.isFile() && /\.(js|css|html)$/.test(file.name))
+        assert.ok(files.includes(dir + '/' + file.name), file.name);
+    }
+  }
+  assert.equal(
+    files.some((name) => /^(\.outils|data|node_modules)\//.test(name)),
+    false,
+  );
+});
