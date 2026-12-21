@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+#eg,
+.eg-row {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+#eg h3 {
+  margin: 1.6rem 0 0.45rem;
+}
+.eg-row {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+.eg-row > div {
+  margin-top: 5px;
+  font-size: 0.92rem;
+}
+.eg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0;
+}
+#eg .btn {
+  max-width: 100%;
+  margin: 3px;
+  white-space: normal;
+  height: auto;
+  min-height: 38px;
+  text-align: left;
+}
+.eg-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.eg-stats dd {
+  margin: 0;
+  font-weight: 700;
+}
+.eg-stats small {
+  display: block;
+  font-weight: 400;
+}
+.eg-row details summary {
+  cursor: pointer;
+}
+.eg-alert {
+  color: var(--red, #b34032);
+}
+#eg-form > p.span {
+  margin: 0.5rem 0;
+  line-height: 1.6;
+}

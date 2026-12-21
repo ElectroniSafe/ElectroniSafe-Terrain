@@ -120,7 +120,10 @@ const Facturation = (() => {
         txt('registration', 'Identifiant client', b.registration, 80) +
         txt('vatBuyer', 'TVA client', b.vat, 50) +
         txt('order', 'Référence de commande', b.order, 100) +
-        `<section class="span"><h3>Prestations et matériel</h3><small>Pour une durée en minutes, saisissez le prix d’une heure. Indiquez le taux de TVA applicable sur chaque ligne.</small>
+        (b.stage
+          ? `<p class="span">${join(b.stage.mode, b.stage.name, b.stage.approval)} · Le serveur déduit les pièces émises pour ce lot au moment de l’aperçu.</p>`
+          : '') +
+        `<section class="span" ${b.stage ? 'hidden' : ''}><h3>Prestations et matériel</h3><small>Pour une durée en minutes, saisissez le prix d’une heure. Indiquez le taux de TVA applicable sur chaque ligne.</small>
  <div id="bill-lines">${(b.lines || [{}]).map(row).join('')}</div>${button('add', 'Ajouter une ligne')}</section>` +
         txt('exemption', 'Mention à faire figurer si TVA à zéro', b.exemption, 240) +
         txt('note', 'Complément sur la facture', b.note, 500),
@@ -139,9 +142,9 @@ const Facturation = (() => {
           exemption,
           note,
         } = raw;
-        const [type, id] = origin.split('/');
+        const [type, id] = (b.stage ? 'free' : origin).split('/');
         const input = {
-          clientId,
+          clientId: b.stage ? b.clientId : clientId,
           consumer: buyerType ? buyerType === 'particulier' : undefined,
           address,
           registration,
@@ -151,7 +154,7 @@ const Facturation = (() => {
           due,
           exemption,
           note,
-          lines: readLines(f),
+          ...(b.stage ? { stage: b.stage } : { lines: readLines(f) }),
         };
         if (type === 'job' || type === 'quote') input[type] = id;
         await preview(input, () => create(state, input));
@@ -203,6 +206,11 @@ const Facturation = (() => {
           .join('');
     };
     init(origin);
+    if (b.stage) {
+      e.origin.disabled = e.clientId.disabled = true;
+      lines.querySelectorAll('input,textarea,select').forEach((el) => (el.disabled = true));
+      return;
+    }
     e.clientId.onchange = () => {
       const c = byId('clients', e.clientId.value);
       e.address.value = c ? [c.address, c.zip, c.city].filter(Boolean).join(' ') : '';
@@ -301,10 +309,129 @@ const Facturation = (() => {
       },
     );
   }
+  function milestone(state, previous) {
+    const sites = db.clients.filter((c) => !c.archivedOn && (!previous || c.id === previous.clientId));
+    const st = previous?.stage;
+    const f = form(
+      'Facturer un lot de chantier',
+      select('site', 'Site', sites.map((c) => option(c.id, c.name)).join('')) +
+        select(
+          'projectId',
+          'Chantier accepté',
+          option('-', 'Lot indépendant') +
+            (state.projects || [])
+              .filter((p) => !st || p.id === st.projectId)
+              .map((p) =>
+                option(
+                  p.id,
+                  [byId('clients', p.clientId)?.name, p.title, euros(p.net)].join(' · '),
+                  st?.projectId,
+                ),
+              )
+              .join(''),
+        ) +
+        select(
+          'mode',
+          'Pièce',
+          ['Acompte', 'Situation', 'Solde'].map((k) => option(k, k, st ? 'Situation' : 'Acompte')).join(''),
+        ) +
+        txt('lot', 'Référence unique du chantier et lot', st?.name, 80, true) +
+        txt('approval', 'Accord de cette étape', undefined, 90, true) +
+        field(
+          'budget',
+          'Prix total convenu du lot HT (€)',
+          st ? st.budget / 100 : '',
+          'number',
+          'required min="0.01" max="1000000" step="0.01"',
+        ) +
+        field(
+          'rate',
+          'TVA du lot (%)',
+          st ? st.rate / 100 : '',
+          'number',
+          'required min="0" max="100" step="0.01"',
+        ) +
+        field(
+          'progress',
+          'Montant cumulé validé HT (€)',
+          undefined,
+          'number',
+          'min="0.01" max="1000000" step="0.01"',
+        ) +
+        '<p class="span">Un seul taux par lot. Inclure les acomptes précédents dans le cumul. Pour le solde, le total convenu sera repris. Évitez les documents déjà facturés séparément.</p>',
+      'Préparer la facture',
+      (raw) => {
+        const site = byId('clients', raw.site);
+        const stage = {
+          projectId: st ? st.projectId : raw.projectId === '-' ? '' : raw.projectId,
+          name: raw.lot,
+          mode: raw.mode,
+          approval: raw.approval,
+          budget: Number(raw.budget),
+          vat: Number(raw.rate),
+          progress: Number(raw.progress),
+        };
+        create(state, {
+          clientId: site.id,
+          address: [site.address, site.zip, site.city].filter(Boolean).join(' '),
+          stage,
+        });
+      },
+    );
+    f.elements.projectId.onchange = () => {
+      const p = state.projects?.find((o) => o.id === f.elements.projectId.value);
+      if (p) {
+        f.elements.site.value = p.clientId;
+        f.elements.budget.value = p.net / 100;
+      }
+    };
+    if (st) {
+      f.elements.projectId.disabled = true;
+      for (const key of ['lot', 'budget', 'rate']) f.elements[key].readOnly = true;
+    }
+    f.elements.mode.onchange = () => {
+      f.elements.progress.disabled = f.elements.mode.value === 'Solde';
+      f.elements.progress.required = !f.elements.progress.disabled;
+    };
+    f.elements.mode.onchange();
+  }
+  function adjust(d) {
+    form(
+      'Correction partielle · ' + d.number,
+      '<p class="span">Indiquez les quantités à créditer. Les lignes vides ou à zéro seront conservées.</p>' +
+        d.lines
+          .map((l, i) => {
+            const max = d.remaining ? d.remaining[i] : l.qty;
+            return max
+              ? field(
+                  'q' + i,
+                  l.label + ' · reste ' + max + ' ' + l.unit,
+                  0,
+                  'number',
+                  'min="0" max="' + max + '" step="' + (l.unit === 'minutes' ? '1' : '0.001') + '"',
+                )
+              : '';
+          })
+          .join('') +
+        txt('reason', 'Motif de la correction', '', 350, true),
+      'Vérifier l’avoir',
+      (b) =>
+        preview(
+          {
+            original: d.id,
+            reason: b.reason,
+            corrections: d.lines
+              .map((l, index) => ({ index, qty: Number(b['q' + index] || 0) }))
+              .filter((l) => l.qty > 0),
+          },
+          () => adjust(d),
+        ),
+    );
+  }
   function credit(d) {
     form(
-      'Avoir intégral · ' + d.number,
-      `<p class="span">L’avoir annule les ${euros(d.total)} TTC. Le partage de la facture sera retiré. Si une somme a déjà été encaissée, le solde à rembourser sera indiqué.</p>` +
+      (d.remaining ? 'Créditer le reliquat · ' : 'Avoir intégral · ') + d.number,
+      `<p class="span">L’avoir annule le reliquat de la facture. Le partage de la facture sera retiré. Si une somme a déjà été encaissée, le solde à rembourser sera indiqué.</p>` +
         txt('reason', 'Motif de l’annulation', '', 350, true),
       'Vérifier l’avoir',
       (b) => preview({ original: d.id, reason: b.reason }, () => credit(d)),
@@ -314,12 +441,13 @@ const Facturation = (() => {
     const balance = d.balance < 0 ? 'À rembourser' : d.due < today ? 'En retard' : 'À régler';
     return `<article class="bill-item">
  <header><b>${esc(d.number)} · ${esc(d.buyer.name)}</b><strong>${euros(d.total)} TTC</strong></header>
- <small>${join(format(d.date), d.site, d.originalNumber && 'Avoir sur ' + d.originalNumber, d.credit && 'Annulée par ' + d.credit)}</small>
+ <small>${join(format(d.date), d.site, d.originalNumber && 'Avoir sur ' + d.originalNumber, d.credit && 'Annulée par ' + d.credit, d.partialNumbers && 'Corrections ' + d.partialNumbers.join(', '))}</small>
  ${d.original ? '' : `<p>${d.balance ? balance + ' · ' + euros(Math.abs(d.balance)) + ' · échéance du ' + format(d.due) : 'Soldée'}</p>${d.history.map((p) => `<small>${join(format(p.day), euros(p.cents), p.method, p.ref)}</small>`).join('')}`}
  <div class="metier-bar"><a class="btn slim" href="/api/facturation/pdf/${encodeURIComponent(d.id)}" download>PDF</a>
  ${!d.original && d.balance ? button('payment', d.balance > 0 ? 'Règlement' : 'Remboursement', d.id) : ''}
  ${d.credit ? '' : button('share', d.shared ? 'Retirer de l’espace client' : 'Partager au client', d.id)}
- ${!d.credit && !d.original ? button('credit', 'Établir un avoir', d.id) : ''}</div></article>`;
+ ${!d.credit && !d.original && db.suite ? (d.stage ? (d.stage.mode === 'Solde' ? '' : button('stage', 'Poursuivre le lot', d.id)) : button('adjust', 'Avoir partiel', d.id)) : ''}
+${!d.credit && !d.original ? button('credit', 'Établir un avoir', d.id) : ''}</div></article>`;
   }
   async function open() {
     if (!admin) return;
@@ -327,7 +455,7 @@ const Facturation = (() => {
     if (!admin) return;
     show(
       'Facturation',
-      `<section id="billing"><div class="metier-bar">${state.seller ? button('new', 'Nouvelle facture', '', true) : ''}${button('seller', state.seller ? 'Émetteur' : 'Configurer l’émetteur', '', !state.seller)}</div>
+      `<section id="billing"><div class="metier-bar">${state.seller ? button('new', 'Nouvelle facture', '', true) : ''}${db.suite && state.seller ? button('stage', 'Acompte ou situation') : ''}${button('seller', state.seller ? 'Émetteur' : 'Configurer l’émetteur', '', !state.seller)}</div>
  <p>${state.seller ? esc(state.seller.name) + ' · Les PDF sont privés jusqu’au partage.' : 'Renseignez votre entreprise et vos conditions de règlement avant la première facture.'}</p>
  ${errorBox}${state.bills.length ? '<input type="search" aria-label="Rechercher une facture" placeholder="Numéro, client, site…">' : ''}
  <div id="bill-list"></div></section>`,
@@ -353,6 +481,8 @@ const Facturation = (() => {
         if (key === 'new') create(state);
         if (key === 'payment') payment(d, state.date);
         if (key === 'credit') credit(d);
+        if (key === 'adjust') adjust(d);
+        if (key === 'stage') milestone(state, d);
         if (
           key === 'share' &&
           confirm(
