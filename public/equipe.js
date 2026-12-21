@@ -17,7 +17,7 @@ const Equipe = (() => {
             const total = rows
               .filter((r) => r.day === date)
               .reduce((n, r) => n + (r.end || r.pause || data.now) - r.start - r.paused, 0);
-            return `<section class="metier-item"><b>${esc(u.name)}</b><p>Service net ${min(total)} · Visites prévues ${u.scheduled} min · Chronos enregistrés ${min(u.timed)}</p>${rows.map((r) => `<small>${format(r.day)} · ${time(r.start)} – ${r.end ? time(r.end) : r.pause ? 'en pause' : 'en cours'} · Pauses ${min(r.paused + (r.pause ? data.now - r.pause : 0))}</small>`).join('')}${u.range ? `<p>Accès limité du ${format(u.range.from)} au ${format(u.range.to)}</p>` : ''}${admin && u.role === 'tech' ? `<div class="metier-bar">${button('limit', 'Mission temporaire', u.id)}${u.range ? button('clear', 'Rétablir le profil habituel', u.id) : ''}</div>` : ''}</section>`;
+            return `<section class="metier-item"><b>${esc(u.name)}</b><p>Service net ${min(total)} · Visites prévues ${u.scheduled} min · Chronos enregistrés ${min(u.timed)}</p>${rows.map((r) => `<small>${format(r.day)} · ${time(r.start)} – ${r.end ? time(r.end) : r.pause ? 'en pause' : 'en cours'} · Pauses ${min(r.paused + (r.pause ? data.now - r.pause : 0))}</small>`).join('')}${u.range?.expired ? '<p>Mission expirée · Accès bloqué</p>' : u.range ? `<p>Accès limité du ${format(u.range.from)} au ${format(u.range.to)}</p>` : ''}${admin && u.role === 'tech' ? `<div class="metier-bar">${button('limit', 'Mission temporaire', u.id)}${u.range ? button('clear', 'Rétablir le profil habituel', u.id) : ''}</div>` : ''}</section>`;
           })
           .join(''),
       Outils.open,
