@@ -1,0 +1,243 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.parc,
+.parc *,
+.pc-offline {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.parc h4 {
+  margin: 16px 0 8px;
+}
+.parc details,
+.pc-offline {
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 12px 0;
+  background: var(--card);
+}
+.parc details[open],
+.pc-offline[open] {
+  background: var(--raised);
+}
+.parc summary,
+.pc-offline summary {
+  cursor: pointer;
+  font-weight: 680;
+  min-height: 24px;
+}
+.parc summary + *,
+.pc-offline summary + * {
+  margin-top: 12px;
+}
+.parc small,
+.pc-offline small {
+  color: #b6c7d8;
+  display: block;
+  margin: 4px 0;
+}
+.parc .pc-cycle,
+.parc .pc-device summary,
+.pc-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pc-cycle {
+  border-top: 1px solid var(--stroke);
+  padding: 11px 0;
+}
+.pc-device summary span,
+.pc-main .field,
+.pc-main .pc-scan {
+  flex: 1 1 190px;
+}
+.pc-device summary b {
+  font-size: 15px;
+}
+.pc-device summary b::before {
+  content: '› ';
+  color: var(--mint);
+}
+.pc-device[open] summary b::before {
+  content: '⌄ ';
+}
+.pc-counts,
+.pc-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 14px 0;
+}
+.pc-counts button {
+  border: 1px solid var(--stroke);
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--raised);
+  font-size: 13px;
+  font-weight: 680;
+  cursor: pointer;
+}
+.pc-counts button[aria-pressed='true'] {
+  border-color: currentColor;
+}
+.pc-counts button strong {
+  font-size: 24px;
+  display: block;
+}
+.parc .pc-danger {
+  color: #ffa3a3;
+}
+.parc .pc-warning {
+  color: #ffcb76;
+}
+.parc .pc-ok {
+  color: var(--mint);
+}
+.parc .pc-device summary strong {
+  font-size: 12px;
+}
+.parc .field,
+.parc .field input,
+.parc .field select,
+.pc-offline select {
+  max-width: 100%;
+}
+.pc-sticker {
+  width: 242px;
+  text-align: center;
+  background: white;
+  color: black;
+  padding: 16px;
+  border: 1px dashed #838b91;
+  margin: 18px auto;
+  max-width: 100%;
+  break-inside: avoid;
+}
+.pc-sticker span {
+  display: block;
+  font: 12px monospace;
+}
+.pc-sticker canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.pc-level {
+  padding-bottom: 10px;
+}
+.pc-board {
+  display: block;
+  position: relative;
+  margin: 16px 0 10px;
+  width: 100%;
+  background: #fff;
+  isolation: isolate;
+}
+.pc-board img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+.pc-board canvas,
+.pc-points {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pc-points .pc-pin {
+  position: absolute;
+  padding: 4px 6px;
+  min-height: 29px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: white;
+  background: #143b58;
+  border-radius: 18px;
+  transform: translate(-50%, -50%);
+  border: 1px solid white;
+  box-shadow: 0 2px 6px #0006;
+  pointer-events: auto;
+  font-weight: 780;
+  cursor: pointer;
+}
+.pc-points .pc-defect {
+  background: #a32330;
+}
+.pc-legend {
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--mint);
+}
+.pc-review section {
+  padding: 10px 0;
+  border-top: 1px solid var(--stroke);
+}
+.pc-review .pc-photo {
+  display: block;
+  max-width: 100%;
+  max-height: 350px;
+  margin: 8px 0;
+}
+#pc-pad {
+  background: #fff;
+  border-radius: 10px;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  display: block;
+  margin: 8px 0 12px;
+}
+@media (max-width: 580px) {
+  .pc-counts button {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .pc-main {
+    gap: 4px;
+  }
+  .pc-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pc-fields .field:first-child {
+    grid-column: 1/-1;
+  }
+  .parc .actions {
+    flex-wrap: wrap;
+  }
+  .pc-points .pc-pin {
+    padding: 3px;
+    transform: translate(-50%, -50%) scale(0.88);
+  }
+}
+@media print {
+  dialog.pc-print .parc > * {
+    display: none !important;
+  }
+  body > .pc-sticker,
+  dialog.pc-print .parc > .pc-sticker {
+    display: block !important;
+    width: 54mm;
+    margin: 0;
+    padding: 4mm;
+    font-size: 10pt;
+  }
+  body > .pc-sticker span,
+  dialog.pc-print .pc-sticker span {
+    font-size: 7pt;
+  }
+  .pc-board,
+  .pc-level,
+  .pc-review,
+  .pc-offline {
+    display: none !important;
+  }
+}

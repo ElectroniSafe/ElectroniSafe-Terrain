@@ -66,12 +66,14 @@ const Plans = (() => {
       show(
         'Plans des sites',
         `<section id="plan-site">
-       <p>Consultation en ligne uniquement. Les plans sont exclus des rapports et des tournées téléchargées.</p>
+       <p>Le plan simple reste en ligne uniquement. Il est exclu des rapports et tournées.</p>
+ ${db.extensions ? '<button id="plan-levels" class="btn" type="button">Plans multi-niveaux et carnet de santé</button>' : ''}
        ${available.length ? field('plan-search', 'Rechercher un site') : ''}
        <div id="plan-list"></div></section>`,
         null,
         'wide',
       );
+      if (db.extensions) $('#plan-levels').onclick = () => Parc.open();
       const search = $('[name=plan-search]');
       const draw = () => {
         const q = search?.value.trim().toLowerCase() || '';
@@ -318,5 +320,5 @@ const Plans = (() => {
     }
     draw();
   }
-  return { open };
+  return { open, resize };
 })();

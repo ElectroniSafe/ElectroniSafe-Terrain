@@ -236,6 +236,7 @@ function report(j) {
   );
   if (snap.brand) Marque.decorate(modal.querySelector('.report'), j);
   if (linked) $('#linked-sav').onclick = () => void Controles.open(j.id);
+  if (db.extensions) Parc.bindReceipt(j);
   Rapports.loadReceipt(j);
 }
 

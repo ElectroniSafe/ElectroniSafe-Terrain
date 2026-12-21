@@ -18,7 +18,7 @@ const TerrainTour = (() => {
       ['encrypt', 'decrypt'],
     );
   }
-  async function seal(data, key, salt) {
+  async function sealBox(data, key, salt) {
     const iv = random(12);
     const encrypted = await crypto.subtle.encrypt(
       { name: 'AES-GCM', iv, additionalData: aad },
@@ -27,15 +27,47 @@ const TerrainTour = (() => {
     );
     return { salt, iv, encrypted, rev: crypto.randomUUID() };
   }
-  async function open(record, secret) {
-    if (record.blocked && record.scope) throw Error('Tournée verrouillée. Reconnectez-vous en ligne.');
-    const key = await derive(secret, record.salt);
+  // Deux enveloppes avec la même protection. Le fichier des niveaux peut ainsi
+  // expirer sans ouvrir le coffre et sans toucher aux travaux non synchronisés.
+  async function seal(data, key, salt) {
+    if (!data.floors) return sealBox(data, key, salt);
+    const { floors, ...rest } = data;
+    if (!floors.maps.length || Date.now() >= floors.until) return sealBox(rest, key, salt);
+    const floorGroup = crypto.randomUUID();
+    const saved = await sealBox({ ...rest, floorGroup }, key, salt);
+    saved.levels = { ...(await sealBox({ floorGroup, floors }, key, salt)), until: floors.until };
+    return saved;
+  }
+  async function readBox(record, key) {
     const plain = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: record.iv, additionalData: aad },
       key,
       record.encrypted,
     );
-    return { data: JSON.parse(new TextDecoder().decode(plain)), key };
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+  function purgePlans(record) {
+    if (!record?.levels || Date.now() < record.levels.until) return false;
+    delete record.levels;
+    return true;
+  }
+  async function open(record, secret) {
+    if (record.blocked && record.scope) throw Error('Tournée verrouillée. Reconnectez-vous en ligne.');
+    const key = await derive(secret, record.salt);
+    const data = await readBox(record, key);
+    if (data.floorGroup) {
+      if (record.levels && Date.now() < record.levels.until) {
+        const copy = await readBox(record.levels, key);
+        if (
+          copy.floorGroup === data.floorGroup &&
+          copy.floors.until === record.levels.until &&
+          Date.now() < copy.floors.until
+        )
+          data.floors = copy.floors;
+      }
+      delete data.floorGroup;
+    }
+    return { data, key };
   }
   function authorized(state) {
     const me = state?.me;
@@ -434,6 +466,7 @@ const TerrainTour = (() => {
     derive,
     seal,
     open,
+    purgePlans,
     candidates,
     checkOwner,
     upload,
@@ -506,12 +539,16 @@ if (typeof window !== 'undefined')
         req.onerror = () => reject(Error('Le stockage local est indisponible sur cet appareil.'));
       });
       return new Promise((resolve, reject) => {
-        const tx = database.transaction('sealed', change === undefined ? 'readonly' : 'readwrite');
+        const tx = database.transaction('sealed', 'readwrite');
         const table = tx.objectStore('sealed');
         const req = table.get(keyName);
         let stale = false;
         req.onsuccess = () => {
-          if (change === undefined) return;
+          if (change === undefined) {
+            if (TerrainTour.purgePlans(req.result)) table.put(req.result, keyName);
+            return;
+          }
+          TerrainTour.purgePlans(change);
           if (req.result?.rev !== previous) {
             stale = true;
             tx.abort();
@@ -592,12 +629,16 @@ if (typeof window !== 'undefined')
             allowed = await TerrainTour.permitted(saved, state, response.accepted);
           }
           if (!allowed && data) await suspend();
-          if (!!saved.blocked === !allowed) return;
+          if (allowed && data?.floors && typeof Parc !== 'undefined') await Parc.refreshPlans(data, state);
+          const discard =
+            saved.levels && (!allowed || !state?.extensions || (data?.floors && !data.floors.maps.length));
+          if (!!saved.blocked === !allowed && !discard) return;
           // Une sauvegarde de brouillon ou une autre fenêtre a pu changer la révision.
           saved = await storage();
           if (!saved || allowed !== (await TerrainTour.permitted(saved, state, acknowledged.get(state))))
             return;
           const next = { ...saved, blocked: !allowed, rev: crypto.randomUUID() };
+          if (discard) delete next.levels;
           await storage(next, saved.rev);
           if (!allowed) channel?.postMessage('lock');
           if (record?.rev === saved.rev) record = next;
@@ -710,7 +751,8 @@ if (typeof window !== 'undefined')
       ${pass}
       <label class="field"><span>Confirmer la phrase secrète</span><input id="again" type="password" maxlength="256" autocomplete="new-password" /></label>
       <p>Choisissez une phrase différente du mot de passe professionnel et conservez-la. Elle est indispensable pour récupérer les brouillons. Effacez la copie après synchronisation.</p>
-      ${button('prepare', 'Enregistrer la tournée', 'btn primary')}`
+      ${db?.extensions ? '<label class="checkbox"><input type="checkbox" id="tour-levels"> Inclure les plans de niveaux autorisés pendant 24 h. Effacer la tournée après usage.</label>' : ''}
+ ${button('prepare', 'Enregistrer la tournée', 'btn primary')}`
           }`;
         } else {
           box.innerHTML =
@@ -749,6 +791,7 @@ if (typeof window !== 'undefined')
       const tour = await request('tournee?day=' + encodeURIComponent(tourDay));
       TerrainTour.checkOwner(tour, db);
       tour.downloaded = Date.now();
+      if (el('#tour-levels')?.checked) tour.floors = await request('parc/offline', { day: tourDay });
       await TerrainTour.collectProofs(tour, async (ref) => {
         if (!dialog.open || !techSession()) throw Error(revoked);
         const response = await fetch(ref, {
@@ -762,6 +805,7 @@ if (typeof window !== 'undefined')
       });
       const fresh = await request('state');
       TerrainTour.checkOwner(tour, fresh);
+      if (tour.floors) await Parc.refreshPlans(tour, fresh);
       for (const item of tour.items) {
         const job = TerrainTour.candidates(fresh).find((x) => x.id === item.job.id);
         const site = fresh.clients.find((x) => x.id === item.site.id);
@@ -777,7 +821,14 @@ if (typeof window !== 'undefined')
       cryptoKey = key;
       record = sealed;
       data = tour;
-      list('La tournée est disponible hors connexion.');
+      list(
+        'La tournée est disponible hors connexion.' +
+          (tour.floors
+            ? ' Plans téléchargés · ' +
+              tour.floors.maps.length +
+              (tour.floors.skipped ? ' · Limite atteinte, plans omis · ' + tour.floors.skipped : '')
+            : ''),
+      );
     }
     async function unlock() {
       const input = el('#pass');
@@ -810,12 +861,15 @@ if (typeof window !== 'undefined')
         if (!(await TerrainTour.permitted(saved, known, acknowledged.get(known)))) throw Error(revoked);
       }
       await checking;
+      const priorPlans = opened.data?.floors?.maps.length;
+      if (opened.data?.floors && typeof Parc !== 'undefined') await Parc.refreshPlans(opened.data, fresh);
       const latest = await storage();
       if (!input.isConnected || !dialog.open || latest?.rev !== saved.rev || latest.blocked)
         throw Error(revoked);
       record = latest;
       data = opened.data;
       cryptoKey = opened.key;
+      if (priorPlans && data.floors.maps.length < priorPlans) await replace(data);
       const accepted = acknowledged.get(known);
       if (accepted?.length) {
         const verified = await TerrainTour.scope(data, saved.salt);
@@ -1043,11 +1097,12 @@ if (typeof window !== 'undefined')
         `<div class="site"><h2>${esc(site.name)}</h2><p>${esc(fullAddress(site))}<br>${join(site.contact, site.phone)}</p><b>${join(job.time, job.type)}</b></div>
     ${job.notes || site.notes ? `<p class="preserve">${esc([site.notes, job.notes].filter(Boolean).join('\n'))}</p>` : ''}
     ${timerTools(item)}
+ ${data.floors && typeof Parc !== 'undefined' ? Parc.offline(data, site.id) : ''}
     ${Bibliotheque.reader(data.catalog || data.catalogSheets || [])}<h3>Travaux par équipement</h3>
     ${deviceTools(item)}
     ${(item.pending || []).map((d, i) => `<div class="tour-row"><p>${join(d.oldId ? 'Remplacement' : 'Installation', d.name, d.serial, d.location)}</p><button class="link" data-tour="undo-device" data-n="${i}">Annuler cette opération</button></div>`).join('')}
     ${
-      equipment.some((e) => e.serial)
+      equipment.some((e) => e.serial) || Object.keys(data.parcCodes || {}).length
         ? `<label class="btn slim">${icon('camera', 16)} Trouver par QR ou code-barres<input type="file" accept="image/*" capture="environment" data-find hidden></label>
     <p id="tour-search-status" role="status"></p>`
         : ''
@@ -1072,6 +1127,7 @@ if (typeof window !== 'undefined')
     <div class="actions sticky">${button('save', 'Enregistrer sur ce téléphone')}${item.ticket ? button('review', 'Vérifier et signer', 'btn primary') : ''}</div>`,
         true,
       );
+      if (data.floors && typeof Parc !== 'undefined') Parc.bindPlans(dialog, data, site.id);
       Remplacements.bind(el('.inside'));
       Controles.bind(dialog, equipment, job.lines, data.controls, true);
       Dictee.bind(el('[name=local-summary]'));
@@ -1086,9 +1142,12 @@ if (typeof window !== 'undefined')
       try {
         const code = (await decodePhoto(input.files[0]))?.code;
         if (!input.isConnected) return;
+        const label = code && /^ET-[0-9a-f]{24}$/i.test(code) ? data.parcCodes?.[code.toUpperCase()] : null;
         const matches = selected.equipment
           .map((e, i) => ({ e, i }))
-          .filter(({ e }) => code && e.serial?.trim().toLowerCase() === code.toLowerCase());
+          .filter(({ e }) =>
+            label ? e.id === label : code && e.serial?.trim().toLowerCase() === code.toLowerCase(),
+          );
         if (matches.length !== 1) {
           notice.textContent = !code
             ? 'Code illisible. Cadrez une étiquette à la fois.'
@@ -1131,6 +1190,18 @@ if (typeof window !== 'undefined')
       }
     }
     async function replace(data) {
+      if (data.parcCodes) {
+        const devices = new Set(data.items.flatMap((item) => item.equipment.map((e) => e.id)));
+        data.parcCodes = Object.fromEntries(
+          Object.entries(data.parcCodes).filter(([, id]) => devices.has(id)),
+        );
+      }
+      if (data.floors) {
+        const keep = new Set(data.items.map((item) => item.site.id));
+        data.floors.maps = data.floors.maps.filter(
+          (m) => keep.has(m.clientId) && Date.now() < data.floors.until,
+        );
+      }
       const encrypted = await TerrainTour.seal(data, cryptoKey, record.salt);
       encrypted.scope = await TerrainTour.scope(data, record.salt);
       await storage(encrypted, record.rev);
@@ -1765,5 +1836,5 @@ if (typeof window !== 'undefined')
         };
       }
     }
-    return { menu, tourButton, unavailable, serial, simCards, endSession, refresh };
+    return { menu, tourButton, unavailable, serial, simCards, endSession, refresh, scanner };
   })();
