@@ -270,9 +270,15 @@ const Commerce = (() => {
   }
   function months(data) {
     const sum = (k) => data.months.reduce((n, m) => n + m[k], 0);
+    const card = (m, title) =>
+      `<div class="cm-card"><div class="cm-between"><b>${title}</b><strong class="metier-note">${euro(m.earned)} HT</strong></div><p>Visites prévues · ${euro(m.costs)} HT${m.unknown ? ' et ' + m.unknown + ' sans estimation' : ''} · À encaisser ${euro(m.receivable)} TTC</p><small>${m.ends} fin(s) de contrat · ${euro(m.renewalBase)} HT à renouveler</small><small>Propositions de la période · ${euro(m.proposed)} HT en attente · ${euro(m.approved)} HT acceptés à confirmer</small></div>`;
+    const filled = (m) =>
+      m && ['earned', 'costs', 'unknown', 'receivable', 'ends', 'proposed', 'approved'].some((k) => m[k]);
     return `<div class="cm-pair"><div><small>Contrats répartis sur douze mois</small><h3>${euro(sum('earned'))} HT</h3></div><div><small>Coût estimé des visites prévues</small><h3>${euro(sum('costs'))} HT</h3><p>${sum('unknown')} visite(s) non chiffrée(s)</p></div></div>
- <p class="metier-notice">Le montant des contrats est réparti au jour près sur leur durée. Les renouvellements restent séparés jusqu’à validation. Le coût estimé reprend la moyenne des visites du même contrat lorsque leurs coûts sont complets. Les encaissements présentent les soldes de factures par échéance.</p>
- ${data.months.map((m) => `<div class="cm-card"><div class="cm-between"><b>${format(m.month + '-01', { month: 'long', year: 'numeric' })}</b><strong class="metier-note">${euro(m.earned)} HT</strong></div><p>Visites prévues · ${euro(m.costs)} HT${m.unknown ? ' et ' + m.unknown + ' sans estimation' : ''} · À encaisser ${euro(m.receivable)} TTC</p><small>${m.ends} fin(s) de contrat · ${euro(m.renewalBase)} HT à renouveler</small><small>Propositions de la période · ${euro(m.proposed)} HT en attente · ${euro(m.approved)} HT acceptés à confirmer</small></div>`).join('')}`;
+ <p class="metier-notice">Le montant des contrats est réparti au jour près sur leur durée. Les renouvellements restent séparés jusqu’à validation. Le coût estimé reprend la moyenne des visites du même contrat lorsque leurs coûts sont complets. Les encaissements présentent les soldes de factures par échéance. Les factures échues, visites non terminées et renouvellements dont la date est passée figurent dans « En retard ». Ce qui suit les douze mois figure dans « Au-delà ».</p>
+ ${filled(data.late) ? card(data.late, 'En retard au ' + format(data.today)) : ''}
+ ${data.months.map((m) => card(m, format(m.month + '-01', { month: 'long', year: 'numeric' }))).join('')}
+ ${filled(data.later) ? card(data.later, 'Au-delà de douze mois') : ''}`;
   }
   function contracts(data) {
     return (

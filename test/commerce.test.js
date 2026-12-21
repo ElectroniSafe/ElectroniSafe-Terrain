@@ -284,6 +284,69 @@ test('Rentabilité multisite et prévisionnel, estimations explicites et répart
     1,
   );
 });
+test('Prévisionnel : échu impayé et visites en retard en tête, au-delà de douze mois sans perte', async (t) => {
+  const f = setup(t);
+  contract(f);
+  const job = (date) =>
+    f.write('jobs', {
+      clientId: 'site',
+      userId: 'tech',
+      type: 'Maintenance',
+      duration: 45,
+      time: '08:00',
+      status: 'planned',
+      date,
+    });
+  job(plus(first, -3));
+  job(plus(first, 14));
+  const horizon = plus(first, 12);
+  f.write('contracts', {
+    clientId: 'site',
+    start: plus(first, 6),
+    end: plus(plus(first, 18), 0, -1),
+    amount: 120,
+    paid: false,
+    automatic: false,
+    number: 'SUIVANT',
+    visits: 1,
+  });
+  const insert = f.s.db.prepare(
+    'INSERT INTO billing_docs (id,clientId,customerId,day,number,reference,data,pdf) VALUES (?,?,?,?,?,?,?,?)',
+  );
+  const invoice = (id, due, total) =>
+    insert.run(
+      id,
+      'site',
+      'buyer',
+      day,
+      id,
+      null,
+      JSON.stringify({ total, net: total, due }),
+      Buffer.from('%PDF'),
+    );
+  invoice('FA-ECHUE', plus(first, -2), 1234);
+  invoice('FA-LOINTAINE', plus(horizon, 1), 567);
+  const { months, late, later } = await f.request('state');
+  assert.equal(months.length, 12);
+  assert.equal(months[0].month, first.slice(0, 7));
+  assert.equal(late.receivable, 1234);
+  assert.equal(late.unknown, 1);
+  assert.equal(later.receivable, 567);
+  assert.equal(later.unknown, 1);
+  assert.equal(later.ends, 1);
+  assert.equal(later.renewalBase, 12000);
+  assert.equal(
+    months.reduce((n, m) => n + m.receivable, 0),
+    0,
+  );
+  assert.equal(
+    months.reduce((n, m) => n + m.unknown, 0),
+    1,
+  );
+  assert.equal(late.earned, 0);
+  assert.equal(months.reduce((n, m) => n + m.earned, 0) + later.earned, 23011 + 12000);
+  assert.ok(later.earned > 0);
+});
 test('Proposition de révision sur coûts réels, instantané périmé, accord obligatoire puis nouveau contrat', async (t) => {
   const f = setup(t);
   const { id, done } = contract(f);
