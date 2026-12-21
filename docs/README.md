@@ -39,4 +39,3 @@ Les guides ci-dessous s’adressent à l’installateur et à l’administrateur
 - [Export complet chiffré de l’entreprise](EXPORT.md)
 - [Données, conservation et destinataires](DONNEES.md)
 - [Origine du fond de carte de démonstration](CARTE.md)
-- [Contrôle avant publication](PUBLICATION.md)
