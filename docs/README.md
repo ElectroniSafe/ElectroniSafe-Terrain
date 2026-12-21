@@ -33,6 +33,17 @@ Les guides ci-dessous s’adressent à l’installateur et à l’administrateur
 - [Rapports](RAPPORTS.md) pour clôturer une intervention et remettre le PDF.
 - [Essai sur téléphone](ESSAI-TELEPHONE.md) pour valider un appareil avec des données fictives.
 
+## Outils métier de la version 0.6
+
+Désactivés par défaut, ils s’ouvrent avec `node server.js --extensions` ou `TERRAIN_EXTENSIONS=1`.
+
+- [Pilotage et tournées](PILOTAGE.md) pour repérer les urgences, insérer un dépannage et regrouper les visites.
+- [Carnet, plans et réception](PARC.md) pour suivre le matériel, placer les équipements et signer la réception.
+- [Commerce et prévisions](COMMERCE.md) pour aller du devis à la facture et prévoir les échéances.
+- [Logistique, flotte et missions](LOGISTIQUE.md) pour les achats, les garanties, les véhicules et les sous-traitants.
+- [Échanges locaux facultatifs](ECHANGES.md) avec des services séparés.
+- [Registre des outils métier](REGISTRE-EXTENSIONS.md) pour les finalités, les accès et les durées de conservation.
+
 ## Administration
 
 - [Sécurité et droits des techniciens](SECURITE.md)

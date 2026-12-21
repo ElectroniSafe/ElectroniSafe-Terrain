@@ -58,6 +58,18 @@ A **customer portal** per site, opened with a time-limited link: appointments to
 
 <p align="center"><img alt="Customer portal on a phone: appointments and reports" src="docs/images/espace-client-en.png" width="560"></p>
 
+## New in version 0.6
+
+Version 0.6 adds business tools that are **turned off by default**: without activation, Terrain behaves like 0.5. To turn them on, start `node server.js --extensions` or set `TERRAIN_EXTENSIONS=1` in the service environment. To try them on fictitious in-memory data, run `node scripts/essai.js` (or **Essai-06.cmd** on Windows); entries are lost when the process stops. Guides are in French.
+
+- **[Dashboard and routes](docs/PILOTAGE.md)**: overdue work, renewals, unpaid invoices, urgent call-outs, purchases to plan and unbilled visits on one board; inserting an urgent job and grouping the visits of an area, compared before the manager approves anything.
+- **[Equipment log, floor plans and handover](docs/PARC.md)**: health log per installation, QR labels without confidential data, plans per building and floor, signed handover report, which the manager can cancel with a reason.
+- **[Sales and forecasts](docs/COMMERCE.md)**: detailed quotes, from request to quote, job and invoice without re-entry, profitability per customer, twelve-month forecast, contract price review, accounting export.
+- **[Purchasing, fleet and assignments](docs/LOGISTIQUE.md)**: supplier orders and deliveries, warranties, batch tracking, vehicles with manually entered mileage, subcontractors on temporary assignment accounts.
+- **[Local exchanges](docs/ECHANGES.md)** with separate services, optional and turned off by default.
+
+Each new record has its own retention period and is deleted automatically: see the [register of business tools](docs/REGISTRE-EXTENSIONS.md). Turning the tools off hides the screens without deleting records that are still valid. No employee location tracking.
+
 ## New in version 0.5
 
 - **Invoicing**: numbered invoices and credit notes, shared in the customer portal, payment tracking.
@@ -130,6 +142,9 @@ In the self-hosted version, SMS invitations and reminders work with a provider y
 
 **Does Terrain replace accounting software?**
 No. It produces PDF invoices and credit notes and tracks payments. Accounting and regulated electronic invoice transmission are not included.
+
+**How do I upgrade from 0.5 to 0.6?**
+Make a backup with 0.5 **before** installing 0.6. Without turning on the business tools, the database stays as in 0.5. See [Updating and rolling back](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière) (French).
 
 **How do I upgrade from 0.4 to 0.5?**
 Stop the server and make a backup with 0.4 **before** installing 0.5, then follow [Updating and rolling back](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière) (French).

@@ -54,6 +54,18 @@ Un **espace client** par site, ouvert par un lien temporaire : rendez-vous à co
 
 <p align="center"><img alt="Espace client sur téléphone : rendez-vous et rapports" src="docs/images/espace-client.png" width="560"></p>
 
+## Nouveau dans la version 0.6
+
+La 0.6 ajoute des outils métier **désactivés par défaut** : sans activation, Terrain se comporte comme la 0.5. Pour les ouvrir, lancer `node server.js --extensions` ou définir `TERRAIN_EXTENSIONS=1` dans l’environnement du service. Pour les essayer sur des données fictives en mémoire, lancer `node scripts/essai.js` (ou **Essai-06.cmd** sous Windows) : les saisies disparaissent à la fermeture.
+
+- **[Pilotage et tournées](docs/PILOTAGE.md)** : retards, renouvellements, impayés, dépannages urgents, achats à prévoir et visites non facturées réunis sur un tableau ; insertion d’un dépannage et regroupement des visites d’un secteur, comparés avant toute validation du responsable.
+- **[Carnet, plans et réception](docs/PARC.md)** : carnet de santé par installation, étiquettes QR sans donnée confidentielle, plans par bâtiment et par étage, procès-verbal de réception signé, que le responsable peut annuler avec un motif.
+- **[Commerce et prévisions](docs/COMMERCE.md)** : devis détaillés, de la demande au devis, à l’intervention puis à la facture sans ressaisie, rentabilité par client, prévisionnel sur douze mois, révision des contrats, export comptable.
+- **[Logistique, flotte et missions](docs/LOGISTIQUE.md)** : commandes fournisseurs et réceptions, garanties, suivi des lots, véhicules avec kilométrage saisi à la main, sous-traitants sur des comptes de mission temporaires.
+- **[Échanges locaux](docs/ECHANGES.md)** facultatifs avec des services séparés, désactivés par défaut.
+
+Chaque nouveau dossier a sa durée de conservation et s’efface automatiquement : voir le [registre des outils métier](docs/REGISTRE-EXTENSIONS.md). Désactiver les outils masque les écrans sans effacer les dossiers encore valides. Aucune géolocalisation des salariés.
+
 ## Nouveau dans la version 0.5
 
 - **Facturation** : factures et avoirs numérotés, partage dans l’espace client, suivi des règlements.
@@ -126,6 +138,9 @@ Dans la version libre, les invitations et rappels par SMS fonctionnent avec un p
 
 **Terrain remplace-t-il un logiciel de comptabilité ?**
 Non. Il produit des factures et des avoirs en PDF et suit les règlements. La comptabilité et les transmissions électroniques réglementées ne sont pas incluses.
+
+**Comment passer de la version 0.5 à la 0.6 ?**
+Faire une sauvegarde avec la 0.5 **avant** d’installer la 0.6. Sans activation des outils métier, la base reste celle de la 0.5. Voir [Mettre à jour et revenir en arrière](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière).
 
 **Comment passer de la version 0.4 à la 0.5 ?**
 Arrêter le serveur et faire une sauvegarde avec la 0.4 **avant** d’installer la 0.5, puis suivre [Mettre à jour et revenir en arrière](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière).

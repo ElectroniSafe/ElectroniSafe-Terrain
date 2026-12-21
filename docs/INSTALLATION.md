@@ -66,6 +66,8 @@ $env:TZ = "Europe/Paris"
 node server.js
 ```
 
+Les outils métier de la 0.6 (pilotage, carnet du parc, commerce, logistique, accueil client et échanges) restent fermés par défaut. Ajouter `$env:TERRAIN_EXTENSIONS = "1"` avant `node server.js` pour les ouvrir, comme l’option `--extensions`. Absente, vide ou à `0`, elle laisse les outils désactivés ; `1` les active ; toute autre valeur bloque le démarrage. Le responsable voit l’état dans **Paramètres**, sans pouvoir le modifier. Revenir à `0` ou retirer la variable masque les écrans et menus au redémarrage suivant. Les dossiers déjà saisis restent en base et réapparaissent à la réactivation. Leurs purges de conservation continuent pendant la désactivation. Voir le [registre des outils métier](REGISTRE-EXTENSIONS.md).
+
 3. Placer un proxy HTTPS devant le port local 4317. Garder le port applicatif inaccessible depuis Internet. Le proxy doit préserver Host, Origin et les cookies sécurisés. Installé sur la même machine, il doit aussi écrire l’adresse du visiteur dans `X-Forwarded-For`, ce que Caddy fait par défaut. Les limites de tentatives de connexion par adresse en dépendent. Exemple de configuration [Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) à adapter au domaine et au réseau.
 
 ```text
