@@ -63,6 +63,7 @@ async function prepare(file) {
       }
     });
     assert.ok(ready, 'Aucune tournée de démonstration préparable.');
+    require('../lib/dossiers').records(s, 'parc').insert('cycle', { label: 'Fictif' }, { clientId: 'c1' });
     const now = Date.now();
     s.db.exec("DELETE FROM mobile_tickets; DELETE FROM sms_optins WHERE clientId='c1'");
     s.db.prepare("INSERT INTO sms_optins VALUES('c1','revision',1,'direct',?,24)").run(now);
@@ -99,8 +100,10 @@ test('chiffrer recopie les accords SMS, les liens espace client et les tickets d
   const env = environment(t);
   await prepare(env.file);
   const source = vault.open(env.file);
-  let expected;
+  let expected, extensions;
   try {
+    extensions = rows(source, 'extension_records');
+    assert.equal(extensions.length, 1);
     expected = Object.fromEntries(converted.map((name) => [name, rows(source, name)]));
   } finally {
     source.close();
@@ -112,6 +115,7 @@ test('chiffrer recopie les accords SMS, les liens espace client et les tickets d
   assert.match(result.out, /accords SMS/);
   const copy = openCopy(join(target, 'demo.sqlite'), env.key, true);
   try {
+    assert.deepEqual(rows(copy, 'extension_records'), extensions);
     for (const name of converted) assert.deepEqual(rows(copy, name), expected[name], name);
     assert.equal(copy.prepare('SELECT count(*) n FROM sessions').get().n, 0);
   } finally {
@@ -122,6 +126,7 @@ test('chiffrer recopie les accords SMS, les liens espace client et les tickets d
   assert.ok(run(env, 'sauvegarder', backup).ok);
   const saved = vault.open(backup);
   try {
+    assert.deepEqual(rows(saved, 'extension_records'), extensions);
     for (const name of converted) assert.equal(rows(saved, name).length, 0, name);
   } finally {
     saved.close();
