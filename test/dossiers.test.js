@@ -83,6 +83,7 @@ test('Export d’un site avec ses dossiers métier, ses devis et ses plans, sans
     parc.insert('cycle', { component: 'Pile', months: 24 }, { clientId: site.id, days: 1 }),
     logistique.insert('warranty', { serial: 'S-FICTIF' }, { clientId: site.id }),
     parc.insert('pv', { jobId: visit.id, reserves: 'Annexe sans site' }),
+    records(s, 'liaison').insert('signal', { kind: 'batterie', value: 40 }, { clientId: site.id, days: 2 }),
   ];
   // Échéance dépassée mais pas encore purgée : toujours détenue, donc exportée.
   s.db.prepare("UPDATE extension_records SET expires='2000-01-01' WHERE id=?").run(mine[2]);
@@ -112,10 +113,12 @@ test('Export d’un site avec ses dossiers métier, ses devis et ses plans, sans
   assert.ok(data.dossiers.every((d) => !theirs.includes(d.id)));
   const level = data.dossiers.find((d) => d.kind === 'niveau');
   assert.equal(level.domain, 'parc');
-  assert.equal(level.image, 'plan-' + mine[0] + '.jpg');
-  assert.deepEqual(readFileSync(join(folder, level.image)), plan);
-  assert.equal(data.dossiers.find((d) => d.kind === 'warranty').serial, 'S-FICTIF');
+  assert.equal(level.data.image, 'plan-' + mine[0] + '.jpg');
+  assert.deepEqual(readFileSync(join(folder, level.data.image)), plan);
+  assert.equal(data.dossiers.find((d) => d.kind === 'warranty').data.serial, 'S-FICTIF');
   assert.equal(data.dossiers.find((d) => d.id === mine[2]).expires, '2000-01-01');
+  const signal = data.dossiers.find((d) => d.id === mine[5]);
+  assert.deepEqual([signal.domain, signal.kind, signal.data.kind], ['liaison', 'signal', 'batterie']);
   assert.deepEqual(
     data.documents.map((d) => [d.id, d.number, d.amount]),
     [['d1', 'DEV-1', 120]],

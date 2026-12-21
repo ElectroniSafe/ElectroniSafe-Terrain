@@ -193,22 +193,23 @@ function exportSite(db, id, folder) {
       )
       .all(id, id)
       .map((row) => {
-        const record = {
-          ...JSON.parse(row.data),
+        // Contenu à part : certains dossiers (signaux) ont leur propre champ kind.
+        const content = JSON.parse(row.data);
+        const prefix = 'data:image/jpeg;base64,';
+        if (typeof content.image === 'string' && content.image.startsWith(prefix)) {
+          const filename = 'plan-' + row.id + '.jpg';
+          const bytes = Buffer.from(content.image.slice(prefix.length), 'base64');
+          fs.writeFileSync(path.join(folder, filename), bytes, options);
+          content.image = filename;
+        }
+        return {
           id: row.id,
           domain: row.domain,
           kind: row.kind,
           version: row.version,
           expires: row.expires,
+          data: content,
         };
-        const prefix = 'data:image/jpeg;base64,';
-        if (typeof record.image === 'string' && record.image.startsWith(prefix)) {
-          const filename = 'plan-' + row.id + '.jpg';
-          const bytes = Buffer.from(record.image.slice(prefix.length), 'base64');
-          fs.writeFileSync(path.join(folder, filename), bytes, options);
-          record.image = filename;
-        }
-        return record;
       });
   fs.writeFileSync(path.join(folder, 'site.json'), JSON.stringify(data, null, 2), options);
 }
