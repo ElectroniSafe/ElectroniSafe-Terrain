@@ -180,7 +180,15 @@ function createServer({
     : null;
   const modules = database.extensions
     ? {
-        ...(database.suite ? { portail: portail.route } : {}),
+        ...(database.suite
+          ? {
+              portail: portail.route,
+              gouvernance: require('./lib/gouvernance').service({ database, signedIn, security, suspended }),
+              chantiers: require('./lib/chantiers').service({ database, signedIn, security, suspended }),
+              engagements: require('./lib/engagements').service({ database, signedIn, security, suspended }),
+              patrimoine: require('./lib/patrimoine').service({ database, signedIn, security, suspended }),
+            }
+          : {}),
         liaison: liaison.route,
         parc: require('./lib/parc').service({
           database,
@@ -279,6 +287,9 @@ function createServer({
       ...view,
       ...(me && modules ? { extensions: true } : {}),
       ...(me && database.suite ? { suite: true } : {}),
+      ...(me?.role === 'tech' && database.suite
+        ? { procedureStamp: require('./lib/patrimoine').stamp(database, me) }
+        : {}),
       maps: me ? services().public : undefined,
       routing:
         me?.role === 'admin'

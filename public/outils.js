@@ -132,5 +132,33 @@ const Outils = (() => {
     () => Portail.open(),
     () => db.suite,
   );
+  register(
+    'Études et chantiers',
+    'Préparation, réalisation, contrôles et réception.',
+    'clipboard-list',
+    () => Chantiers.open(),
+    () => db.suite,
+  );
+  register(
+    'Contrats et organisation',
+    'Échéances, engagements de service et charge de travail.',
+    'calendar-clock',
+    () => Engagements.open(),
+    () => db.suite,
+  );
+  register(
+    'Parc et atelier',
+    'Parc installé, pièces, procédures et interventions techniques.',
+    'box',
+    () => Patrimoine.open(),
+    () => db.suite,
+  );
+  register(
+    'Passations et contrôles',
+    'Relais de visite, habilitations, demandes et qualité des données.',
+    'file-check-2',
+    () => Gouvernance.open(),
+    () => db.suite,
+  );
   return { open, register };
 })();
