@@ -174,17 +174,31 @@ const Facturation = (() => {
     const init = (selected) => {
       const site = e.clientId.value;
       const used = new Set(state.bills.filter((d) => !d.credit).map((d) => d.reference));
+      for (const d of state.bills)
+        if (d.quotedVisit && !d.original && !d.credit) used.add('visite/' + d.quotedVisit);
       e.origin.innerHTML =
         option('free', 'Saisie libre') +
         db.jobs
           .filter(
             (j) =>
-              !j.formerOwner && j.clientId === site && j.status === 'done' && !used.has('visite/' + j.id),
+              !j.formerOwner &&
+              j.clientId === site &&
+              j.status === 'done' &&
+              !used.has('visite/' + j.id) &&
+              !state.quotes.some((q) => q.visitId === j.id),
           )
           .map((j) => option('job/' + j.id, `${j.type} du ${format(j.date)} · ${j.id.slice(0, 8)}`, selected))
           .join('') +
         state.quotes
-          .filter((q) => q.clientId === site && !used.has('devis/' + q.id))
+          .filter(
+            (q) =>
+              q.clientId === site &&
+              !used.has('devis/' + q.id) &&
+              (!q.lines ||
+                db.jobs.some(
+                  (j) => j.id === q.visitId && !j.formerOwner && j.clientId === site && j.status === 'done',
+                )),
+          )
           .map((q) => option('quote/' + q.id, `Devis ${q.number} · ${money(q.amount)} HT`, selected))
           .join('');
     };
@@ -204,6 +218,12 @@ const Facturation = (() => {
       const [type, id] = e.origin.value.split('/');
       const j = type === 'job' && byId('jobs', id),
         q = type === 'quote' && state.quotes.find((d) => d.id === id);
+      if (q?.lines) {
+        e.delivery.value = byId('jobs', q.visitId)?.date || state.date;
+        lines.innerHTML = q.lines.map(row).join('');
+        sync();
+        return;
+      }
       e.delivery.value = j ? j.date : state.date;
       const timed = j?.timer?.billedMinutes > 0 && j.hourlyRate > 0;
       lines.innerHTML = row(
@@ -349,5 +369,33 @@ const Facturation = (() => {
       }
     };
   }
-  return { open };
+  async function fromQuote(id) {
+    if (!admin || !db.extensions) return;
+    const state = await api('state');
+    if (!admin) return;
+    if (!state.seller) return issuer(state);
+    const q = state.quotes.find((d) => d.id === id);
+    const site = q && byId('clients', q.clientId),
+      visit = q && byId('jobs', q.visitId);
+    if (
+      !q ||
+      !site ||
+      !visit ||
+      visit.clientId !== site.id ||
+      visit.status !== 'done' ||
+      visit.formerOwner ||
+      state.bills.some((b) => !b.credit && b.reference === 'devis/' + id)
+    )
+      throw Error('Devis déjà facturé ou visite non clôturée.');
+    const buyer = byId('customers', site.customerId);
+    const source = buyer?.address ? buyer : site;
+    create(state, {
+      clientId: site.id,
+      quote: q.id,
+      delivery: visit.date,
+      address: [source.address, source.zip, source.city].filter(Boolean).join(' '),
+      lines: q.lines,
+    });
+  }
+  return { open, fromQuote };
 })();

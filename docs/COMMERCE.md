@@ -1,0 +1,29 @@
+# Du devis à la facture
+
+Démarrez la démonstration isolée avec `node server.js --demo --extensions`. Connectez-vous comme responsable et ouvrez **Outils métier → Commerce et prévisions**. Le serveur réserve les données commerciales de ce module au responsable.
+
+## Essayer le circuit complet
+
+1. Dans **Demandes et devis**, choisissez une demande ouverte récente du site ou **Nouveau devis**. Le texte privé de la demande ne devient pas une condition du devis. Saisissez les conditions destinées au client et la date limite de réponse.
+2. Choisissez un modèle actif du catalogue ou une ligne libre. Si sa référence correspond sans ambiguïté à une pièce du stock, vérifiez les prix proposés. Pour la main-d’œuvre, saisissez la durée en minutes et les tarifs horaires. Ajoutez au besoin les kilomètres, les forfaits, les remises et la TVA par ligne. Un coût vide laisse la marge à compléter. Un zéro indique un coût réellement nul.
+3. Relisez le détail et confirmez. Le partage dans l’espace du site est facultatif. Le destinataire voit les prix de vente, les conditions, les taxes et les totaux. Les coûts, marges et références internes restent privés. Recueillez l’accord dans cet espace ou enregistrez la référence du justificatif écrit. Après expiration, préparez un nouveau devis.
+4. Cliquez sur **Planifier** après l’accord. Confirmez le créneau, l’intervenant et la durée proposée à partir de la fiche du site. La consigne est visible par l’intervenant. L’ajout de la visite ne clôture pas la demande initiale.
+5. Clôturez la visite selon la procédure habituelle. Depuis le devis, **Préparer la facture** reprend le site, la date de prestation et les lignes convenues. Complétez les informations de facturation et vérifiez l’aperçu avant émission. Les contrôles de la facture restent en place. Une modification du prix ou du contenu convenu nécessite un nouvel accord. Une même visite ne peut pas être facturée séparément en choisissant la visite puis le devis comme deux origines différentes.
+
+## Lire les chiffres
+
+- **Rentabilité** regroupe les sites du titulaire actuel sur l’historique disponible. Le premier calcul retire les coûts des interventions sous contrat des montants des contrats et des heures supplémentaires explicitement facturables. Le second retire les coûts de toutes les visites des factures et avoirs émis dans Terrain, hors taxes. Ne cumulez pas ces deux marges. La main-d’œuvre, le trajet et les pièces proviennent des coûts des visites clôturées. Complétez les coûts manquants avant d’interpréter le résultat. Les charges générales et les factures émises ailleurs restent à rapprocher séparément.
+- **Prévisions** répartit les montants des contrats au prorata des jours, sur douze mois à partir du mois courant. Les fins de contrat, les propositions de renouvellement et les accords en attente de confirmation se lisent séparément. Le coût estimé de chaque visite à venir utilise la moyenne des visites clôturées du même contrat lorsque leurs coûts sont complets. Les visites sans estimation sont comptées à part. Les encaissements présentent les soldes TTC des factures selon leur mois d’échéance. Le tableau ne prévoit pas la date réelle des règlements.
+- **Révisions** propose une nouvelle année après le contrat. Complétez le nombre de visites et les coûts constatés. Le budget multiplie le coût moyen par le nombre de visites, applique la hausse prévue puis ajoute les charges fixes saisies. Le prix indicatif divise ce budget par un moins le taux de marge visé et arrondit au centime supérieur. Le responsable choisit le prix, les conditions et le partage. Après accord, il doit encore confirmer le renouvellement. Le contrat précédent reste inchangé.
+- **Comptabilité** demande une période et quatre numéros de comptes distincts validés par votre comptable. Le CSV UTF-8 sépare les colonnes par un point-virgule et emploie la virgule décimale. Le journal VT détaille les factures et avoirs par taux de TVA. Le journal TR reprend les règlements et remboursements enregistrés. Le serveur vérifie l’équilibre débit/crédit. Vérifiez le plan de comptes, les périodes déjà importées et le traitement de la TVA avant tout import. Cet export de travail ne constitue pas un FEC.
+
+## Conservation et limites
+
+Les devis détaillés et propositions utilisent la table existante `gestion_docs`. Sans accord, le passage quotidien les supprime douze mois après leur date limite de réponse, elle-même fixée au plus à un an. Pour un accord, l’échéance est calculée selon la durée des rapports en vigueur lors de l’accord, par défaut dix ans à partir de la clôture de l’exercice de l’accord ou de la fin de période proposée pour le renouvellement. Les règles existantes d’archivage du site peuvent les retirer plus tôt. Le passage quotidien continue de traiter ces échéances après la désactivation du module.
+
+Le lien vers une demande est supprimé au passage quotidien lorsque sa source a disparu. Le devis conserve la référence de visite. La facture conserve aussi cette référence pendant sa propre durée de conservation pour éviter une seconde facturation. Les tableaux de gestion sont recalculés à la demande. Les créations, planifications, révisions et exports sont inscrits au journal des actions. Aucun nouveau prestataire ne reçoit les données. Le responsable garde le CSV téléchargé sous son contrôle, le transmet uniquement aux destinataires comptables habilités et le supprime après rapprochement.
+
+## Vérification locale
+
+- `node --test test/commerce.test.js` vérifie les contrôles côté serveur et les calculs avec une base en mémoire.
+- `node scripts/recette-commerce.js` utilise Chrome installé et les dépendances de développement. La démonstration en mémoire, limitée au poste, bloque les requêtes vers l’extérieur. Elle exerce le formulaire mobile, l’accord écrit, le planning et l’ouverture des tableaux.

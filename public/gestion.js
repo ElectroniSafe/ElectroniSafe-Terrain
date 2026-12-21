@@ -154,7 +154,7 @@ const Gestion = (() => {
     show(
       'Contrats et facturation',
       `<div class="metier-bar">${tabs.map(([k, t]) => (k === tab ? `<b class="metier-note">${t}</b>` : action(k, t))).join('')}</div>
- <div class="metier-bar">${action('new', 'Ajouter un document')}${action('billing', 'Facturation et avoirs')}${action('csv', 'Export de facturation')}</div>${errorBox}
+ <div class="metier-bar">${action('new', 'Ajouter un document')}${db.extensions ? action('commerce', 'Devis détaillés et prévisions') : ''}${action('billing', 'Facturation et avoirs')}${action('csv', 'Export de facturation')}</div>${errorBox}
  ${tab === 'contrats' ? `<p class="metier-notice">Échéances à 90, 60 et 30 jours. La marge utilise les coûts saisis pour les visites clôturées. ${d.mail ? '' : 'Relais de courriel indisponible.'}</p>` : ''}${result || empty('Aucun élément')}`,
       Outils.open,
       'wide',
@@ -170,6 +170,7 @@ const Gestion = (() => {
             if (tabs.some(([k]) => k === a)) await open(a);
             if (a === 'new') documentForm();
             if (a === 'billing') await Facturation.open();
+            if (a === 'commerce' && db.extensions) await Commerce.open();
             if (a === 'propose') documentForm(c);
             if (a === 'cost') costs(d.jobs.find((j) => j.id === id));
             if (a === 'proof')
