@@ -51,3 +51,56 @@ test('Il faut les deux options pour ouvrir les outils et une session pour voir l
   assert.equal((await anon('portail/state', { method: 'POST', body: '{}' })).status, 401);
   assert.equal((await (await (await start(t, demo()))('state')).json()).suite, undefined);
 });
+test('Activation contrôlée des cinq écrans métier et refus de chaque accès sans session', async (t) => {
+  const call = await start(t, demo(true));
+  const anon = await start(
+    t,
+    createServer({ filename: ':memory:', extensions: true, suite: true, hostingEnv: {} }),
+  );
+  await call('state');
+  for (const route of modules.slice(1)) {
+    assert.equal((await call(route)).status, 200, route);
+    assert.equal((await anon(route)).status, 401, route);
+  }
+  assert.equal((await call('portail/state', { method: 'POST', body: '{}' })).status, 200);
+  for (const name of ['gouvernance', 'engagements', 'patrimoine', 'chantiers', 'portail']) {
+    assert.equal(
+      (
+        await call(name + '/action', {
+          method: 'POST',
+          headers: { Origin: 'https://example.invalid' },
+          body: '{}',
+        })
+      ).status,
+      403,
+    );
+  }
+});
+test('Les ajouts du menu restent invisibles avec les seules extensions de la version corrigée', () => {
+  const code = require('node:fs').readFileSync(
+    require('node:path').resolve(__dirname, '../public/outils.js'),
+    'utf8',
+  );
+  for (const suite of [false, true]) {
+    let html = '';
+    const context = {
+      admin: true,
+      db: { extensions: true, suite },
+      icon: () => '',
+      esc: (v) => v,
+      errorBox: '',
+      show: (title, body) => (html = body),
+      modal: { querySelectorAll: () => [] },
+    };
+    require('node:vm').runInNewContext(code + ';Outils.open();', context);
+    for (const title of [
+      'Relation client',
+      'Études et chantiers',
+      'Contrats et organisation',
+      'Parc et atelier',
+      'Passations et contrôles',
+    ]) {
+      assert.equal(html.includes(title), suite, title);
+    }
+  }
+});

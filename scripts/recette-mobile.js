@@ -131,10 +131,15 @@ async function run() {
     stage = 'préparation de la tournée';
     await action('profile');
     await action('switch:u2');
+    // Les visites du responsable restent visibles pendant la requête de changement de compte.
+    await page.waitForFunction(
+      () => typeof db !== 'undefined' && db?.me?.id === 'u2' && !document.querySelector('dialog[open]'),
+    );
     await page.waitForSelector('.job');
     await page.locator('[data-mobile-open]:visible').first().click();
     await box.locator('#pass').fill(pass);
     await box.locator('#again').fill(pass);
+    stage = 'chiffrement de la tournée et lecture des pièces';
     await mobile('prepare');
     await box.locator('.tour-row').first().waitFor();
     await mobile('exit');
