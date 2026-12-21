@@ -26,6 +26,34 @@ const Outils = (() => {
     );
   }
   register(
+    'Pilotage de l’activité',
+    'Retards, échéances, urgences et regroupements.',
+    'calendar-clock',
+    () => Pilotage.open(),
+    () => admin && db.extensions,
+  );
+  register(
+    'Carnet de santé et réception',
+    'Échéances, plans par niveau, étiquettes et réception.',
+    'clipboard-list',
+    () => Parc.open(),
+    () => db.extensions,
+  );
+  register(
+    'Commerce et prévisions',
+    'Du devis à la facture, rentabilité et export comptable.',
+    'file-check-2',
+    () => Commerce.open(),
+    () => admin && db.extensions,
+  );
+  register(
+    'Achats, flotte et garanties',
+    'Commandes, véhicules, séries, lots et prestataires.',
+    'box',
+    () => Logistique.open(),
+    () => admin && db.extensions,
+  );
+  register(
     'Relevés fabricants',
     'Comparer et importer les relevés d’un site.',
     'inbox',
@@ -82,6 +110,20 @@ const Outils = (() => {
     'image',
     () => Marque.open(),
     () => admin,
+  );
+  register(
+    'Accueil client et échanges',
+    'Personnaliser l’espace, consulter les relevés et catalogues.',
+    'image',
+    () => Liaison.open(),
+    () => admin && db.extensions,
+  );
+  register(
+    'Alertes de planning',
+    'Me prévenir pendant cette session en cas de changement.',
+    'calendar-clock',
+    () => Liaison.notify(),
+    () => db.extensions,
   );
   return { open, register };
 })();

@@ -26,6 +26,7 @@ function demoData() {
 function createServer({
   filename,
   demo = false,
+  extensions = false,
   publicOrigin = null,
   mailTransport = null,
   automation = null,
@@ -56,6 +57,10 @@ function createServer({
   if (publicOrigin && !database.setting('company')) {
     database.db.close();
     throw new Error('Configurez d’abord le responsable sur 127.0.0.1, sans HOST ni PUBLIC_ORIGIN.');
+  }
+  if (extensions === true) {
+    database.extensions = true;
+    require('./lib/dossiers').init(database);
   }
   const auth = sessions(database.db, demo, !!publicOrigin, !!automation || !!hosting);
   const security = require('./lib/securite').security({ database, auth, demo, signedIn });
@@ -162,6 +167,50 @@ function createServer({
     mail,
     publicOrigin,
   });
+  const liaison = database.extensions
+    ? require('./lib/liaison').service({ database, signedIn, security, demo, suspended, env: hostingEnv })
+    : null;
+  const modules = database.extensions
+    ? {
+        liaison: liaison.route,
+        parc: require('./lib/parc').service({
+          database,
+          signedIn,
+          security,
+          demo,
+          suspended,
+          mail,
+          publicOrigin,
+        }),
+        commerce: require('./lib/commerce').service({
+          database,
+          signedIn,
+          security,
+          demo,
+          suspended,
+          mail,
+          publicOrigin,
+        }),
+        logistique: require('./lib/logistique').service({
+          database,
+          signedIn,
+          security,
+          demo,
+          suspended,
+          mail,
+          publicOrigin,
+        }),
+        pilotage: require('./lib/pilotage').service({
+          database,
+          signedIn,
+          security,
+          demo,
+          suspended,
+          mail,
+          publicOrigin,
+        }),
+      }
+    : null;
   const enterpriseExport = require('./lib/export').service({ database, filename, demo, signedIn, security });
   const recovery = require('./lib/recuperation').service({ database, security, mail, publicOrigin });
   const reports = require('./lib/rapports').service({
@@ -219,6 +268,7 @@ function createServer({
     }
     return {
       ...view,
+      ...(me && modules ? { extensions: true } : {}),
       maps: me ? services().public : undefined,
       routing:
         me?.role === 'admin'
@@ -436,6 +486,11 @@ function createServer({
     }
     checkOrigin(req, publicOrigin);
     if (suspended) require('./lib/hebergement').guard(req.method, pathname);
+    if (modules) {
+      const hit = /^\/api\/([a-z]+)\//.exec(pathname);
+      if (hit && Object.prototype.hasOwnProperty.call(modules, hit[1]))
+        return modules[hit[1]](req, res, pathname);
+    }
     if (pathname === '/api/export') return enterpriseExport(req, res);
     if (['/api/forgot', '/api/reset'].includes(pathname)) return recovery.route(req, res, pathname);
     if (pathname.startsWith('/api/tiles/')) return tiles(req, res, pathname);
@@ -574,6 +629,7 @@ function createServer({
     });
   });
   server.once('close', () => {
+    liaison?.stop();
     cache.stop();
     retention.stop();
     licence.stop();
@@ -603,7 +659,12 @@ function start() {
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const filename = path.join(directory, demo ? 'demo.sqlite' : 'terrain.sqlite');
   if (!demo) require('./lib/coffre').prepareProduction(filename);
-  const server = createServer({ filename, demo, publicOrigin });
+  const server = createServer({
+    filename,
+    demo,
+    publicOrigin,
+    extensions: process.argv.includes('--extensions'),
+  });
   server.listen(port, host, () => {
     const url = publicOrigin?.origin || 'http://' + (host === '::1' ? '[::1]' : host) + ':' + port;
     console.log('ElectroniSafe Terrain' + (demo ? ' · Démonstration' : '') + ' · ' + url);

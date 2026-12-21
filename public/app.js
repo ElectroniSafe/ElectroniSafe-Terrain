@@ -144,6 +144,7 @@ const sessionChannel =
   typeof BroadcastChannel === 'function' ? new BroadcastChannel('terrain-session') : null;
 let ending = false;
 async function endSession(announce = false) {
+  if (typeof Liaison !== 'undefined') Liaison.stop();
   if (ending) return;
   ending = true;
   if (announce) sessionChannel?.postMessage('logout');
@@ -471,7 +472,7 @@ function dashboard() {
       );
     })
     .join('');
-  return `${titlebar('Tableau de bord', longDate(now()), newJob())}${Licence.dashboard()}${stats()}${inbox}
+  return `${titlebar('Tableau de bord', longDate(now()), newJob())}${Licence.dashboard()}${admin && db.extensions ? `<div class="pil-home">${btn('pilotage', 'Pilotage de l’activité', 'clipboard-list', 'btn primary')}${btn('pilotage:urgence', 'Insérer une urgence', 'calendar-clock')}${btn('pilotage:regrouper', 'Regrouper des visites', 'map-pin')}</div>` : ''}${stats()}${inbox}
  <div class="dash">
  <section class="panel schedule">${panelHead('Interventions du jour', 'page:planning', 'Voir le planning', `<span class="counter">${list.length}</span>`)}
  ${
@@ -892,6 +893,7 @@ async function action(key) {
   if (a === 'abonnement' && admin) return Abonnement.action(k);
   if (a === 'retention' && admin) return Conservation.action(k, id);
   if (a === 'outils') return Outils.open();
+  if (admin && db.extensions && a === 'pilotage') return Pilotage.open(k);
   if (a === 'fabricants' && admin) return Fabricants.open();
   if (a === 'edit-sim') return Materiel.sim(k);
   if (a === 'usage' && can('exporter_consommations')) return navigate('consumption', k);
