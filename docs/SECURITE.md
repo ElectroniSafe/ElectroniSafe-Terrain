@@ -113,3 +113,9 @@ Une copie hors ligne déjà téléchargée reste sur le téléphone jusqu’à s
 Le chargement d’une bibliothèque fournisseur, l’activation ou la désactivation de ses modèles et les seuils de ces modèles sont réservés au responsable. Le droit de modifier le catalogue local ne donne pas ces droits. Une fiche technique peut être lue pendant l’intervention. Les liens externes sont ouverts à la demande. Contrôler leur origine et ne jamais y placer de secret.
 
 Le responsable gère aussi les factures, les avoirs, les règlements, les envois SMS et les cibles de lecture vidéo. Les clients voient uniquement les pièces partagées avec leur site et peuvent retirer leur accord SMS. Un transfert de site retire les accès précédents. Vérifier les transferts plus anciens manuellement. Les accès constructeur ou passerelle sont configurés séparément sur le serveur, hors des sources et du navigateur.
+
+## Recette des fonctions facultatives
+
+Les nouvelles routes demandent les deux options décrites dans [Suite facultative](SUITE.md). Un changement de rôle ou de délégation est vérifié sur le serveur. Les paramètres sensibles, la configuration des droits, les demandes d’exercice des droits et les contrôles d’import restent réservés au responsable. N’accorder que les rubriques nécessaires, avec une date de fin. Ne jamais transmettre un lien d’activation à une boîte collective.
+
+Une copie déconnectée ne reçoit les retraits d’accès qu’au retour du réseau. Protéger le téléphone, verrouiller le coffre, synchroniser puis effacer la tournée à la fin de la journée. Les nouvelles procédures expirent indépendamment des brouillons. En cas de départ, retirer le compte, vérifier les terminaux, les copies et les passations. Les services de supervision lisent des dépôts autorisés et ne commandent aucun équipement.
