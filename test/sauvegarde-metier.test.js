@@ -23,6 +23,7 @@ const temporary = [
   'sms_optins',
 ];
 const business = [
+  'extension_records',
   'manufacturer_readings',
   'billing_docs',
   'billing_payments',
@@ -110,6 +111,9 @@ function populate(s) {
   for (const name of ['abonnements', 'plans', 'equipe', 'marque'])
     require('../lib/' + name).service({ database: s });
   require('../lib/tournee').prepare(s, s.get('users', 'u1'), date);
+  require('../lib/dossiers')
+    .records(s, 'parc')
+    .insert('cycle', { ref: 'Fictif' }, { clientId: 'site', days: 30 });
   const photo = randomUUID(),
     catalog = randomUUID(),
     now = Date.now();
