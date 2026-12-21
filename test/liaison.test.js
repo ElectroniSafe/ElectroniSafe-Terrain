@@ -172,3 +172,83 @@ test('Fichiers dédiés, refus de croisement, catalogue fictif sans activation e
   assert.equal((await call('state')).events.length, 0);
   assert.equal((await call('state')).problem, true);
 });
+test('F109 · avis limité aux échanges de l’agence et rapprochement local sans écriture', async (t) => {
+  const { s, send, call } = setup(t, true);
+  const bulletin = {
+    provider: 'fictif',
+    source: 'FICTIF',
+    items: [{ model: 'FICTIF-A', reference: 'AVIS-FICTIF', campaign: false, end: '2030-07-01' }],
+  };
+  send('support', bulletin);
+  assert.equal((await call('state')).support, undefined);
+  s.suite = true;
+  const id = s.insert('catalog', { brand: 'Fictif', model: 'FICTIF-A', name: 'Fictif' });
+  records(s, 'patrimoine').insert('model', { catalogId: id, support: '2031-07-01' });
+  const [info] = (await call('state')).support;
+  assert.equal(info.local, '2031-07-01');
+  assert.notEqual(info.end, info.local);
+  send('support', { ...bulletin, code: 'autre' });
+  assert.deepEqual((await call('state')).support, []);
+  send('support', { ...bulletin, at: now - day });
+  assert.deepEqual((await call('state')).support, []);
+});
+test('F113 · tâche de fond sur consentement, arrêt immédiat et aucune donnée métier transmise au téléphone', async (t) => {
+  const { s, call, tech, actor } = setup(t);
+  const ask = (action, id, consent) => call('fond', tech, { action, id, consent });
+  await assert.rejects(ask('activer'), { status: 404 });
+  s.suite = true;
+  await assert.rejects(ask('activer'), { status: 409 });
+  const { id, expires } = await ask('activer', null, true);
+  await assert.rejects(call('fond', actor, { action: 'verifier', id }), { status: 403 });
+  assert.deepEqual(await ask('verifier', id), { changed: false });
+  s.insert('jobs', {
+    clientId: 'c1',
+    userId: tech.id,
+    status: 'planned',
+    date: require('../lib/business').today(),
+  });
+  assert.deepEqual(await ask('verifier', id), { changed: true });
+  assert.deepEqual(await ask('verifier', id), { changed: false });
+  assert.equal(records(s, 'liaison').get('fond', id).expires, expires);
+  await ask('arreter', id);
+  await assert.rejects(ask('verifier', id), { status: 403 });
+});
+test('F113 · notification générique hors page, retrait avant affichage et session expirée', async () => {
+  const actions = {},
+    shown = [];
+  let tags = [],
+    status = 200;
+  const tag = 'terrain-planning-' + require('node:crypto').randomUUID();
+  const self = {
+    location: { origin: 'https://example.invalid' },
+    addEventListener: (k, fn) => (actions[k] = fn),
+    registration: {
+      periodicSync: {
+        getTags: () => tags,
+        unregister: () => {
+          tags = [];
+        },
+      },
+      showNotification: (title, options) => shown.push(options),
+    },
+  };
+  require('node:vm').runInNewContext(fs.readFileSync(path.resolve(__dirname, '../public/sw.js'), 'utf8'), {
+    self,
+    URL,
+    fetch: async () => ({ ok: status === 200, status, json: async () => ({ changed: true }) }),
+  });
+  async function check() {
+    let task;
+    actions.periodicsync({ tag, waitUntil: (p) => (task = p) });
+    await task;
+  }
+  await check();
+  assert.equal(shown.length, 0);
+  tags = [tag];
+  await check();
+  assert.equal(shown[0].body, 'Votre planning a changé. Consultez votre tournée.');
+  status = 403;
+  await check();
+  assert.equal(shown.length, 1);
+  assert.deepEqual(tags, []);
+});

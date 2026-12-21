@@ -8,14 +8,61 @@ const Liaison = (() => {
   };
   const button = (key, title) =>
     `<button class="btn" type="button" data-liaison="${key}">${esc(title)}</button>`;
+  async function background() {
+    const allow = $('#liaison-background');
+    if (!allow) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg?.periodicSync) return;
+    const sync = reg.periodicSync,
+      prefix = 'terrain-planning-';
+    const tags = (await sync.getTags()).filter((t) => t.startsWith(prefix));
+    if (!allow.isConnected) return;
+    allow.innerHTML =
+      '<p>Le navigateur peut aussi vérifier le planning après fermeture de la page, si la session est encore valide. Fréquence décidée par le téléphone. Autorisation pendant 30 jours maximum.</p>' +
+      button('fond', tags.length ? 'Désactiver en arrière-plan' : 'Activer en arrière-plan');
+    allow.querySelector('button').onclick = async (e) => {
+      const target = e.currentTarget;
+      target.disabled = true;
+      try {
+        if (tags.length) {
+          for (const tag of tags) {
+            await sync.unregister(tag);
+            try {
+              await request('liaison/fond', { action: 'arreter', id: tag.slice(prefix.length) });
+            } catch {
+              toast('Vérification arrêtée ici. Le serveur retirera l’autorisation à échéance.');
+            }
+          }
+        } else {
+          if ((await Notification.requestPermission()) !== 'granted')
+            throw Error('Autorisation du navigateur nécessaire.');
+          const { id } = await request('liaison/fond', { action: 'activer', consent: true });
+          try {
+            await sync.register(prefix + id, { minInterval: 3600000 });
+          } catch {
+            await request('liaison/fond', { action: 'arreter', id });
+            throw Error(
+              'Fonction indisponible. Vérifiez l’installation de l’application et les permissions du téléphone.',
+            );
+          }
+        }
+        if (allow.isConnected) await background();
+      } catch (err) {
+        failure(err);
+      } finally {
+        target.disabled = false;
+      }
+    };
+  }
   function notify() {
     const support = 'Notification' in window && 'serviceWorker' in navigator && window.isSecureContext;
     show(
       'Alertes de planning',
       `<section id="liaison-notify"><p>Terrain vérifie vos visites des sept prochains jours toutes les deux minutes tant que la session reste ouverte. Aucune identité ni adresse n’apparaît sur l’écran verrouillé. La vérification s’arrête à la fermeture de cette page et peut être suspendue par le téléphone.</p>
- ${support ? button('toggle', poll ? 'Arrêter les alertes' : 'Autoriser les alertes') : '<p>Notifications indisponibles dans ce navigateur ou sur cette connexion.</p>'}${errorBox}</section>`,
+ ${support ? button('toggle', poll ? 'Arrêter les alertes' : 'Autoriser les alertes') : '<p>Notifications indisponibles dans ce navigateur ou sur cette connexion.</p>'}${db.suite ? '<div id="liaison-background"></div>' : ''}${errorBox}</section>`,
     );
     if (!support) return;
+    if (db.suite) background().catch(() => {});
     $('#liaison-notify button').onclick = async () => {
       if (poll) {
         stop();
@@ -74,7 +121,8 @@ const Liaison = (() => {
  ${d.active ? `<p>${join(d.code, d.problem ? 'Vérifier le dossier d’échange' : d.last ? 'Dernière lecture · ' + date(d.last) : 'En attente')}</p>${button('refresh', 'Actualiser')}` : '<p>Aucun dossier d’échange configuré. Les connecteurs ne contactent aucun constructeur.</p>'}
  ${d.report ? `<p>Bilan du ${esc(date(d.report.at))} · ${d.report.sites} sites · ${d.report.done} visites clôturées ce jour · ${d.report.late} en retard · ${d.report.overdue} factures échues</p>` : ''}
  <h3>Bibliothèques</h3><p>Importer les références autorisées d’un constructeur. Chaque modèle peut être activé séparément après vérification.</p>
- <div class="pil-actions">${button('library', 'Importer un fichier')}${d.pack ? button('pack', `Examiner ${d.pack.supplier} · révision ${d.pack.revision}`) : ''}</div>
+ ${db.suite && d.support?.length ? `<h3>Fins de support à vérifier</h3>${d.support.map((x) => `<article class="pt-card"><strong>${join(x.provider, x.model)}</strong><p>${join('Avis du fabricant', format(x.end), x.source, x.reference)}</p><p>${join(x.matched ? 'Fin locale · ' + (x.local ? format(x.local) : 'inconnue') : 'Modèle à vérifier', x.campaign ? 'Campagne validée' : 'En attente de décision')}</p></article>`).join('')}${button('support', 'Comparer les références du parc')}` : ''}
+<div class="pil-actions">${button('library', 'Importer un fichier')}${d.pack ? button('pack', `Examiner ${d.pack.supplier} · révision ${d.pack.revision}`) : ''}</div>
  <h3>Derniers signaux reçus</h3>
  ${d.events.map((ev) => `<div class="pil-entry"><span>${join(byId('clients', ev.clientId)?.name, byId('equipment', ev.equipmentId)?.name, ev.label, date(ev.at))}</span>${button('site-' + ev.clientId, 'Carnet de santé')}</div>`).join('') || '<p>Aucun relevé externe récent. Consulter le carnet sur site si nécessaire.</p>'}</section>`,
       null,
@@ -96,6 +144,7 @@ const Liaison = (() => {
           await open();
         }
         if (key === 'library') Bibliotheque.open();
+        if (key === 'support' && db.suite) await Patrimoine.open();
         if (key === 'pack' && d.pack) {
           const { supplier, items } = d.pack;
           const list = await request('bibliotheque/preview', { supplier, items });

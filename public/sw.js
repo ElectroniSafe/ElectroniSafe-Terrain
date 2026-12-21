@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 // Incrémenter à chaque publication de l’interface. Aucun fichier métier ne figure dans ces listes.
-const CACHE = 'terrain-interface-suite-01';
+const CACHE = 'terrain-interface-suite-02';
 const shell = [
   '/',
   '/index.html',
@@ -146,6 +146,33 @@ self.addEventListener('fetch', (event) => {
         if (existing) return existing;
         throw error;
       }
+    })(),
+  );
+});
+// Le navigateur choisit le moment de la vérification. Ni planning ni fiche dans le cache.
+self.addEventListener('periodicsync', (event) => {
+  const match = /^terrain-planning-([0-9a-f-]{36})$/.exec(event.tag);
+  if (!match) return;
+  event.waitUntil(
+    (async () => {
+      const result = await fetch('/api/liaison/fond', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        credentials: 'same-origin',
+        redirect: 'error',
+        body: JSON.stringify({ action: 'verifier', id: match[1] }),
+      });
+      if ([401, 403, 404].includes(result.status)) {
+        await self.registration.periodicSync.unregister(event.tag);
+        return;
+      }
+      if (!result.ok || !(await result.json()).changed) return;
+      if (!(await self.registration.periodicSync.getTags()).includes(event.tag)) return;
+      await self.registration.showNotification('ElectroniSafe Terrain', {
+        body: 'Votre planning a changé. Consultez votre tournée.',
+        tag: 'terrain-planning',
+      });
     })(),
   );
 });
