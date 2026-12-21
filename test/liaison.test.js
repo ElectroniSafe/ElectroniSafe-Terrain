@@ -152,4 +152,14 @@ test('Fichiers dédiés, refus de croisement, catalogue fictif sans activation e
   assert.equal(response.report.alerts, 1);
   send('bilan', { ...data, at: now - 32 * day });
   assert.equal((await call('state')).report, null);
+  fs.unlinkSync(path.join(dir, 'service-signaux.json'));
+  tick();
+  assert.equal((await call('state')).events.length, 0);
+  send('signaux', { events: [event] });
+  tick();
+  assert.equal((await call('state')).events.length, 1);
+  send('signaux', { events: [event, { ...event, kind: 'commission' }] });
+  tick();
+  assert.equal((await call('state')).events.length, 0);
+  assert.equal((await call('state')).problem, true);
 });
