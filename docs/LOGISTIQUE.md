@@ -16,7 +16,7 @@ Un lot fourni à la réception est enregistré automatiquement. Des réceptions 
 
 Après installation ou remplacement, choisir **Déclarer une pose**, puis l’appareil compatible et la quantité utilisée. Pour une pièce, le modèle doit correspondre. Pour une alimentation, le type et la référence doivent être présents sur l’appareil. Cette association est manuelle, indépendante du mouvement de consommation à la clôture. Les poses non déclarées ne sont pas localisables à partir du lot. Les doublons d’une même pose sur le même appareil à la même date sont refusés.
 
-**Rappeler le lot** indique les poses déclarées à contrôler et empêche de nouvelles poses ou réceptions de ce lot. Isoler physiquement les unités restantes et ajuster le stock général séparément. Aucun message n’est envoyé automatiquement. Après traitement, renseigner l’action menée pour chaque appareil. Les poses archivées ou purgées ne sont plus consultables.
+**Rappeler le lot** indique les poses déclarées à contrôler et empêche de nouvelles poses ou réceptions de ce lot. Un autre lot de la même référence reste posable. Isoler physiquement les unités restantes et ajuster le stock général séparément. Aucun message n’est envoyé automatiquement. Après traitement, renseigner l’action menée pour chaque appareil. Les poses archivées ou purgées ne sont plus consultables.
 
 ## Garantie individuelle
 

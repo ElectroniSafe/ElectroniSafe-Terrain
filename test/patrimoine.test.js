@@ -425,6 +425,49 @@ test('F076 · rappel, quarantaine des dépôts et du véhicule, proposition de v
   await post('release', { id, place, qty: 2, confirm: true, proof: 'Retrait fictif' });
   assert.equal(stocks.availability(s, 'interne')[0].qty, 1);
 });
+test('F076 · le rappel d’un lot refuse sa pose sans bloquer la clôture d’une visite sur un autre lot', async (t) => {
+  const { state, lot, s, l, post, local } = setup(t);
+  const second = 'appareil-2';
+  s.insert('equipment', { ...s.get('equipment', equipmentId), serial: 'FICTIF-2' }, second);
+  const recalled = lot();
+  const other = l.insert('lot', {
+    kind: 'pile',
+    ref: 'P1',
+    itemId: 'pile',
+    qty: 3,
+    code: 'LOT-AUTRE',
+    used: 0,
+    date: past,
+  });
+  await local('trace', { equipmentId, serial: 'LOT-FICTIF', qty: 1 });
+  await post('recall', { id: recalled, reason: 'Essai de rappel fictif' });
+  await assert.rejects(local('trace', { equipmentId: second, serial: 'LOT-FICTIF', qty: 1 }), {
+    status: 409,
+  });
+  await local('trace', { equipmentId: second, serial: 'LOT-AUTRE', qty: 1 });
+  assert.equal(l.get('lot', other).used, 1);
+  assert.equal(l.get('lot', recalled).used, 1);
+  const touched = (await state()).traces;
+  assert.deepEqual(
+    touched.map((x) => [x.lotId, x.equipmentId, x.site]),
+    [[recalled, equipmentId, 'Site fictif']],
+  );
+  stocks.close(
+    s,
+    {
+      ...job,
+      status: 'done',
+      lines: [{ equipmentId: second, changes: [{ kind: 'pile', ref: 'P1', qty: 1 }] }],
+    },
+    jobId,
+  );
+  assert.equal(stocks.availability(s, 'interne').length, 0);
+  const moved = s.db.prepare('SELECT action,qty FROM stock_movements WHERE jobId=?').all(jobId);
+  assert.deepEqual(
+    moved.map((x) => [x.action, x.qty]),
+    [['consommation-rappel', 1]],
+  );
+});
 const asset = { model: 'Fictif', serial: 'SERIE-FICTIVE' };
 const loan = {
   clientId,

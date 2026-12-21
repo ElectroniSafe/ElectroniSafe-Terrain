@@ -9,6 +9,7 @@ const Stocks = (() => {
     retour: 'Véhicule vers dépôt',
     chargement: 'Chargement',
     consommation: 'Utilisation en visite',
+    'consommation-rappel': 'Utilisation en visite d’une référence rappelée',
     restitution: 'Restitution du véhicule',
   };
   const name = (id) => byId('users', id)?.name || '';
