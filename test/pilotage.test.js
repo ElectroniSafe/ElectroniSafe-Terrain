@@ -141,3 +141,67 @@ test('Tableau de bord, retards et alertes de facturation sans double compte des 
   assert.equal(state(s).cards.unbilled.length, 0);
   assert.equal(state(s).cards.unpaid[0].balance, 3000);
 });
+test('Un défaut récent suggère la durée du site et une intervention ouverte interdit la seconde affectation', (t) => {
+  const { s, date, a, preview, apply } = fixture(t);
+  const equipmentId = s.insert('equipment', {
+    clientId: a,
+    name: 'Équipement fictif',
+    kind: 'Alarme',
+    power: [],
+  });
+  const now = Date.now();
+  const { apply: receive } = require('../lib/liaison');
+  receive(s, { events: [{ equipmentId, kind: 'liaison', at: now, value: true }] }, now);
+  const alerts = state(s).candidates;
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].duration, 40);
+  const b = { kind: 'regrouper', date, ids: [alerts[0].id], userId: 'u1' };
+  assert.equal(apply(b, preview(b).offers[0]).count, 1);
+  assert.equal(s.list('jobs')[0].duration, 40);
+  assert.equal(state(s).candidates.length, 0);
+  assert.throws(() => preview({ ...b, userId: 'u2' }), { status: 409 });
+});
+test('Le suivi SAV et son dépannage avancent ensemble, le dossier ne peut pas être replanifié', (t) => {
+  const { s, date, a, b, preview, apply, add } = fixture(t);
+  require('../lib/controles').service({ database: s });
+  const originId = add(a, {
+    date: plus(today(), 0, -1),
+    userId: 'u1',
+    status: 'done',
+    summary: 'Exemple fictif',
+  });
+  const origin = s.get('jobs', originId);
+  s.update('jobs', originId, {
+    ...origin,
+    lines: [{ equipmentId: 'fictif', checks: [{ id: 'essai', label: 'Contrôle', note: 'Fictif' }] }],
+  });
+  s.db
+    .prepare('INSERT INTO service_cases(id,originId,equipmentId,checkId,data) VALUES(?,?,?,?,?)')
+    .run(
+      'demo',
+      originId,
+      'fictif',
+      'essai',
+      JSON.stringify({ stage: 'ouvert', priority: 'urgente', history: [], part: '', quote: '' }),
+    );
+  const input = {
+    kind: 'urgence',
+    caseId: 'demo',
+    clientId: a,
+    date,
+    duration: 20,
+    reason: 'Essai',
+    userId: 'u1',
+  };
+  assert.equal(state(s).cards.urgent.length, 1);
+  s.db.prepare("UPDATE service_cases SET data=json_set(data,'$.part','FICTIF') WHERE id='demo'").run();
+  assert.equal(preview(input).offers.length, 0);
+  s.db.prepare("UPDATE service_cases SET data=json_set(data,'$.part','') WHERE id='demo'").run();
+  assert.throws(() => preview({ ...input, clientId: b }), { status: 409 });
+  const offer = preview(input).offers[0];
+  assert.equal(apply(input, offer).count, 1);
+  const row = s.db.prepare('SELECT * FROM service_cases WHERE id=?').get('demo');
+  assert.equal(JSON.parse(row.data).stage, 'planifie');
+  assert.equal(s.get('jobs', row.workId).type, 'Dépannage');
+  assert.throws(() => preview(input), { status: 409 });
+});

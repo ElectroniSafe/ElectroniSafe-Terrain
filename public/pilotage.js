@@ -111,7 +111,7 @@ const Pilotage = (() => {
          'number',
          'min="1" max="1440" required',
        ) +
-       field('part', 'Référence requise dans le véhicule', initial.part, 'text', 'maxlength="100"') +
+       field('part', 'Référence requise dans le véhicule', initial.part, 'text', 'maxlength="250"') +
        field('qty', 'Quantité nécessaire', initial.qty || 1, 'number', 'min="1" max="10000" required') +
        field('reason', 'Consigne', initial.reason, 'area', 'maxlength="350"', true)
      : checks
