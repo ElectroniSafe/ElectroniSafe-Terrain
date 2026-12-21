@@ -40,7 +40,8 @@ const Espace = (() => {
  <p>${join(j.type, j.duration + ' min')}</p>${j.answer?.status === 'pending' ? `<p>Horaire demandé · <b>${when(j.answer)}</b></p>` : ''}`;
   const ticketText = (t) => `<header><strong>${h(t.subject)}</strong>${yn(true, labels[t.status])}</header>
  <small>${join(fr(t.at), t.photos ? t.photos + ' photo(s)' : '')}</small><p class="es-text">${h(t.detail)}</p>
- ${t.response ? `<div class="es-answer"><b>Réponse · ${fr(t.updated)}</b><p class="es-text">${h(t.response)}</p></div>` : ''}`;
+ ${(t.messages || []).map((m) => `<div class="es-answer"><b>${join(m.author === 'client' ? 'Client' : 'Entreprise', fr(m.at), m.read ? 'Lu' : '')}</b><p class="es-text">${h(m.body)}</p></div>`).join('')}
+ ${t.response && !t.messages?.some((m) => m.body === t.response && m.author === 'entreprise') ? `<div class="es-answer"><b>Réponse · ${fr(t.updated)}</b><p class="es-text">${h(t.response)}</p></div>` : ''}`;
   async function compress(file) {
     if (!file.type.startsWith('image/') || file.size > 16000000)
       throw Error('Choisissez une image de moins de 16 Mo.');
@@ -58,8 +59,63 @@ const Espace = (() => {
       image.close();
     }
   }
-  function client(root) {
-    let token = location.hash.slice(1);
+  const eventLabels = {
+    rappel: 'Rappel de visite',
+    depart: 'Départ annoncé',
+    retard: 'Retard annoncé',
+    fin: 'Visite terminée',
+    retour: 'Remise en service déclarée',
+    rapport: 'Rapport disponible',
+    reception: 'Réception publiée',
+  };
+  async function login(root, invitation) {
+    try {
+      const r = await fetch('/api/portail/actif', { cache: 'no-store' });
+      if (!r.ok || !(await r.json()).actif) throw Error();
+    } catch {
+      root.textContent = 'L’accès nominatif est indisponible.';
+      return;
+    }
+    root.innerHTML = `<main class="es-shell es-area"><h1>${invitation ? 'Activer mon accès' : 'Mon espace client'}</h1><form id="pt-login"><label>Courriel<input type="email" name="email" autocomplete="username" required></label><label>${invitation ? 'Créer un mot de passe de 12 caractères minimum' : 'Mot de passe'}<input type="password" minlength="12" maxlength="256" autocomplete="${invitation ? 'new-password' : 'current-password'}" name="password" required></label><p role="alert"></p><button class="btn primary" type="submit">${invitation ? 'Activer le compte' : 'Connexion'}</button></form></main>`;
+    root.onsubmit = async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const values = Object.fromEntries(new FormData(form));
+      form.querySelector('button').disabled = true;
+      try {
+        const res = await fetch('/api/portail/' + (invitation ? 'ouvrir' : 'connexion'), {
+          method: 'POST',
+          credentials: 'omit',
+          cache: 'no-store',
+          redirect: 'error',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...values, invitation }),
+        });
+        const result = await res.json();
+        if (!res.ok) throw Error(result.error || 'Connexion refusée.');
+        form.reset();
+        root.onsubmit = null;
+        client(root, result.value);
+      } catch (err) {
+        form.elements.password.value = '';
+        form.querySelector('[role=alert]').textContent = err.message;
+        form.querySelector('button').disabled = false;
+      }
+    };
+  }
+  function shared(data) {
+    const rows = data.receipts || [];
+    return rows
+      .map(
+        (p) =>
+          `<article><h3>${h(p.title)} · ${h(p.date)}</h3><p>${join(p.decision, p.trained ? 'Formation réalisée' : 'Formation à vérifier', p.signedBy)}</p><p>${h(p.details)}</p><p>${h(p.reserves)}</p>${(p.documents || []).map((d) => `<p>${d.done ? '✓' : 'À remettre'} · ${h(d.label)}</p>`).join('')}${(p.issues || []).map((d) => `<p>${join(d.label, d.stage, d.proof, d.closedOn)}</p>`).join('')}</article>`,
+      )
+      .join('');
+  }
+  function client(root, accountToken = '') {
+    let token = accountToken || location.hash.slice(1),
+      selected = '';
+    const named = !!accountToken;
     history.replaceState(null, '', location.pathname);
     let data,
       until,
@@ -67,6 +123,7 @@ const Espace = (() => {
       tab = 'visits',
       busy = false;
     function close(message) {
+      if (named && token) send('leave').catch(() => {});
       clearInterval(watch);
       token = '';
       data = null;
@@ -74,6 +131,8 @@ const Espace = (() => {
         message || 'Votre espace est fermé. Rouvrez votre lien personnel pour y accéder.',
       );
     }
+    if (!named && (token === 'connexion' || /^activation-[a-zA-Z0-9_-]{43}$/.test(token)))
+      return login(root, token === 'connexion' ? '' : token.slice(11));
     if (!/^[A-Za-z0-9_-]{43}$/.test(token))
       return close('Ouvrez le lien complet reçu de votre installateur.');
     window.addEventListener('pagehide', () => close());
@@ -90,12 +149,16 @@ const Espace = (() => {
         credentials: 'omit',
         cache: 'no-store',
         redirect: 'error',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        headers: {
+          ...(selected ? { 'X-Terrain-Site': selected } : {}),
+          Authorization: (named ? 'Client ' : 'Bearer ') + token,
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify(body),
       });
       if (!response.ok) {
         const err = await response.json();
-        if (response.status === 403) close(err.error);
+        if (response.status === 403 && path !== 'leave') close(err.error);
         throw Error(err.error || 'Demande impossible.');
       }
       if (!token) throw Error('Accès fermé.');
@@ -107,13 +170,27 @@ const Espace = (() => {
       contracts: 'Contrats',
       documents: 'Documents',
       tickets: 'Assistance',
+      ...(named ? { preferences: 'Notifications' } : {}),
     };
     function section() {
+      if (tab === 'preferences')
+        return `<form id="pt-pref"><p>Choisissez les alertes dans cet espace pour ce site. Les avis par SMS restent soumis à l’accord distinct du titulaire du numéro.</p>${Object.entries(
+          eventLabels,
+        )
+          .map(
+            ([k, label]) =>
+              `<label class="es-agree"><input type="checkbox" name="enabled" value="${k}" ${data.preferences?.includes(k) ? 'checked' : ''}>${label}</label>`,
+          )
+          .join(
+            '',
+          )}<button class="btn primary" type="submit">Enregistrer</button></form>${(data.alerts || []).map((a) => `<p>${join(fr(a.at), eventLabels[a.event])}</p>`).join('')}`;
       if (tab === 'visits')
         return (
           lines(
             data.visits.map(
-              (j) => `<article>${visitText(j)}
+              (
+                j,
+              ) => `<article>${visitText(j)}${(j.notice || []).map((a) => `<p>${join(eventLabels[a.kind], a.minutes ? a.minutes + ' min' : '', fr(a.at))}</p>`).join('')}
  ${j.answer?.status === 'pending' ? '<p>Votre horaire actuel reste valable jusqu’à la réponse du responsable.</p>' : ''}
  <div class="es-row">${!['confirmed', 'approved'].includes(j.answer?.status) ? button('confirm', 'Confirmer ce rendez-vous', j.id, true) : ''}${button('slots', 'Demander un autre horaire', j.id)}</div><div class="es-options" hidden></div></article>`,
             ),
@@ -133,13 +210,15 @@ const Espace = (() => {
           lines(
             data.reports.map(
               (r) =>
-                `<article><strong>${join(r.type, date(r.date))}</strong><p class="es-text">${h(r.summary)}</p>${r.next ? `<p>Prochaine maintenance conseillée le ${date(r.next)}</p>` : ''}${button('pdf', 'Télécharger le rapport PDF', r.id)}</article>`,
+                `<article><strong>${join(r.type, date(r.date))}</strong><p class="es-text">${h(r.summary)}</p>${r.next ? `<p>Prochaine maintenance conseillée le ${date(r.next)}</p>` : ''}${button('pdf', 'Télécharger le rapport PDF', r.id)}
+ ${data.allowed && !r.feedback ? `<form data-feedback="${h(r.id)}"><label>Satisfaction<select name="score" required><option value="">Choisir…</option>${[1, 2, 3, 4, 5].map((x) => opt(x, x + '/5')).join('')}</select></label><label>Commentaire facultatif<textarea name="comment" maxlength="750"></textarea></label><label class="es-agree"><input type="checkbox" name="contact">Je souhaite être rappelé</label><button class="btn" type="submit">Envoyer mon avis</button></form>` : r.feedback === 'answered' ? button('withdraw', 'Retirer mon avis', r.id) : ''}</article>`,
             ),
           ) || empty('Aucun rapport disponible.')
         );
       if (tab === 'documents')
         return (
-          lines(
+          shared(data) +
+          (lines(
             (data.invoices || []).map(
               (d) =>
                 `<article><header><strong>${h(d.number)} · ${date(d.day)}</strong><b>${money(d.total / 100)} TTC</b></header>${button('invoice', 'Télécharger ' + (d.total < 0 ? 'l’avoir' : 'la facture') + ' PDF', d.id)}</article>`,
@@ -152,24 +231,42 @@ const Espace = (() => {
                 ) => `<article><header><strong>${join({ devis: 'Devis', facture: 'Facture', renouvellement: 'Proposition de renouvellement' }[d.kind], d.number)}</strong><b>${money(d.amount)} HT</b></header><small>${date(d.date)}</small><p class="es-text">${h(d.description)}</p>
  ${d.accepted ? yn(true, 'Accord enregistré le ' + fr(d.accepted)) : d.kind !== 'facture' ? `<form data-doc="${h(d.id)}"><label class="es-agree"><input type="checkbox" required> J’accepte cette proposition de ${money(d.amount)} HT et je suis habilité à donner cet accord.</label><button class="btn primary" type="submit">Enregistrer mon accord</button></form>` : ''}</article>`,
               ),
-            ) || empty('Aucun devis, facture ou renouvellement partagé.')
+            ) || empty('Aucun devis, facture ou renouvellement partagé.'))
         );
       return `<form id="es-sav"><h3>Demander une intervention</h3><label>Objet<input name="subject" required maxlength="120" placeholder="Défaut sur un détecteur"></label>
  <label>Description<textarea name="detail" required rows="4" maxlength="3000" placeholder="Expliquez ce que vous avez constaté et depuis quand."></textarea></label>
  <label>Photos facultatives · 3 maximum<input type="file" name="photos" accept="image/*" multiple></label>
  <small>Évitez les visages, codes d’accès et numéros de carte. L’installateur recevra vos photos réduites. Pour une urgence, contactez-le directement.</small>
  <button type="submit" class="btn primary">Envoyer la demande</button></form>
- <h3>Suivi des demandes</h3>${lines(data.tickets.map((t) => `<article>${ticketText(t)}</article>`)) || empty('Aucune demande en cours.')}`;
+ <h3>Suivi des demandes</h3>${lines(data.tickets.map((t) => `<article>${ticketText(t)}${data.allowed ? `<form data-thread="${h(t.id)}"><label>Ajouter un message<textarea name="body" required maxlength="1800"></textarea></label><button class="btn" type="submit">Répondre</button></form>${button('seen', 'Marquer comme lu', t.id)}` : ''}</article>`)) || empty('Aucune demande en cours.')}`;
+    }
+    function visible(id) {
+      if (!named) return true;
+      const allows = (k) => data.allowed?.includes(k);
+      return (
+        id === 'preferences' ||
+        (id === 'documents' && (allows('accounts') || allows('approval') || allows('reports'))) ||
+        allows({ tickets: 'support', contracts: 'accounts' }[id] || id)
+      );
     }
     function draw(message = '') {
       if (!data || !token) return;
+      if (!visible(tab)) tab = Object.keys(sections).find(visible);
       const s = data.site;
       const welcome = data.welcome;
       if (welcome && /^#[a-f0-9]{6}$/i.test(welcome.color)) data.color = welcome.color;
       root.innerHTML = `<div class="es-head" ${/^#[a-f0-9]{6}$/i.test(data.color) ? 'style="border-color:' + data.color + ';border-bottom-width:3px"' : ''}><div class="es-shell"><strong>${data.logo ? '<img class="es-logo" alt="" src="data:image/jpeg;base64,' + h(data.logo) + '">' : ''}${h(data.company)}</strong><div class="es-row">${button('reload', 'Actualiser')}${button('close', 'Fermer')}</div></div></div>
  <main class="es-shell es-area"><div class="es-intro"><small>${h(welcome?.title || 'MON ESPACE CLIENT')}</small><h1>${h(s.name)}</h1>${welcome ? `<p>${h(welcome.message)}</p><p>${h(welcome.hours)}</p>` : ''}<p>${join(s.address, [s.zip, s.city].filter(Boolean).join(' '))}</p></div>
  ${data.welcome !== undefined ? '<p><a href="/confidentialite.html" target="_blank" rel="noopener noreferrer">Utilisation et durée de conservation des données</a></p>' : ''}
- <nav aria-label="Rubriques">${lines(Object.entries(sections).map(([id, label]) => `<button type="button" data-es="tab" data-id="${id}" ${tab === id ? 'aria-current="page"' : ''}>${label}</button>`))}</nav>
+ ${data.scopes?.length ? `<label>Établissement<select id="pt-pick">${data.scopes.map((item) => opt(item.id, item.name, data.selected)).join('')}</select></label>` : ''}
+ <nav aria-label="Rubriques">${lines(
+   Object.entries(sections)
+     .filter(([id]) => visible(id))
+     .map(
+       ([id, label]) =>
+         `<button type="button" data-es="tab" data-id="${id}" ${tab === id ? 'aria-current="page"' : ''}>${label}</button>`,
+     ),
+ )}</nav>
  <div class="es-message" role="status">${h(message)}</div>
  <h2>${sections[tab]}</h2>${section()}
  ${
@@ -186,6 +283,7 @@ const Espace = (() => {
       const value = await send('view');
       if (token) {
         data = value;
+        if (named) selected = value.selected;
         draw(message);
       }
     }
@@ -208,6 +306,19 @@ const Espace = (() => {
         el.disabled = false;
       }
     }
+    root.onchange = (e) => {
+      if (e.target.id !== 'pt-pick' || busy) return;
+      const before = selected;
+      selected = e.target.value;
+      run(e.target, async () => {
+        try {
+          await refresh();
+        } catch (err) {
+          selected = before;
+          throw err;
+        }
+      });
+    };
     root.onclick = (e) => {
       const b = e.target.closest('button[data-es]');
       if (!b) return;
@@ -219,6 +330,11 @@ const Espace = (() => {
           return draw();
         }
         if (key === 'reload') return refresh();
+        if (['withdraw', 'seen'].includes(key)) {
+          if (key === 'withdraw' && !confirm('Retirer cet avis ?')) return;
+          await send(key, { id });
+          return refresh('Mise à jour enregistrée.');
+        }
         if (key === 'consent-sms') {
           // Le portail ne sert qu’au retrait : l’accord est enregistré par le responsable.
           const { siteVersion, revision, consented } = data.sms;
@@ -262,10 +378,33 @@ const Espace = (() => {
       const form = e.target,
         f = new FormData(form);
       run(form.querySelector('button'), async () => {
+        if (form.id === 'pt-pref') {
+          await send('preferences', { enabled: f.getAll('enabled') });
+          return refresh('Préférences enregistrées.');
+        }
+        if (form.dataset.thread) {
+          await send('thread', { id: form.dataset.thread, body: f.get('body') });
+          return refresh('Message envoyé.');
+        }
+        if (form.dataset.feedback) {
+          await send('rating', {
+            id: form.dataset.feedback,
+            score: Number(f.get('score')),
+            comment: f.get('comment'),
+            contact: f.has('contact'),
+          });
+          return refresh('Merci pour votre retour.');
+        }
         if (form.dataset.slot) {
           const j = data.visits.find((item) => item.id === form.dataset.slot);
           const [date, time] = f.get('slot').split(' ');
-          await send('change', { id: j.id, version: j.version, date, time });
+          const saved = await send('change', { id: j.id, version: j.version, date, time });
+          if (saved.until)
+            return refresh(
+              'Option jusqu’au ' +
+                fr(saved.until) +
+                '. Le responsable doit confirmer. Le créneau initial reste valable jusque-là.',
+            );
           return refresh('Demande envoyée. Votre rendez-vous initial reste en place.');
         }
         if (form.dataset.doc) {

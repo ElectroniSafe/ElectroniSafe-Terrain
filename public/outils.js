@@ -125,5 +125,12 @@ const Outils = (() => {
     () => Liaison.notify(),
     () => db.extensions,
   );
+  register(
+    'Relation client',
+    'Comptes multisites, avis de départ, retards et satisfaction.',
+    'users',
+    () => Portail.open(),
+    () => db.suite,
+  );
   return { open, register };
 })();

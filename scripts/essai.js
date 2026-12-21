@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const { createServer } = require('../server');
-function demo() {
+function demo(suite = false) {
   return createServer({
     filename: ':memory:',
     demo: true,
     extensions: true,
+    suite,
     hostingEnv: {},
     mapEnv: {},
     mapFetch: null,
   });
 }
 if (require.main === module) {
-  const app = demo();
+  const app = demo(process.argv.includes('--suite'));
   app.listen(0, '127.0.0.1', () => {
     const url = 'http://127.0.0.1:' + app.address().port + '/';
     console.log(

@@ -27,6 +27,7 @@ function createServer({
   filename,
   demo = false,
   extensions = false,
+  suite = false,
   publicOrigin = null,
   mailTransport = null,
   automation = null,
@@ -54,6 +55,7 @@ function createServer({
     : null;
   const suspended = !!hosting?.suspended;
   const withExtensions = extensions === true || require('./lib/hebergement').extensions(hostingEnv);
+  const withSuite = suite === true || require('./lib/hebergement').extensions(hostingEnv, 'TERRAIN_SUITE');
   const database = store(filename, demo ? demoData : null);
   if (publicOrigin && !database.setting('company')) {
     database.db.close();
@@ -61,6 +63,7 @@ function createServer({
   }
   if (withExtensions) {
     database.extensions = true;
+    if (withSuite) database.suite = true;
     require('./lib/dossiers').init(database);
   }
   const auth = sessions(database.db, demo, !!publicOrigin, !!automation || !!hosting);
@@ -135,7 +138,11 @@ function createServer({
     mail,
     publicOrigin,
   });
+  const portail = database.suite
+    ? require('./lib/portail').service({ database, auth, security, signedIn })
+    : null;
   const espaceApi = require('./lib/espace').service({
+    portail,
     sms: smsApi,
     database,
     signedIn,
@@ -173,6 +180,7 @@ function createServer({
     : null;
   const modules = database.extensions
     ? {
+        ...(database.suite ? { portail: portail.route } : {}),
         liaison: liaison.route,
         parc: require('./lib/parc').service({
           database,
@@ -270,6 +278,7 @@ function createServer({
     return {
       ...view,
       ...(me && modules ? { extensions: true } : {}),
+      ...(me && database.suite ? { suite: true } : {}),
       maps: me ? services().public : undefined,
       routing:
         me?.role === 'admin'
@@ -665,6 +674,7 @@ function start() {
     demo,
     publicOrigin,
     extensions: process.argv.includes('--extensions'),
+    suite: process.argv.includes('--suite'),
   });
   server.listen(port, host, () => {
     const url = publicOrigin?.origin || 'http://' + (host === '::1' ? '[::1]' : host) + ':' + port;
