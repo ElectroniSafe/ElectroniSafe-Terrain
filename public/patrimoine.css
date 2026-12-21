@@ -1,0 +1,74 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.patrimoine {
+  display: grid;
+  gap: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.patrimoine h3,
+.patrimoine p {
+  margin: 0;
+}
+.patrimoine .metier-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.patrimoine .metier-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  align-items: end;
+}
+.patrimoine .metier-form > p,
+.patrimoine .metier-form > .span,
+.patrimoine .metier-form > .pt-sign,
+.patrimoine .metier-form > .checkbox,
+.patrimoine .metier-form > .primary,
+.patrimoine .metier-form > .pt-text {
+  grid-column: 1/-1;
+}
+.pt-card {
+  display: grid;
+  gap: 0.55rem;
+  border: 1px solid #c9d4db;
+  border-radius: 0.75rem;
+  padding: 1rem;
+  background: #fff;
+  color: #122d43;
+  overflow-wrap: anywhere;
+}
+.pt-card[hidden] {
+  display: none;
+}
+.pt-card summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.pt-card strong {
+  font-size: 1.04rem;
+}
+.pt-count {
+  padding: 0.5rem 0;
+  border-top: 1px solid #e6ecf1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.pt-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0.8rem;
+  background: #f3f6fa;
+  color: #233c51;
+  border-left: 3px solid #216087;
+}
+.pt-sign {
+  touch-action: none;
+  width: 100%;
+  height: auto;
+  background: white;
+  border: 1px solid #496579;
+  border-radius: 0.5rem;
+}
