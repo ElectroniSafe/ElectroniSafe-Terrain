@@ -570,7 +570,7 @@ function createServer({
         if (/^\/aide\/(?:img\/)?responsable[-.]/.test(pathname))
           ensure(reader.role === 'admin', 403, 'Notice réservée au responsable.');
       }
-      return serveAsset(res, pathname);
+      return serveAsset(res, pathname, !!database.suite);
     }
     if (req.method === 'GET' && pathname === '/api/state') return json(res, await getState(req, res));
     if (req.method === 'GET' && /^\/api\/(clients|contracts|jobs|payments|planning)(\/|$)/.test(pathname)) {

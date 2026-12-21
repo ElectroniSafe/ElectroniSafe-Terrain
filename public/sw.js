@@ -1,20 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 // Incrémenter à chaque publication de l’interface. Aucun fichier métier ne figure dans ces listes.
-const CACHE = 'terrain-interface-suite-02';
+const CACHE = 'terrain-interface-ext1-04';
 const shell = [
   '/',
   '/index.html',
   '/compat.js',
   '/liaison.js',
-  '/portail.js',
-  '/gouvernance.js',
-  '/chantiers.js',
-  '/chantiers.css',
-  '/engagements.js',
-  '/engagements.css',
-  '/patrimoine.js',
-  '/patrimoine.css',
   '/parc.js',
   '/parc.css',
   '/commerce.js',
@@ -81,7 +73,16 @@ const shell = [
   '/terrain192.png',
   '/terrain512.png',
 ];
+// Mis en cache seulement si la page servie les référence (extensions, suite métier).
 const optional = [
+  '/portail.js',
+  '/gouvernance.js',
+  '/chantiers.js',
+  '/chantiers.css',
+  '/engagements.js',
+  '/engagements.css',
+  '/patrimoine.js',
+  '/patrimoine.css',
   '/temps.css',
   '/temps.js',
   '/securite.js',

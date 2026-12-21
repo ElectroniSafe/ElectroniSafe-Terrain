@@ -104,3 +104,63 @@ test('Les ajouts du menu restent invisibles avec les seules extensions de la ver
     }
   }
 });
+test('Sans la suite, ses fichiers ne sont ni chargés ni mis en cache, comme en 0.6', async (t) => {
+  const vm = require('node:vm');
+  const files = [
+    '/portail.js',
+    '/gouvernance.js',
+    '/chantiers.js',
+    '/chantiers.css',
+    '/engagements.js',
+    '/engagements.css',
+    '/patrimoine.js',
+    '/patrimoine.css',
+  ];
+  const caches = new Map();
+  for (const hostingEnv of [
+    {},
+    { TERRAIN_EXTENSIONS: '1' },
+    { TERRAIN_EXTENSIONS: '1', TERRAIN_SUITE: '1' },
+  ]) {
+    const suite = hostingEnv.TERRAIN_SUITE === '1';
+    const app = createServer({ filename: ':memory:', demo: true, hostingEnv });
+    await new Promise((resolve) => app.listen(0, '127.0.0.1', resolve));
+    t.after(() => new Promise((resolve) => app.close(resolve)));
+    const origin = 'http://127.0.0.1:' + app.address().port;
+    const html = await (await fetch(origin + '/')).text();
+    for (const name of files) {
+      assert.equal(html.includes('"' + name + '"'), suite, name);
+      assert.equal((await fetch(origin + name)).status, suite ? 200 : 404, name);
+    }
+    assert.match(html, /"\/outils\.js"/);
+    // Installation du service worker servi, avec la page servie par la même instance.
+    const source = await (await fetch(origin + '/sw.js')).text();
+    const listeners = {};
+    let cached, name;
+    vm.runInNewContext(source, {
+      self: { location: { origin }, addEventListener: (k, f) => (listeners[k] = f) },
+      URL,
+      Request: class {
+        constructor(url) {
+          this.url = url;
+        }
+      },
+      fetch: (url) => fetch(origin + url),
+      caches: {
+        open: async (key) => {
+          name = key;
+          return { addAll: async (list) => (cached = list.map((r) => r.url)) };
+        },
+      },
+    });
+    let task;
+    listeners.install({ waitUntil: (p) => (task = p) });
+    await task;
+    for (const file of files) assert.equal(cached.includes(file), suite, file);
+    assert.ok(cached.includes('/outils.js'));
+    caches.set(suite, name);
+  }
+  // Activer ou retirer la suite change le cache et force la réinstallation de l’interface.
+  assert.notEqual(caches.get(true), caches.get(false));
+  assert.match(caches.get(false), /^terrain-interface-/);
+});
