@@ -390,6 +390,30 @@ test('le responsable annule un PV avec motif, l’archive reste et une nouvelle 
   assert.equal(r.get('pv', first.id), null);
 });
 
+test('la démonstration propose une installation clôturée sans procès-verbal', async (t) => {
+  const { call, admin, s } = setup(t);
+  const jobs = s.list('jobs').filter((j) => j.type === 'Installation' && j.status === 'done' && j.snapshot);
+  assert.equal(jobs.length, 1);
+  const [job] = jobs;
+  const visits = (await call(admin, 'site', { clientId: job.clientId })).visits;
+  assert.deepEqual(
+    visits.map((v) => [v.id, v.pv]),
+    [[job.id, undefined]],
+  );
+  const b = {
+    clientId: job.clientId,
+    jobId: job.id,
+    trained: false,
+    details: '',
+    decision: 'Sans réserve',
+    reserves: '',
+    warranty: '',
+    maps: [],
+  };
+  const { view } = await call(admin, 'preview', b);
+  assert.equal(view.equipment.length, job.snapshot.equipment.length);
+});
+
 test('la copie chiffrée des niveaux expire même sans déverrouillage, le brouillon reste intact', async () => {
   const tour = require('../public/mobile');
   const phrase = require('node:crypto').randomUUID();

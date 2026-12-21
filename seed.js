@@ -265,5 +265,7 @@ module.exports = () => {
     device[column] = j.date;
     j.snapshot.equipment = structuredClone(j.snapshot.equipment);
   }
+  // Installation clôturée sans procès-verbal, pour essayer la réception signée.
+  add(5, 2, -12, '09:00', 120, 'Installation', 'done', 'Pose du système d’alarme et des caméras.');
   return { company, users, customers, clients, catalog, equipment, contracts, jobs };
 };

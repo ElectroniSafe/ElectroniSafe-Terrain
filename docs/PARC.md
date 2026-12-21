@@ -45,6 +45,10 @@ Seul le responsable peut annuler un procès-verbal, par exemple après une déci
 
 Le procès-verbal annulé reste conservé en archive. Son PDF porte la mention « Annulé », la date et le motif. L’annulation ne change pas sa date d’effacement. Une nouvelle réception peut ensuite être préparée et signée pour la même installation. L’annulation est inscrite au journal des actions sous `parc-reception-annulee`. Le journal ne contient pas le motif, conservé uniquement dans le procès-verbal archivé. Si l’ancien document a déjà été remis, informer le destinataire de son remplacement par un moyen autorisé.
 
+### Essayer avec la démonstration
+
+Les données fictives de démonstration contiennent une installation clôturée sans procès-verbal sur le site **Cabinet Altitude**. Avec `Essai-06.cmd` ou `node scripts/essai.js`, ouvrir **Outils → Carnet de santé et réception**, choisir ce site puis **Préparer le PV**.
+
 ## Données et effacement
 
 | Information                                                                                                                                                        | Utilité et destinataires                                                                                    | Durée maximale dans le module                                                                 |
