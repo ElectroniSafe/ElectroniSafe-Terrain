@@ -12,7 +12,10 @@ async function run() {
   const example = require('../exemples/bibliotheque.json');
   const model = example.items[0];
   const pass = randomUUID();
+  const suite = process.argv.includes('--suite');
   const server = createServer({
+    extensions: suite,
+    suite,
     demo: true,
     filename: ':memory:',
     hostingEnv: {},
@@ -204,6 +207,14 @@ async function run() {
     });
     await work.locator('.photos img').nth(1).waitFor();
     await box.locator('[name=local-summary]').fill('Essai de clôture hors connexion');
+    if (suite) {
+      stage = 'reprise du brouillon chiffré automatiquement';
+      await box.locator('#local-autosave').filter({ hasText: 'Brouillon chiffré' }).first().waitFor();
+      await reopenOffline();
+      await mobile('edit');
+      assert.equal(await box.locator('[name=local-summary]').inputValue(), 'Essai de clôture hors connexion');
+      await work.locator('.photos img').nth(1).waitFor();
+    }
     stage = 'relecture des deux photos avant signature';
     await mobile('review');
     await page.waitForFunction(() => !!document.querySelector('#mobile-ink')?.reviewed);

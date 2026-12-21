@@ -30,6 +30,15 @@ const TerrainTour = (() => {
   // Deux enveloppes avec la même protection. Le fichier des niveaux peut ainsi
   // expirer sans ouvrir le coffre et sans toucher aux travaux non synchronisés.
   async function seal(data, key, salt) {
+    const { procedures, ...rest } = data;
+    if (!data.suite || !procedures?.docs?.length || !(Date.now() < procedures.until))
+      return sealPlans(rest, key, salt);
+    const group = crypto.randomUUID();
+    const saved = await sealPlans({ ...rest, procedureGroup: group }, key, salt);
+    saved.guides = { ...(await sealBox({ group, procedures }, key, salt)), until: procedures.until };
+    return saved;
+  }
+  async function sealPlans(data, key, salt) {
     if (!data.floors) return sealBox(data, key, salt);
     const { floors, ...rest } = data;
     if (!floors.maps.length || Date.now() >= floors.until) return sealBox(rest, key, salt);
@@ -47,14 +56,31 @@ const TerrainTour = (() => {
     return JSON.parse(new TextDecoder().decode(plain));
   }
   function purgePlans(record) {
-    if (!record?.levels || Date.now() < record.levels.until) return false;
-    delete record.levels;
-    return true;
+    let changed = false;
+    for (const name of ['levels', 'guides']) {
+      if (record?.[name] && !(Date.now() < record[name].until)) {
+        delete record[name];
+        changed = true;
+      }
+    }
+    return changed;
   }
   async function open(record, secret) {
     if (record.blocked && record.scope) throw Error('Tournée verrouillée. Reconnectez-vous en ligne.');
     const key = await derive(secret, record.salt);
     const data = await readBox(record, key);
+    if (data.procedureGroup) {
+      if (record.guides && Date.now() < record.guides.until) {
+        const copy = await readBox(record.guides, key);
+        if (
+          copy.group === data.procedureGroup &&
+          copy.procedures.until === record.guides.until &&
+          Date.now() < copy.procedures.until
+        )
+          data.procedures = copy.procedures;
+      }
+      delete data.procedureGroup;
+    }
     if (data.floorGroup) {
       if (record.levels && Date.now() < record.levels.until) {
         const copy = await readBox(record.levels, key);
@@ -310,6 +336,7 @@ const TerrainTour = (() => {
   async function scope(data, salt) {
     return {
       owner: await fingerprint(salt, data.owner, data.demo),
+      ...(data.procedures?.docs?.length ? { guides: await fingerprint(salt, data.procedures.stamp) } : {}),
       contacts: hasContacts(data),
       exchanges: preparedExchange(data),
       receipts: await Promise.all(data.items.map(acknowledgement)),
@@ -328,6 +355,120 @@ const TerrainTour = (() => {
     return saved.jobs.every(
       (id, i) => active.has(id) || (saved.receipts?.[i] && accepted.includes(saved.receipts[i])),
     );
+  }
+  async function guidesAllowed(record, state) {
+    return !!(
+      state?.suite &&
+      state.procedureStamp &&
+      record?.scope?.guides === (await fingerprint(record.salt, state.procedureStamp))
+    );
+  }
+  function compare(data, item, state) {
+    checkOwner(data, state);
+    const cur = candidates(state).find((j) => j.id === item.job.id && j.clientId === item.site.id);
+    if (!cur || !state.suite) throw Error('Visite clôturée ou accès retiré. Aucun envoi.');
+    const rows = [];
+    function diff(label, a, b) {
+      if (String(a ?? '') !== String(b ?? '')) rows.push([label, a ?? '', b ?? '']);
+    }
+    for (const [k, l] of Object.entries({
+      version: 'Version',
+      date: 'Date',
+      time: 'Heure',
+      duration: 'Durée',
+      summary: 'Conclusion',
+      next: 'Prochaine visite',
+      notes: 'Consignes',
+    }))
+      diff(l, item.job[k], cur[k]);
+    diff('Version du site', item.site.version, state.clients.find((c) => c.id === item.site.id)?.version);
+    for (const id of new Set([...cur.lines, ...item.job.lines].map((x) => x.equipmentId))) {
+      const a = item.job.lines.find((x) => x.equipmentId === id),
+        b = cur.lines.find((x) => x.equipmentId === id);
+      const device = item.equipment.find((x) => x.id === id);
+      const current = state.equipment.find((x) => x.id === id && x.clientId === item.site.id);
+      const label = (current?.name || device?.name || 'Élément') + ' · ';
+      diff(label + 'version', device?.version, current?.version);
+      diff(label + 'action', a?.action, b?.action);
+      diff(label + 'photos', a?.photos?.length, b?.photos?.length);
+      diff(label + 'remplacement', !!a?.replacement ? 'Oui' : 'Non', !!b?.replacement ? 'Oui' : 'Non');
+      diff(label + 'piles et batteries', JSON.stringify(a?.changes || []), JSON.stringify(b?.changes || []));
+    }
+    return rows;
+  }
+  function queue(item) {
+    if (item.pendingPower) return 'Action requise · changements à compléter';
+    const photos = item.job.lines.reduce(
+      (k, l) => k + (l.photos || []).filter((p) => !storedPhoto.test(p)).length,
+      0,
+    );
+    return (
+      (item.finish
+        ? 'Clôture en attente du réseau'
+        : item.dirty
+          ? 'Brouillon à envoyer'
+          : 'Visite téléchargée') +
+      ' · ' +
+      photos +
+      ' photo(s) à envoyer'
+    );
+  }
+  function reviewIssues(item) {
+    const issues = [];
+    if (item.reviewBlocked) issues.push('Remplacement à revoir en ligne.');
+    for (const d of item.pending || []) {
+      if (!d.serial?.trim() || (d.oldId && !d.reason?.trim()))
+        issues.push('Série ou motif manquant pour ' + d.name + '.');
+      if (
+        !item.job.lines.some((l) => l.equipmentId === (d.oldId || d.localId) && (!d.oldId || l.replacement))
+      )
+        issues.push('Pose sans ligne de travaux.');
+    }
+    for (const l of item.job.lines) {
+      const e = item.equipment.find((x) => x.id === l.equipmentId),
+        name = e?.name || 'Appareil';
+      if (!e) issues.push('Élément introuvable.');
+      if (l.replacement?.local && !item.pending?.some((d) => d.oldId === l.equipmentId))
+        issues.push(name + ' · remplacement sans matériel neuf.');
+      if (l.photos.some((p) => !photoSource(item, p))) issues.push(name + ' · photo absente.');
+      if (
+        l.checks?.some(
+          (c) => c.photo && (!Number.isInteger(c.photo) || c.photo < 1 || c.photo > l.photos.length),
+        )
+      )
+        issues.push(name + ' · photo du contrôle à revoir.');
+      if (l.checks?.some((c) => c.state === 'defaut' && !c.resolved && !c.note?.trim()))
+        issues.push(name + ' · réserve à expliquer.');
+    }
+    return issues;
+  }
+  function missing(data) {
+    const issues = [];
+    if (!data.items.length) issues.push('Aucune visite.');
+    if (
+      data.floors?.skipped ||
+      data.expected?.plans > (data.floors?.maps.length || 0) ||
+      data.floors?.until <= Date.now()
+    )
+      issues.push('Plan manquant ou expiré.');
+    if (
+      data.expected?.guides > (data.procedures?.docs?.length || 0) ||
+      data.procedures?.skipped ||
+      data.procedures?.until <= Date.now()
+    )
+      issues.push('Procédure manquante ou expirée.');
+    const sheets = data.catalog || data.catalogSheets || [];
+    for (const item of data.items) {
+      for (const e of item.equipment)
+        if (e.catalogId && !e.local) {
+          const sheet = sheets.find((x) => x.id === e.catalogId);
+          if (!sheet || (!sheet.sheet?.description && sheet.sheet?.url))
+            issues.push(item.site.name + ' · ' + e.name + ' · notice indisponible hors connexion.');
+        }
+      if (item.job.lines.some((l) => l.photos.some((p) => !photoSource(item, p))))
+        issues.push(item.site.name + ' · photo manquante.');
+    }
+    return Array.from(new Set(issues));
   }
   function upload(data, item, state) {
     checkOwner(data, state);
@@ -466,6 +607,11 @@ const TerrainTour = (() => {
     derive,
     seal,
     open,
+    missing,
+    reviewIssues,
+    queue,
+    compare,
+    guidesAllowed,
     purgePlans,
     candidates,
     checkOwner,
@@ -585,7 +731,44 @@ if (typeof window !== 'undefined')
       lockAt = Date.now() + 5 * 60 * 1000;
       if (cryptoKey) timeout = setTimeout(lock, 5 * 60 * 1000);
     }
+    let draftTimer,
+      draftWrite,
+      serialEdit = 0;
+    function activity() {
+      touched = true;
+      if (!data?.suite || !selected) return;
+      const generation = ++serialEdit,
+        copy = selected;
+      const report = (value) => {
+        const target = el('#local-autosave');
+        if (target && generation === serialEdit && copy === selected) target.textContent = value;
+      };
+      report('Modifications à chiffrer…');
+      clearTimeout(draftTimer);
+      async function persist() {
+        if (generation !== serialEdit || copy !== selected || !cryptoKey || !dialog.open || !touched) return;
+        if (busy || photosInProgress || draftWrite) {
+          draftTimer = setTimeout(persist, 400);
+          return;
+        }
+        try {
+          draftWrite = save(false);
+          await draftWrite;
+          if (copy === selected && generation === serialEdit) {
+            touched = false;
+            report('Brouillon chiffré à ' + new Date().toLocaleTimeString('fr-FR'));
+          }
+        } catch (e) {
+          report('Enregistrement impossible · ' + e.message);
+        } finally {
+          draftWrite = null;
+        }
+      }
+      draftTimer = setTimeout(persist, 800);
+    }
     function clear() {
+      clearTimeout(draftTimer);
+      ++serialEdit;
       clearTimeout(retryTimer);
       clearTimeout(timeout);
       data = cryptoKey = record = selected = null;
@@ -598,6 +781,7 @@ if (typeof window !== 'undefined')
       if (!data) return;
       dialog.close();
       try {
+        if (draftWrite) await draftWrite;
         if (touched && !busy && !photosInProgress && cryptoKey) await save(false);
       } catch {
         // Le dernier enregistrement chiffré reste disponible au retour des droits.
@@ -632,13 +816,20 @@ if (typeof window !== 'undefined')
           if (allowed && data?.floors && typeof Parc !== 'undefined') await Parc.refreshPlans(data, state);
           const discard =
             saved.levels && (!allowed || !state?.extensions || (data?.floors && !data.floors.maps.length));
-          if (!!saved.blocked === !allowed && !discard) return;
+          const drop = saved.guides && (!allowed || !(await TerrainTour.guidesAllowed(saved, state)));
+          if (data && state?.me && !state.suite) data.suite = false;
+          if (drop && data) {
+            delete data.procedures;
+            if (selected) await suspend();
+          }
+          if (!!saved.blocked === !allowed && !discard && !drop) return;
           // Une sauvegarde de brouillon ou une autre fenêtre a pu changer la révision.
           saved = await storage();
           if (!saved || allowed !== (await TerrainTour.permitted(saved, state, acknowledged.get(state))))
             return;
           const next = { ...saved, blocked: !allowed, rev: crypto.randomUUID() };
           if (discard) delete next.levels;
+          if (drop) delete next.guides;
           await storage(next, saved.rev);
           if (!allowed) channel?.postMessage('lock');
           if (record?.rev === saved.rev) record = next;
@@ -688,6 +879,12 @@ if (typeof window !== 'undefined')
       renew();
     }
     async function lock() {
+      if (draftWrite)
+        try {
+          await draftWrite;
+        } catch {
+          /* Vérification de la saisie ci-dessous. */
+        }
       if (!dialog.open) return;
       if (busy || photosInProgress) {
         timeout = setTimeout(lock, 4000);
@@ -805,6 +1002,14 @@ if (typeof window !== 'undefined')
       });
       const fresh = await request('state');
       TerrainTour.checkOwner(tour, fresh);
+      if (tour.suite) {
+        if (!fresh.suite || (tour.procedures?.docs?.length && tour.procedures.stamp !== fresh.procedureStamp))
+          throw Error('Habilitation modifiée. Recommencez.');
+        tour.expected = {
+          guides: (tour.procedures?.docs?.length || 0) + (tour.procedures?.skipped || 0),
+          plans: (tour.floors?.maps?.length || 0) + (tour.floors?.skipped || 0),
+        };
+      }
       if (tour.floors) await Parc.refreshPlans(tour, fresh);
       for (const item of tour.items) {
         const job = TerrainTour.candidates(fresh).find((x) => x.id === item.job.id);
@@ -822,7 +1027,9 @@ if (typeof window !== 'undefined')
       record = sealed;
       data = tour;
       list(
-        'La tournée est disponible hors connexion.' +
+        (tour.suite && TerrainTour.missing(tour).length
+          ? 'Téléchargement incomplet. Vérifiez la liste ci-dessous.'
+          : 'La tournée est disponible hors connexion.') +
           (tour.floors
             ? ' Plans téléchargés · ' +
               tour.floors.maps.length +
@@ -868,6 +1075,9 @@ if (typeof window !== 'undefined')
         throw Error(revoked);
       record = latest;
       data = opened.data;
+      if (known?.me && !known.suite) data.suite = false;
+      if (known?.me && data.procedures && !(await TerrainTour.guidesAllowed(saved, known)))
+        delete data.procedures;
       cryptoKey = opened.key;
       if (priorPlans && data.floors.maps.length < priorPlans) await replace(data);
       const accepted = acknowledged.get(known);
@@ -891,19 +1101,29 @@ if (typeof window !== 'undefined')
       await flush();
     }
     function list(note = '') {
+      clearTimeout(draftTimer);
+      ++serialEdit;
       selected = null;
       touched = false;
       panel(
         'Tournée hors ligne',
         `<div class="tour-heading"><h3>${longDate(data.day)}</h3>${button('lock', 'Verrouiller', 'link')}</div>
-    ${note ? `<p class="done">${esc(note)}</p>` : ''}
+    ${
+      data.suite
+        ? TerrainTour.missing(data)
+            .map((msg) => '<p role="alert">' + esc(msg) + '</p>')
+            .join('')
+        : ''
+    }
+${note ? `<p class="done">${esc(note)}</p>` : ''}
     <p>Copie du ${format(iso(new Date(data.created)))} à ${new Date(data.created).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}. Le coffre se verrouille après cinq minutes sans action. Enregistrez avant de quitter.</p>
     ${data.items
       .map(
         (item, i) => `<section class="tour-row">
     <button type="button" class="row" data-tour="edit" data-n="${i}"><strong>${esc(item.job.time)}</strong>
     <span class="info"><b>${esc(item.site.name)}</b><small>${join(item.job.type, item.site.city)}</small></span>${icon('chevron-right')}</button>
-    ${item.finish ? `<p>Clôture en attente · ${item.finish.signature ? 'signée' : 'sans signature'}</p><button class="btn slim" data-tour="sync" data-n="${i}">Réessayer la synchronisation</button>` : item.pendingPower ? '<p>Rouvrez la visite pour compléter les remplacements.</p>' : item.dirty ? `<button type="button" class="btn slim" data-tour="sync" data-n="${i}">${icon('arrow-up-right', 16)} Synchroniser le brouillon</button>` : ''}</section>`,
+    ${data.suite ? `<p data-queue="${i}">${esc(TerrainTour.queue(item))}</p><button class="btn slim" data-tour="compare" data-n="${i}">Comparer au serveur</button>` : ''}
+${item.finish ? `<p>Clôture en attente · ${item.finish.signature ? 'signée' : 'sans signature'}</p><button class="btn slim" data-tour="sync" data-n="${i}">Réessayer la synchronisation</button>` : item.pendingPower ? '<p>Rouvrez la visite pour compléter les remplacements.</p>' : item.dirty ? `<button type="button" class="btn slim" data-tour="sync" data-n="${i}">${icon('arrow-up-right', 16)} Synchroniser le brouillon</button>` : ''}</section>`,
       )
       .join('')}
     <p>Les clôtures confirmées se synchronisent au retour du réseau. Laissez cette liste ouverte ou déverrouillez à nouveau la tournée. Les brouillons restent sur ce téléphone jusqu’à votre demande.</p>
@@ -1096,7 +1316,9 @@ if (typeof window !== 'undefined')
         'Brouillon local',
         `<div class="site"><h2>${esc(site.name)}</h2><p>${esc(fullAddress(site))}<br>${join(site.contact, site.phone)}</p><b>${join(job.time, job.type)}</b></div>
     ${job.notes || site.notes ? `<p class="preserve">${esc([site.notes, job.notes].filter(Boolean).join('\n'))}</p>` : ''}
-    ${timerTools(item)}
+    ${data.suite ? '<p role="status" id="local-autosave">Sauvegarde automatique dans le coffre</p>' : ''}
+${data.suite && typeof Patrimoine !== 'undefined' ? Patrimoine.offline(data.procedures, site.id) : ''}
+${timerTools(item)}
  ${data.floors && typeof Parc !== 'undefined' ? Parc.offline(data, site.id) : ''}
     ${Bibliotheque.reader(data.catalog || data.catalogSheets || [])}<h3>Travaux par équipement</h3>
     ${deviceTools(item)}
@@ -1179,7 +1401,7 @@ if (typeof window !== 'undefined')
           if (!input.isConnected) return;
           target.push(image);
           Controles.photos(dialog, selected.job.lines[n], Number(input.dataset.checkIndex));
-          touched = true;
+          activity();
           el('#localphotos-' + n).innerHTML = previewsFor(n);
         }
       } catch (e) {
@@ -1190,6 +1412,13 @@ if (typeof window !== 'undefined')
       }
     }
     async function replace(data) {
+      if (data.procedures) {
+        const keep = new Set(data.items.map((item) => item.site.id));
+        data.procedures = {
+          ...data.procedures,
+          docs: data.procedures.docs.filter((d) => keep.has(d.clientId)),
+        };
+      }
       if (data.parcCodes) {
         const devices = new Set(data.items.flatMap((item) => item.equipment.map((e) => e.id)));
         data.parcCodes = Object.fromEntries(
@@ -1208,6 +1437,7 @@ if (typeof window !== 'undefined')
       record = encrypted;
     }
     async function save(render = true, transform) {
+      const source = selected;
       const item = structuredClone(selected);
       const next = el('[name=local-next]');
       if (!next.checkValidity()) throw Error('La prochaine date doit suivre celle de la visite.');
@@ -1238,6 +1468,7 @@ if (typeof window !== 'undefined')
       item.dirty = true;
       const updated = { ...data, items: data.items.map((o) => (o.job.id === item.job.id ? item : o)) };
       await replace(updated);
+      if (!cryptoKey || source !== selected) return;
       data = updated;
       if (render) list('Brouillon chiffré sur cet appareil. Synchronisez-le au retour du réseau.');
     }
@@ -1310,6 +1541,10 @@ if (typeof window !== 'undefined')
       if (!job.summary.trim() || item.pendingPower)
         throw Error('Complétez la conclusion et les changements de piles ou batteries.');
       if (localClock(item).state === 'running') throw Error('Arrêtez ou mettez en pause le chronomètre.');
+      if (data.suite) {
+        const problems = TerrainTour.reviewIssues(item);
+        if (problems.length) throw Error(problems.join(' / '));
+      }
       const reviewed = await TerrainTour.reviewDigest(item);
       touched = false;
       selected = null;
@@ -1422,6 +1657,19 @@ if (typeof window !== 'undefined')
     }
 
     async function sync(i) {
+      const indicator = data?.suite && el('[data-queue="' + i + '"]');
+      if (indicator) indicator.textContent = 'Envoi en cours…';
+      try {
+        await transmit(i);
+        if (indicator && indicator.isConnected) indicator.textContent = TerrainTour.queue(data.items[i]);
+      } catch (e) {
+        if (indicator && indicator.isConnected)
+          indicator.textContent =
+            e instanceof TypeError ? 'Réseau indisponible · en attente' : 'Action requise · ' + e.message;
+        throw e;
+      }
+    }
+    async function transmit(i) {
       if (db?.me && !techSession()) throw Error(revoked);
       const item = data.items[i];
       if (
@@ -1500,6 +1748,24 @@ if (typeof window !== 'undefined')
         case 'back':
           if (!touched || confirm('Quitter le brouillon sans enregistrer ?')) list();
           break;
+        case 'compare': {
+          const state = await request('state');
+          await refresh(state);
+          if (!data?.suite) throw Error(revoked);
+          const differences = TerrainTour.compare(data, data.items[n], state);
+          panel(
+            'Téléphone et serveur',
+            button('back', 'Retour à la tournée', 'btn slim') +
+              '<p>Aucune fusion automatique. En cas de conflit, reportez les modifications après vérification.</p>' +
+              (differences
+                .map(
+                  ([label, local, remote]) =>
+                    `<section class="tour-row"><b>${esc(label)}</b><p>Téléphone · ${esc(String(local) || '—')}</p><p>Serveur · ${esc(String(remote) || '—')}</p></section>`,
+                )
+                .join('') || '<p>Aucune différence sur les champs comparés.</p>'),
+          );
+          break;
+        }
         case 'sync':
           return sync(n);
         case 'remove':
@@ -1516,7 +1782,7 @@ if (typeof window !== 'undefined')
           selected.job.lines[n].photos.splice(Number(target.dataset.photo), 1);
           Controles.photos(dialog, selected.job.lines[n]);
           el('#localphotos-' + n).innerHTML = previewsFor(n);
-          touched = true;
+          activity();
           break;
       }
     }
@@ -1526,6 +1792,13 @@ if (typeof window !== 'undefined')
       const target = e.target.closest('button[data-tour]');
       if (!target || busy) return;
       if (photosInProgress) return message('Traitement de la photo en cours.');
+      if (draftWrite) {
+        try {
+          await draftWrite;
+        } catch {
+          return message('Brouillon non enregistré. Vérifiez la saisie.');
+        }
+      }
       if (target.dataset.tour === 'exit') return exit();
       if (target.dataset.tour === 'lock') return lock();
       busy = true;
@@ -1546,7 +1819,7 @@ if (typeof window !== 'undefined')
     dialog.addEventListener('input', (event) => {
       event.stopPropagation();
       renew();
-      if (selected && !event.target.matches('[data-find]')) touched = true;
+      if (selected && !event.target.matches('[data-find], #mobile-device *, input[type=file]')) activity();
     });
     dialog.addEventListener('change', (event) => {
       event.stopPropagation();
