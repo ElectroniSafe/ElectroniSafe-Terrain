@@ -189,3 +189,30 @@ test('F092 · une évaluation par intervention, demande de rappel et retrait du 
   await customer('withdraw', { id });
   assert.equal(r.list('satisfaction')[0].comment, undefined);
 });
+test('F091 · les avis de clôture et de remise en service dépendent du résultat du contrôle', async (t) => {
+  const { open, s, job, a, send } = setup(t),
+    { customer } = await open();
+  await customer('preferences', { enabled: ['rappel', 'retour', 'fin', 'rapport'] });
+  const id = job({ date: today(), status: 'done', snapshot: { client: { name: 'A' } } });
+  api.completion(s, s.get('jobs', id), id);
+  assert.deepEqual(
+    (await customer('view')).alerts.map((x) => x.event),
+    ['fin', 'rapport'],
+  );
+  const second = job({ date: today(), status: 'done', snapshot: { client: { name: 'A' } } });
+  records(s, 'chantiers').insert(
+    'essai',
+    { jobId: second, test: true, completed: true, returned: true, failed: false },
+    { clientId: a },
+  );
+  api.completion(s, s.get('jobs', second), second);
+  job({ date: plus(today(), 0, 1) });
+  for (let i = 0; i < 2; i++) {
+    const events = (await customer('view')).alerts.map((x) => x.event);
+    assert.equal(events.filter((x) => x === 'retour').length, 1);
+    assert.equal(events.filter((x) => x === 'rappel').length, 1);
+  }
+  const { grants } = await send('portail/state');
+  await send('portail/remove', grants[0]);
+  assert.equal(records(s, 'portail').list('preference').length, 0);
+});
