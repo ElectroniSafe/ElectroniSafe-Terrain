@@ -181,17 +181,40 @@ const Chantiers = (() => {
                             x.reason,
                             x.opposed ? 'Opposition aux relances' : '',
                           ),
-                          stage === 'Gagnée'
+                          (stage === 'Gagnée'
                             ? ''
                             : button('edit', 'Modifier', x.id) +
-                                (stage === 'Perdue' ? '' : button('convert', 'Convertir en client', x.id)),
+                              (stage === 'Perdue' ? '' : button('convert', 'Convertir en client', x.id))) +
+                            button('extract', 'Extrait personnel', x.id) +
+                            button('erase', 'Effacer', x.id),
                         ),
                       )
                       .join('')
                 : '';
             })
             .join(''),
-        (k, id) => (k === 'convert' ? convert(pick('leads', id)) : lead(pick('leads', id))),
+        async (k, id) => {
+          const x = pick('leads', id);
+          if (k === 'extract') {
+            const { extract } = await api('lead-extract', state(x));
+            return show(
+              'Extrait à vérifier',
+              hint('Contrôlez chaque champ avant la remise par canal privé.') +
+                `<textarea readonly rows="12">${esc(JSON.stringify(extract, null, 2))}</textarea>`,
+              root,
+            );
+          }
+          if (k === 'erase') {
+            if (
+              !confirm(
+                'Effacer définitivement ce prospect ? Une opposition éventuelle reste enregistrée sans coordonnées.',
+              )
+            )
+              return;
+            return saved('lead-erase', state(x), root);
+          }
+          return k === 'convert' ? convert(x) : lead(x);
+        },
       );
     } else if (tab === 'design') {
       const pending = d.quotes.filter((q) => !q.accepted && q.validUntil >= now());
@@ -299,9 +322,15 @@ const Chantiers = (() => {
         area('need', 'Besoin', x.need, true) +
         date('next', 'Prochaine action sauf perte', x.next || now(), false) +
         input('reason', 'Motif si perdue', x.reason, false) +
-        check('opposed', 'Ne pas relancer', x.opposed),
+        check('opposed', 'Ne pas relancer', x.opposed) +
+        check('lift', 'La personne retire son opposition (à cocher seulement sur sa demande)'),
       'Enregistrer',
-      (b) => saved('lead', { ...state(x), ...b }, back),
+      (b) =>
+        saved('lead', { ...state(x), ...b }, (r) => {
+          if (r?.opposition)
+            alert('Cette personne s’est opposée aux relances. La fiche reste marquée « Ne pas relancer ».');
+          return back();
+        }),
       back,
     );
   }

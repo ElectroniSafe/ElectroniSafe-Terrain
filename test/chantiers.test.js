@@ -590,3 +590,57 @@ test('Désactiver la suite coupe les accès à la gestion des chantiers', async 
   await assert.rejects(call('state'), { status: 403 });
   await assert.rejects(call('lead', lead), { status: 403 });
 });
+test('F001 et F006 · extrait, effacement tracé sans donnée personnelle et opposition conservée après la purge', async (t) => {
+  const { call, s, log } = setup(t);
+  const person = {
+    ...lead,
+    contact: 'Personne fictive',
+    email: 'Contact@Exemple.test',
+    phone: '06 00 00 00 00',
+  };
+  const { id } = await call('lead', person);
+  await assert.rejects(call('lead-extract', { id, version: 1 }, 'u1'), { status: 403 });
+  const { extract } = await call('lead-extract', { id, version: 1 });
+  assert.equal(extract.contact, 'Personne fictive');
+  assert.equal(extract.email, 'contact@exemple.test');
+  assert.equal(extract.need, 'Alarme');
+  assert.ok(extract.conservation);
+  await call('lead', { ...person, id, version: 1, opposed: true });
+  const raw = JSON.stringify(
+    s.db.prepare("SELECT data FROM extension_records WHERE kind='opposition'").all(),
+  );
+  assert.ok(raw.length > 10 && !/exemple|0600|Personne|fictive/i.test(raw));
+  await assert.rejects(call('lead-erase', { id, version: 1 }), { status: 409 });
+  await call('lead-erase', { id, version: 2 });
+  assert.equal((await call('state')).leads.length, 0);
+  assert.ok(log.some((x) => x[1] === 'chantier-lead-erase' && x[3] === id));
+  assert.ok(!JSON.stringify(log).includes('exemple'));
+  // Après l’échéance des prospects, seule la liste d’opposition subsiste.
+  const later = plus(today(), 0, 400);
+  const engine = require('../lib/conservation').conservation({
+    database: s,
+    schedule: false,
+    clock: () => new Date(later + 'T12:00:00'),
+    security: { log() {} },
+  });
+  t.after(engine.stop);
+  engine.run();
+  assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM extension_records WHERE kind='piste'").get().n, 0);
+  assert.equal(
+    s.db.prepare("SELECT COUNT(*) AS n FROM extension_records WHERE kind='opposition'").get().n,
+    2,
+  );
+  // Une nouvelle saisie par téléphone ou courriel reste opposée et hors relance.
+  const again = await call('lead', { ...lead, name: 'Autre saisie', phone: '+33 6 00 00 00 00' });
+  assert.equal(again.opposition, true);
+  const [x] = (await call('state')).leads;
+  assert.equal(x.opposed, true);
+  await assert.rejects(call('lead', { ...lead, id: x.id, version: 1, phone: '0600000000', opposed: false }), {
+    status: 409,
+  });
+  const third = await call('lead', { ...lead, name: 'Troisième', email: 'contact@exemple.test' });
+  assert.equal(third.opposition, true);
+  // Le retrait de l’opposition demande une confirmation explicite.
+  await call('lead', { ...lead, id: x.id, version: 1, phone: '0600000000', opposed: false, lift: true });
+  assert.equal((await call('state')).leads.find((l) => l.id === x.id).opposed, false);
+});
