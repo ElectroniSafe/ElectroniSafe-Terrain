@@ -52,6 +52,7 @@ const terrainSecurity = (() => {
     'parc-cycle': 'Mise à jour d’un cycle',
     'parc-suppression': 'Retrait d’un élément du carnet',
     'parc-reception': 'Réception d’une installation',
+    'parc-reception-annulee': 'Annulation d’une réception',
     'parc-pdf': 'Téléchargement de la réception',
     'parc-etiquette': 'Étiquette du parc',
     'parc-plan': 'Modification d’un plan',
