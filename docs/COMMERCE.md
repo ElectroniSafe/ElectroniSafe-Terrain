@@ -1,6 +1,6 @@
 # Du devis à la facture
 
-Démarrez la démonstration isolée avec `node server.js --demo --extensions`. Connectez-vous comme responsable et ouvrez **Outils métier → Commerce et prévisions**. Le serveur réserve les données commerciales de ce module au responsable.
+Démarrez la démonstration isolée avec `node scripts/essai.js`. Connectez-vous comme responsable et ouvrez **Outils métier → Commerce et prévisions**. Le serveur réserve les données commerciales de ce module au responsable.
 
 ## Essayer le circuit complet
 
