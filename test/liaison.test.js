@@ -82,10 +82,19 @@ test('Accueil réservé au responsable, données limitées, restauration et conf
   assert.equal(log.length, 2);
 });
 test('Alertes de session sans adresse ni intitulé, refus si compte désactivé', async (t) => {
-  const { call, tech } = setup(t);
+  const { s, call, tech } = setup(t);
   const reply = await call('notifications', tech);
   assert.deepEqual(Object.keys(reply).sort(), ['count', 'owner', 'revision']);
   assert.equal(reply.owner, tech.id);
+  const { today } = require('../lib/business');
+  const { plus } = require('../lib/conservation');
+  const visit = { clientId: 'c1', userId: tech.id, status: 'planned' };
+  s.insert('jobs', { ...visit, date: plus(today(), 0, 7) });
+  assert.deepEqual(await call('notifications', tech), reply);
+  s.insert('jobs', { ...visit, date: plus(today(), 0, 6) });
+  const updated = await call('notifications', tech);
+  assert.equal(updated.count, reply.count + 1);
+  assert.notEqual(updated.revision, reply.revision);
   await assert.rejects(call('notifications', { ...tech, active: false }), { status: 403 });
 });
 test('Alerte du parc, non-rejeu, retrait du matériel et purge réelle des signaux à 24 heures', (t) => {
