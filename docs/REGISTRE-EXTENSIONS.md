@@ -34,7 +34,7 @@ Les rapports, contrats, justificatifs de facturation, journaux et comptes suiven
 
 La copie d’essai n’active aucun nouveau prestataire. La passerelle ne téléphone à aucune marque. Les bibliothèques réelles sont à fournir après contrôle des droits de redistribution. Tout futur prestataire de messagerie, SMS, itinéraire, hébergement, sauvegarde ou remontée de défauts doit figurer dans [le dossier de sous-traitance](SOUS-TRAITANCE.md).
 
-## Suite facultative
+## Suite métier
 
 Les finalités et les durées détaillées se trouvent dans [Études et chantiers](CHANTIERS.md), [Contrats et organisation](ENGAGEMENTS.md) et [Parc et atelier](PATRIMOINE.md). Les règles de facturation existantes s’appliquent aux pièces complémentaires. Les dossiers utilisent la table déjà sauvegardée et chiffrée `extension_records`. Le traitement de conservation retire les dossiers à échéance même en mode manuel pour les archives. Le retrait des données rattachées à un site s’applique aussi lors d’un changement de titulaire. Un document exporté ou une copie autonome demande un traitement séparé.
 

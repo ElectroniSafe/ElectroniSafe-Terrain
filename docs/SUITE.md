@@ -1,16 +1,20 @@
-# Suite facultative en relecture
+# Suite métier (version 0.7)
 
-Le numéro de version reste celui de la base corrigée. Cet ensemble est réservé à la recette. Il n’installe aucun service privé et ne modifie aucun abonnement.
+La suite métier ajoute cinq outils à Gestion : **Relation client**, **Études et chantiers**, **Contrats et organisation**, **Parc et atelier** et **Passations et contrôles**. Elle complète les outils métier de la 0.6 et reste éteinte par défaut. Elle ne modifie aucun abonnement.
 
-## Essayer sans installation sur un serveur
+## Activer la suite
 
-Dans la copie de Gestion, utiliser Node 24 et lancer `node scripts/essai.js --suite`. Ouvrir l’adresse locale affichée et choisir **Outils métier**. La base est en mémoire. Utiliser uniquement des informations fictives. Fermer avec Ctrl+C. La base disparaît, mais une tournée téléchargée sur un téléphone reste à effacer depuis **Tournée hors ligne**.
+Il faut à la fois `TERRAIN_EXTENSIONS=1` et `TERRAIN_SUITE=1`, ou les deux options `--extensions --suite`. L’absence de l’un des deux interrupteurs ferme les nouvelles routes. Une variable absente, vide ou égale à 0 reste éteinte. Les autres valeurs que 0 ou 1 sont refusées. Arrêter le serveur avant de changer ces options.
 
-Sans `--suite`, la démonstration garde ses outils habituels. Sur une installation de recette distincte, il faut à la fois `TERRAIN_EXTENSIONS=1` et `TERRAIN_SUITE=1`, ou les deux options `--extensions --suite`. L’absence de l’un des deux interrupteurs ferme les nouvelles routes. Une variable absente, vide ou égale à 0 reste éteinte. Les autres valeurs que 0 ou 1 sont refusées. Arrêter la copie d’essai avant de changer ces options. Les échéances des dossiers enregistrés continuent de s’appliquer après désactivation. Ne jamais tester avec une base de production.
+Sans la suite, l’interface reste celle de la 0.6 : les fichiers de la suite ne sont ni servis, ni chargés, ni mis en cache sur les téléphones. Activer ou retirer la suite réinstalle l’interface hors ligne au prochain chargement en ligne. Les échéances des dossiers enregistrés continuent de s’appliquer après désactivation.
+
+## Essayer avec la démonstration
+
+Avec Node 24, lancer `node scripts/essai.js --suite`. Ouvrir l’adresse locale affichée et choisir **Outils métier**. La base est en mémoire. Utiliser uniquement des informations fictives. Fermer avec Ctrl+C. La base disparaît, mais une tournée téléchargée sur un téléphone reste à effacer depuis **Tournée hors ligne**. Sans `--suite`, la démonstration garde ses outils habituels. Ne jamais essayer avec une base de production.
 
 ## Trouver les fonctions
 
-| Repères                    | Parcours et essais                                                                                                                                                           |
+| Repères                    | Guide et vérification                                                                                                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | F001 à F035                | [Prospection, étude technique, calculs, chantiers, essais et réception](CHANTIERS.md). Exécuter `node scripts/recette-chantiers.js`.                                         |
 | F036 à F056 et F079 à F085 | [Contrats, dépannage, affectation, ressources et facturation](ENGAGEMENTS.md). Exécuter `node scripts/recette-engagements.js`.                                               |
@@ -19,7 +23,7 @@ Sans `--suite`, la démonstration garde ses outils habituels. Sur une installati
 | F093 à F097                | **Application mobile → Tournée hors ligne** avec un compte technicien. Exécuter `node scripts/recette-mobile.js --suite`.                                                    |
 | F098 à F104                | **Passations et contrôles** et **Importer des sites**. Exécuter `node scripts/recette-portail.js` et `node --test test/gouvernance.test.js test/restauration-suite.test.js`. |
 
-Les recettes de navigateur demandent Chrome installé. Les tests utilisent des comptes et fichiers fictifs. Lancer `npm test` pour contrôler aussi les protections existantes. Utiliser un dossier temporaire hors de l’installation. Ne jamais retirer les vérifications de chemins pour faire passer un essai.
+Les parcours dans le navigateur demandent Chrome installé. Les tests utilisent des comptes et fichiers fictifs. Lancer `npm test` pour contrôler aussi les protections existantes. Utiliser un dossier temporaire hors de l’installation.
 
 ## Relation client
 
@@ -42,7 +46,7 @@ Les recettes de navigateur demandent Chrome installé. Les tests utilisent des c
 
 ## Interfaces facultatives
 
-Les opérations F105 à F121 d’exploitation sont décrites dans leur distribution séparée. Gestion n’importe ni code ni configuration privée. Dans **Accueil client et échanges**, les avis de support approuvés sont lus localement depuis `service-support.json` avec le même contrôle d’agence et de fraîcheur que les autres échanges. Le responsable compare le modèle et la marque avant de modifier sa référence. Aucune visite n’est créée par ce mécanisme.
+Les fonctions F105 à F121 relèvent des services d’exploitation d’ElectroniSafe et ne font pas partie de Gestion. Gestion n’en importe ni code ni configuration. Dans **Accueil client et échanges**, les avis de support approuvés sont lus localement depuis `service-support.json` avec le même contrôle d’agence et de fraîcheur que les autres échanges. Le responsable compare le modèle et la marque avant de modifier sa référence. Aucune visite n’est créée par ce mécanisme.
 
 Dans **Alertes de planning**, l’option en arrière-plan n’est proposée que si l’application et le navigateur prennent en charge la synchronisation périodique. Elle nécessite le consentement, la permission du navigateur et une session valide sur cet appareil. Le téléphone décide du moment des contrôles. Aucun délai de notification n’est garanti. Cliquer sur **Désactiver en arrière-plan** avant de céder le téléphone.
 

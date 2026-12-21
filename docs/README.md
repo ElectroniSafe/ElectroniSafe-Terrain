@@ -4,9 +4,9 @@ Pour installer Terrain ou ouvrir la démonstration, suivre le [guide d’install
 
 Les guides ci-dessous s’adressent à l’installateur et à l’administrateur du serveur. Les utilisateurs disposent de notices pas à pas dans le menu **Aide & support** de Terrain. Voir [Notices d’utilisation](NOTICES.md).
 
-## Recette locale
+## Suite métier
 
-- [Suite facultative](SUITE.md) pour essayer les nouveaux outils avec leurs deux interrupteurs, identifier leurs limites et vérifier leur conservation.
+- [Suite métier (version 0.7)](SUITE.md) pour activer les nouveaux outils avec leurs deux interrupteurs, les essayer, identifier leurs limites et vérifier leur conservation.
 
 ## Au bureau
 
