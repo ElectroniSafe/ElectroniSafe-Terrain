@@ -1,0 +1,118 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+#ch-root {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ch-tabs,
+.ch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.4rem 0 0.7rem;
+}
+.ch-tabs {
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid #abc8cb;
+}
+.ch-card {
+  border: 1px solid #b1c6cb;
+  border-radius: 0.65rem;
+  margin: 0.75rem 0;
+  padding: 0.8rem 1rem;
+  line-height: 1.55;
+  min-width: 0;
+}
+.ch-card > div:not(.ch-actions),
+.ch-hint {
+  font-size: 0.88rem;
+  margin: 0.4rem 0;
+  line-height: 1.55;
+}
+.ch-tag {
+  display: inline-block;
+  background: #d3f6eb;
+  color: #064837;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.82rem;
+  border-radius: 0.35rem;
+  font-weight: 750;
+}
+.ch-rows {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  counter-reset: ch-row;
+}
+.ch-row {
+  counter-increment: ch-row;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid #b1c6cb;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+}
+.ch-row:before {
+  content: counter(ch-row);
+  grid-column: 1/-1;
+  color: inherit;
+  font-weight: 750;
+  font-size: 0.81rem;
+}
+.ch-row .span {
+  grid-column: 1/-1;
+}
+#ch-root .btn {
+  white-space: normal;
+  height: auto;
+  min-height: 38px;
+  max-width: 100%;
+}
+#ch-root input,
+#ch-root select,
+#ch-root textarea,
+#ch-root label {
+  min-width: 0;
+  max-width: 100%;
+}
+.ch-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#ch-map,
+#ch-pad,
+.ch-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.35rem;
+  background: #fff;
+  cursor: crosshair;
+}
+#ch-map {
+  outline: 2px solid #477985;
+}
+#ch-pad {
+  touch-action: none;
+  outline: 1px solid #487784;
+}
+.ch-img {
+  max-width: 450px;
+  cursor: auto;
+}
+@media (max-width: 680px) {
+  .ch-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #ch-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ch-card {
+    padding: 0.75rem;
+  }
+  .ch-tabs .btn {
+    flex: 1 1 36%;
+  }
+}
