@@ -1,0 +1,126 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.pil-grid,
+.pil-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(141px, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.pil-grid button,
+#pil-results article,
+.pil-metrics div,
+.pil-checks {
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--raised);
+  color: var(--ink);
+  text-align: left;
+}
+.pil-grid button {
+  cursor: pointer;
+  line-height: 1.35;
+}
+.pil-grid button:hover,
+.pil-grid [aria-pressed='true'] {
+  border-color: var(--mint);
+  background: var(--deep);
+}
+.pil-grid strong {
+  display: block;
+  color: var(--sub);
+  font-size: 24px;
+}
+.pil-grid .has-value strong,
+.pil-added {
+  color: var(--mint);
+}
+#pil-board small,
+#pil-form small,
+#pil-results small {
+  display: block;
+  color: var(--sub);
+  margin: 5px 0;
+}
+.pil-actions,
+.pil-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pil-entry {
+  border-top: 1px solid var(--stroke);
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.pil-entry .btn {
+  font-size: 12px;
+}
+.pil-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(106px, 1fr));
+}
+.pil-metrics div,
+.pil-checks {
+  background: var(--card);
+  padding: 10px;
+}
+.pil-metrics del,
+.pil-metrics b {
+  display: block;
+}
+.pil-metrics del {
+  color: var(--sub);
+}
+.pil-checks {
+  max-height: 300px;
+  overflow: auto;
+}
+.pil-checks label {
+  align-items: flex-start;
+  padding: 8px;
+  cursor: pointer;
+}
+.pil-checks label[hidden] {
+  display: none;
+}
+.pil-checks input {
+  flex-shrink: 0;
+}
+.pil-search {
+  width: 100%;
+  margin-bottom: 10px;
+  background: var(--bg);
+  border: 1px solid var(--stroke);
+  border-radius: 9px;
+  padding: 10px;
+}
+#pil-results article {
+  margin: 14px 0;
+}
+#pil-results ol {
+  padding-left: 20px;
+  line-height: 1.9;
+}
+#pil-results .pil-warn {
+  color: #ffd093;
+}
+.pil-home {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+}
+@media (max-width: 500px) {
+  .pil-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pil-home .btn {
+    flex-grow: 1;
+  }
+  .pil-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
