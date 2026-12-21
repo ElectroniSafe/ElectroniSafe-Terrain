@@ -211,7 +211,7 @@ const Espace = (() => {
             data.reports.map(
               (r) =>
                 `<article><strong>${join(r.type, date(r.date))}</strong><p class="es-text">${h(r.summary)}</p>${r.next ? `<p>Prochaine maintenance conseillée le ${date(r.next)}</p>` : ''}${button('pdf', 'Télécharger le rapport PDF', r.id)}
- ${data.allowed && !r.feedback ? `<form data-feedback="${h(r.id)}"><label>Satisfaction<select name="score" required><option value="">Choisir…</option>${[1, 2, 3, 4, 5].map((x) => opt(x, x + '/5')).join('')}</select></label><label>Commentaire facultatif<textarea name="comment" maxlength="750"></textarea></label><label class="es-agree"><input type="checkbox" name="contact">Je souhaite être rappelé</label><button class="btn" type="submit">Envoyer mon avis</button></form>` : r.feedback === 'answered' ? button('withdraw', 'Retirer mon avis', r.id) : ''}</article>`,
+ ${data.allowed && !r.feedback ? `<form data-feedback="${h(r.id)}"><label>Satisfaction<select name="score" required><option value="">Choisir…</option>${[1, 2, 3, 4, 5].map((x) => opt(x, x + '/5')).join('')}</select></label><label>Commentaire facultatif<textarea name="comment" maxlength="750"></textarea></label>${data.allowed.includes('support') ? '<label class="es-agree"><input type="checkbox" name="contact">Je souhaite être rappelé</label>' : ''}<button class="btn" type="submit">Envoyer mon avis</button></form>` : r.feedback === 'answered' ? button('withdraw', 'Retirer mon avis', r.id) : ''}</article>`,
             ),
           ) || empty('Aucun rapport disponible.')
         );

@@ -257,3 +257,16 @@ test('F089 · le créneau proposé garde l’intervenant affecté sauf réglage 
   await send('espace/decide', { ...decide, userId: 'u2' });
   assert.equal(s.get('jobs', id).userId, 'u2');
 });
+test('F092 · la demande de rappel exige le droit Assistance', async (t) => {
+  const { open, job, r, send, info } = setup(t);
+  info.rights = ['reports'];
+  const { customer } = await open();
+  const id = job({ date: today(), status: 'done', snapshot: { client: { name: 'A' } } });
+  await assert.rejects(customer('rating', { id, score: 2, comment: 'Réponse fictive', contact: true }), {
+    status: 403,
+  });
+  assert.equal(r.list('satisfaction').length, 0);
+  assert.equal((await send('espace/status', { clientId: info.clientId })).tickets.length, 0);
+  await customer('rating', { id, score: 2, comment: 'Réponse fictive' });
+  assert.equal(r.list('satisfaction').length, 1);
+});
