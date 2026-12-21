@@ -18,6 +18,10 @@ Les versions 0.1 à 0.3 regroupent les évolutions du pilote privé. La version 
 - [Échanges locaux facultatifs](docs/ECHANGES.md) avec des services séparés, désactivés par défaut.
 - L’export d’un site par `node donnees.js exporter` comprend les dossiers métier, les devis et les plans de niveaux de ce site.
 
+### Modifié
+
+- Les notices du responsable, du technicien et les questions fréquentes présentent les outils de la 0.6 et leur activation. Le README et le guide d’installation indiquent comment les activer.
+
 ### Protection des données
 
 - Chaque nouveau dossier porte sa durée de conservation et s’efface automatiquement, même quand la politique générale est manuelle. Les durées sont listées dans le [registre des outils métier](docs/REGISTRE-EXTENSIONS.md).
