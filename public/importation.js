@@ -113,6 +113,7 @@ const Importation = (() => {
       'Vérifier l’import',
       `<form id="im-apply">
  <h3>3 · Confirmer les créations</h3>
+ ${result.already ? '<p role="status">Lot déjà importé le ' + esc(format(result.already)) + '. Aucune nouvelle création. Corrigez les lignes refusées dans un fichier distinct.</p>' : ''}
  <p>${esc(summary)}</p>
  <p>${stats.duplicates} doublon(s) et ${stats.invalid} erreur(s) à écarter. Aucune fiche existante ne sera remplacée.</p>
  ${body.mode === 'sites' ? '<p>Vérifiez les rattachements par nom avant de confirmer. Les numéros et adresses de la fiche client existante restent inchangés.</p>' : ''}
