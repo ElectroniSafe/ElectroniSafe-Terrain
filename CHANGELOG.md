@@ -2,6 +2,27 @@
 
 Les versions 0.1 à 0.3 regroupent les évolutions du pilote privé. La version 0.4.0 est la première version publique.
 
+## 0.6.0 — décembre 2026
+
+### Avant de mettre à jour
+
+- Faire une sauvegarde avec la version 0.5 **avant** d’installer la 0.6. Les nouveaux outils sont désactivés par défaut : sans activation, la base reste celle de la 0.5. À la première activation, la 0.6 ajoute la table des dossiers métier. Les commandes de données de la 0.5 demandent alors l’option `--tables-inconnues`. Voir [Mettre à jour et revenir en arrière](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière).
+
+### Ajouté
+
+- Activation des outils de la 0.6 par `node server.js --extensions` ou par la variable `TERRAIN_EXTENSIONS=1`, entreprise par entreprise en hébergement. La désactivation masque les écrans sans effacer les dossiers encore valides, et les durées de conservation continuent de s’appliquer.
+- [Pilotage et tournées](docs/PILOTAGE.md) : tableau de bord des retards, renouvellements, impayés, SAV urgents, ruptures et visites non facturées ; maintenance préventive ; recherche d’un intervenant pour une urgence ; regroupement des interventions d’un même secteur, simulé avant toute validation du responsable.
+- [Carnet, plans et réception](docs/PARC.md) : carnet de santé par installation, étiquettes QR sans donnée confidentielle, plans par bâtiment et par étage avec repères et champ des caméras, procès-verbal de réception signé. Le responsable peut annuler un procès-verbal erroné avec un motif ; l’annulation est tracée et le procès-verbal annulé reste archivé.
+- [Commerce et prévisions](docs/COMMERCE.md) : devis détaillés (matériel, main-d’œuvre, déplacement, remise, marge), passage de la demande au devis, à l’intervention et à la facture sans ressaisie, rentabilité par client, prévisionnel sur douze mois avec les montants échus et ce qui dépasse douze mois, révision des contrats, export comptable.
+- [Logistique, flotte et missions](docs/LOGISTIQUE.md) : commandes fournisseurs et réceptions, garanties, traçabilité des lots, véhicules avec kilométrage saisi à la main, sous-traitants sur des comptes de mission temporaires.
+- [Échanges locaux facultatifs](docs/ECHANGES.md) avec des services séparés, désactivés par défaut.
+- L’export d’un site par `node donnees.js exporter` comprend les dossiers métier, les devis et les plans de niveaux de ce site.
+
+### Protection des données
+
+- Chaque nouveau dossier porte sa durée de conservation et s’efface automatiquement, même quand la politique générale est manuelle. Les durées sont listées dans le [registre des outils métier](docs/REGISTRE-EXTENSIONS.md).
+- Aucune géolocalisation des salariés : le kilométrage des véhicules est saisi à la main.
+
 ## 0.5.0 — décembre 2026
 
 ### Avant de mettre à jour
