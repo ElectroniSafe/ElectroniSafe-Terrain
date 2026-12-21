@@ -710,7 +710,7 @@ const Engagements = (() => {
                 plan.blocked.map((r) => siteName(r.clientId) + ' · ' + r.reason).join(' / '),
             );
           if (!wait) {
-            const second = options.replaceAll('name="pick', 'name="other');
+            const second = options.split('name="pick').join('name="other');
             return basicForm(
               'Comparer deux répartitions',
               hint(

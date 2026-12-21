@@ -309,19 +309,17 @@ test('F070 · copie hors ligne limitée aux procédures habilitées, empreinte r
 test('F071 · achats depuis les devis acceptés, réservations et livraisons sans doublons', async (t) => {
   const { s, l, state, post, as } = setup(t);
   require('../lib/gestion').init(s);
-  s.db
-    .prepare('INSERT INTO gestion_docs(id,clientId,number,data) VALUES(?,?,?,?)')
-    .run(
-      'devis',
-      clientId,
-      'DEVIS-FICTIF',
-      JSON.stringify({
-        kind: 'devis',
-        accepted: now,
-        visitId: jobId,
-        materials: [{ label: 'Fictif', qty: 5, ref: 'D1' }],
-      }),
-    );
+  s.db.prepare('INSERT INTO gestion_docs(id,clientId,number,data) VALUES(?,?,?,?)').run(
+    'devis',
+    clientId,
+    'DEVIS-FICTIF',
+    JSON.stringify({
+      kind: 'devis',
+      accepted: now,
+      visitId: jobId,
+      materials: [{ label: 'Fictif', qty: 5, ref: 'D1' }],
+    }),
+  );
   s.db.exec("INSERT INTO stock_reservations VALUES('r','visite','piece',1)");
   l.insert('order', { expected: next, lines: [{ itemId: 'piece', qty: 3, received: 1 }] });
   const d = await state();
