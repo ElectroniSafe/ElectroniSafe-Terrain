@@ -1,0 +1,116 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+#lg-home .lg-card,
+#lg-form .lg-line {
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  background: var(--raised);
+  padding: 16px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#lg-home .lg-tabs {
+  margin-top: 0;
+  border-bottom: 1px solid var(--stroke);
+  padding-bottom: 14px;
+}
+#lg-home .lg-row,
+#lg-home .lg-heading,
+#lg-home .lg-search,
+#lg-form .lg-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+}
+#lg-home .lg-heading h3 {
+  margin: 0;
+}
+#lg-home .lg-search {
+  margin: 0 0 16px;
+}
+#lg-home .lg-search input {
+  flex: 1;
+  min-width: 150px;
+  width: 100%;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--nav);
+  padding: 11px 14px;
+}
+#lg-home .lg-row {
+  border-top: 1px solid var(--stroke);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+#lg-home .lg-row > span {
+  min-width: 0;
+  flex: 1 1 155px;
+}
+#lg-home .lg-card small,
+#lg-home .lg-help small {
+  display: block;
+  color: var(--sub);
+  margin-top: 5px;
+}
+#lg-home .lg-tag {
+  color: var(--mint);
+  border: 1px solid currentColor;
+  padding: 3px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 650;
+}
+#lg-home .lg-alert {
+  color: #ffcb83;
+}
+#lg-home .lg-help {
+  margin: 12px 0;
+}
+#lg-home .lg-help summary {
+  cursor: pointer;
+  color: var(--mint);
+}
+#lg-home .metier-notice {
+  margin: 16px 0;
+}
+#lg-form .field,
+#lg-form .span,
+#lg-form select,
+#lg-form input {
+  min-width: 0;
+  max-width: 100%;
+}
+#lg-form .actions {
+  flex-wrap: wrap;
+}
+#lg-form .lg-line .span {
+  flex: 1 1 100%;
+  max-width: 100%;
+}
+#lg-form .lg-line .field:not(.span) {
+  flex: 1 1 80px;
+}
+#lg-total {
+  align-self: center;
+  justify-self: end;
+}
+@media (max-width: 560px) {
+  #lg-home .lg-card,
+  #lg-form .lg-line {
+    padding: 12px;
+  }
+  #lg-home .lg-tabs .btn {
+    flex-grow: 1;
+  }
+  #lg-home .lg-heading .field {
+    flex: 1 1 100%;
+  }
+  #lg-form .lg-line .btn {
+    width: auto;
+  }
+  #lg-total {
+    justify-self: start;
+  }
+}
