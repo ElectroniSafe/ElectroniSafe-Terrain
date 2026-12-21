@@ -571,6 +571,82 @@ test('F023 · présence commune, pauses, contributions et clôture réelle du bi
   assert.equal(s.list('jobs').filter((j) => j.status === 'done').length, 2);
   assert.equal((await get(c.id)).visits[0].presenceMs, 180000);
 });
+test('F023 · les chronomètres pointés hors ligne donnent la même présence commune qu’en ligne', async (t) => {
+  const { s, project, schedule, get } = setup(t);
+  const { prepare, synchronize } = require('../lib/tournee');
+  const c = await project();
+  const v = await schedule(c);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const copies = ['u1', 'u2'].map((id) => prepare(s, s.get('users', id), today()));
+  const start = now + 1000;
+  now = start + 240000;
+  const send = (i, events) => {
+    const item = copies[i].items.find((x) => x.job.id === v.jobIds[i]);
+    return synchronize(s, s.get('users', 'u' + (i + 1)), {
+      ticket: item.ticket,
+      id: item.job.id,
+      summary: '',
+      lines: [],
+      pending: [],
+      events,
+      finish: null,
+    });
+  };
+  // Même déroulé que l’essai en ligne : 1 min seul, 1 min à deux, 1 min seul, puis arrêt.
+  send(0, [
+    { op: 'start', at: start },
+    { op: 'pause', at: start + 120000 },
+  ]);
+  send(1, [
+    { op: 'start', at: start + 60000 },
+    { op: 'stop', at: start + 180000 },
+  ]);
+  const view = (await get(c.id)).visits[0];
+  assert.equal(view.presenceMs, 180000);
+  assert.deepEqual(
+    view.crew.map((x) => x.minutes),
+    [2, 2],
+  );
+});
+test('F023 · une plage hors ligne déjà couverte en ligne n’est pas comptée deux fois', async (t) => {
+  const { s, admin, project, schedule, get } = setup(t);
+  const { prepare, synchronize } = require('../lib/tournee');
+  const c = await project();
+  const v = await schedule(c);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const copy = prepare(s, s.get('users', 'u2'), today());
+  const start = now + 1000;
+  now = start;
+  const online = (data) => {
+    const j = s.get('jobs', v.jobIds[0]);
+    return s.atomic(() => mutate(s, admin, 'jobs', 'PUT', j.id, { ...j, ...data }));
+  };
+  online({ status: 'active' });
+  now = start + 120000;
+  online({ timerAction: 'pause' });
+  now = start + 300000;
+  const item = copy.items.find((x) => x.job.id === v.jobIds[1]);
+  synchronize(s, s.get('users', 'u2'), {
+    ticket: item.ticket,
+    id: item.job.id,
+    summary: '',
+    lines: [],
+    pending: [],
+    events: [
+      { op: 'start', at: start + 60000 },
+      { op: 'pause', at: start + 180000 },
+    ],
+    finish: null,
+  });
+  assert.equal((await get(c.id)).visits[0].presenceMs, 180000);
+  // Une nouvelle plage commune en ligne s’ajoute sans recompter les précédentes.
+  online({ timerAction: 'resume' });
+  now += 60000;
+  online({ timerAction: 'pause' });
+  assert.equal((await get(c.id)).visits[0].presenceMs, 240000);
+});
 test('F025 · les matériels non utilisés sont distingués des pièces restant à poser', async (t) => {
   const { s, get, project, call } = setup(t);
   const c = await project();
