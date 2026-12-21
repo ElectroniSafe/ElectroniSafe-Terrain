@@ -292,6 +292,49 @@ test('F013 à F019 · calculs dimensionnés sur des hypothèses saisies, PoE par
   assert.equal((await call('sizing', b)).estimates.availableDays, null);
 });
 
+test('F014 · un contrôle de débit distant pour chaque liaison déclarée', async (t) => {
+  const { call } = setup(t);
+  const b = {
+    uplink: 10,
+    links: [
+      { label: 'Fibre', rate: 20 },
+      { label: 'Secours 4G', rate: 4 },
+      { label: 'Radio', rate: null },
+    ],
+    cameras: [
+      { label: 'Entrée', rate: 4, remote: 1 },
+      { label: 'Parking', rate: 6, remote: 2, link: 'Fibre' },
+      { label: 'Quai', rate: 3, remote: 2, link: 'Secours 4G' },
+      { label: 'Toit', rate: 2, remote: 1, link: 'Radio' },
+    ],
+  };
+  const { estimates, checks } = await call('sizing', b);
+  assert.equal(estimates.remote, 24);
+  const row = (label) => checks.find((x) => x.label === label);
+  assert.deepEqual(
+    [row('Débit distant (Mbit/s)').value, row('Débit distant (Mbit/s)').level],
+    [4, 'Dans la limite saisie'],
+  );
+  assert.deepEqual(
+    [row('Liaison Fibre (Mbit/s)').value, row('Liaison Fibre (Mbit/s)').level],
+    [12, 'Dans la limite saisie'],
+  );
+  assert.deepEqual(
+    [row('Liaison Secours 4G (Mbit/s)').value, row('Liaison Secours 4G (Mbit/s)').level],
+    [6, 'Dépassé'],
+  );
+  assert.equal(row('Liaison Radio (Mbit/s)').level, 'Inconnu');
+  // Le bilan de centrale repris dans le devis reste en fin de liste.
+  assert.deepEqual(
+    checks.slice(-4).map((x) => x.label),
+    ['Zones', 'Partitions', 'Extensions', 'Périphériques'],
+  );
+  await assert.rejects(
+    call('sizing', { ...b, cameras: [{ label: 'Hors liste', rate: 1, remote: 1, link: 'Satellite' }] }),
+    { status: 400 },
+  );
+  await assert.rejects(call('sizing', { ...b, links: [b.links[0], b.links[0]] }), { status: 400 });
+});
 test('F020 à F024 · étapes, équipe atomique, conflit et avancement transmis, compteurs individuels', async (t) => {
   const { s, call, project, schedule, get } = setup(t);
   const c = await project();

@@ -374,7 +374,7 @@ const Chantiers = (() => {
     hours: 'Enregistrement (h/jour)',
     days: 'Conservation souhaitée (jours)',
     storageTB: 'Capacité utile (To)',
-    uplink: 'Liaison distante (Mbit/s)',
+    uplink: 'Liaison distante principale (Mbit/s)',
     poeBudget: 'Budget PoE (W)',
     channels: 'Canaux disponibles',
     recorderRate: 'Débit maximal (Mbit/s)',
@@ -418,7 +418,13 @@ const Chantiers = (() => {
           number('watts', 'Charge caméra (W)', x.watts, false) +
           number('runHours', 'Fonctionnement (h/jour)', x.runHours === undefined ? 24 : x.runHours, false) +
           check('poe', 'Alimentation par PoE', x.poe) +
-          number('port', 'Limite de ce port (W)', x.port, false),
+          number('port', 'Limite de ce port (W)', x.port, false) +
+          input('link', 'Autre liaison distante (vide = principale)', x.link, false, 80),
+      );
+    const link = (x = {}) =>
+      line(
+        input('label', 'Autre liaison distante', x.label, true, 80) +
+          number('rate', 'Débit disponible (Mbit/s)', x.rate, false),
       );
     let last;
     const f = form(
@@ -427,6 +433,7 @@ const Chantiers = (() => {
         'Valeurs déclarées uniquement. Laissez vide ce que vous ignorez. La variation de débit agit proportionnellement sur le stockage et la bande passante.',
       ) +
         rows('cameras', (prior.cameras || []).map(cam).join(''), 'Ajouter une caméra') +
+        rows('links', (prior.links || []).map(link).join(''), 'Ajouter une liaison distante') +
         Object.entries(sizingLabels)
           .map(([k, label]) =>
             number(k, label, k === 'baseHours' && prior[k] === undefined ? 24 : prior[k], false, 'any'),
@@ -436,7 +443,11 @@ const Chantiers = (() => {
         '<div class="span" id="ch-results"></div>',
       'Calculer',
       async (b, f) => {
-        const value = await api('sizing', { ...b, cameras: collection(f, 'cameras') });
+        const value = await api('sizing', {
+          ...b,
+          cameras: collection(f, 'cameras'),
+          links: collection(f, 'links'),
+        });
         last = value.input;
         $('#ch-results').innerHTML =
           section('Estimations') +
@@ -456,6 +467,7 @@ const Chantiers = (() => {
       back,
       {
         cameras: cam,
+        links: link,
         keep: () =>
           saved(
             'study',
