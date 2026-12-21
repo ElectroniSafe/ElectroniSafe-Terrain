@@ -25,7 +25,11 @@ test('Sans activation explicite la copie conserve les routes de la version de d�
   for (const path of paths) assert.equal((await call(path)).status, 404, path);
 });
 test('Démonstration isolée sans accès constructeur, routes et contrôle de l’origine', async (t) => {
-  const call = await start(t, demo());
+  const app = demo();
+  const call = await start(t, app);
+  const notice = await fetch('http://127.0.0.1:' + app.address().port + '/confidentialite.html');
+  assert.equal(notice.status, 200);
+  assert.match(await notice.text(), /relevés manuels/);
   assert.equal((await (await call('state')).json()).extensions, true);
   for (const path of paths) assert.equal((await call(path)).status, 200, path);
   assert.equal((await (await call('liaison/state')).json()).active, false);

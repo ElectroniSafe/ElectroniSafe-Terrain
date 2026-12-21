@@ -9,7 +9,7 @@ const Outils = (() => {
     const visible = entries.filter((e) => e.allowed());
     show(
       'Outils métier',
-      `<div class="outils">${visible.map((e, i) => `<button class="outil" type="button" data-outil="${i}">${icon(e.image, 24)}<span><b>${esc(e.title)}</b><small>${esc(e.description)}</small></span>${icon('chevron-right', 17)}</button>`).join('')}</div>${errorBox}`,
+      `<div class="outils">${visible.map((e, i) => `<button class="outil" type="button" data-outil="${i}">${icon(e.image, 24)}<span><b>${esc(e.title)}</b><small>${esc(e.description)}</small></span>${icon('chevron-right', 17)}</button>`).join('')}</div>${db.extensions ? '<p><a href="/confidentialite.html" target="_blank" rel="noopener noreferrer">Utilisation et durée de conservation des données</a></p>' : ''}${errorBox}`,
       null,
       'wide',
     );

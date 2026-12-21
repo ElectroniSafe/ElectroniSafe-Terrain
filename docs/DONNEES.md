@@ -1,5 +1,7 @@
 # ElectroniSafe Terrain · Données et maintenance locale
 
+Pour la copie d’essai, consulter [le registre des outils métier](REGISTRE-EXTENSIONS.md), [la notice](../public/confidentialite.html) et [la fiche des prestataires](SOUS-TRAITANCE.md).
+
 La base de production se trouve par défaut dans `data/terrain.sqlite` et la démonstration dans `data/demo.sqlite`. Le serveur et les commandes ci-dessous utilisent la variable `TERRAIN_DATA_DIR` si elle est définie. Les nouvelles photographies sont stockées dans un dossier adjacent portant le nom complet de la base suivi de `.photos`. Par exemple `terrain.sqlite.photos`. Les clichés historiques intégrés à SQLite restent lisibles. SQLite peut également ouvrir des fichiers auxiliaires `-wal` et `-shm`.
 
 **Les nouvelles bases de production sont chiffrées par le lanceur. La démo standard et les exports de site restent en clair. Les bases historiques restent en clair jusqu’à conversion.** Utiliser un volume chiffré, des droits d’accès réservés au compte de service et à l’administrateur habilité, et un emplacement protégé hors du dépôt. Sous Windows, vérifier les autorisations NTFS du répertoire. Ne placer aucune donnée d’exploitation dans `public/`, dans un fichier de code ou dans un dépôt Git. Ne consigner ni code de centrale, ni mot de passe, ni clé privée dans une fiche ou une photo.
