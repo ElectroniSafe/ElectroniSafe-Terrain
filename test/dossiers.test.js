@@ -60,3 +60,71 @@ test('Suppression des documents personnels à la fermeture du site ou au retrait
   s.update('clients', c.id, { ...c, archivedOn: localDay() });
   assert.equal(r.list('plan').length, 0);
 });
+test('Export d’un site avec ses dossiers métier, ses devis et ses plans, sans ceux des autres sites', (t) => {
+  const { mkdtempSync, readFileSync, readdirSync, rmSync } = require('node:fs');
+  const { join } = require('node:path');
+  const { tmpdir } = require('node:os');
+  const { exportSite } = require('../donnees');
+  const s = setup(t);
+  require('../lib/gestion').init(s);
+  const [site, other] = s.list('clients');
+  const visit = s.list('jobs').find((j) => j.clientId === site.id);
+  const foreign = s.list('jobs').find((j) => j.clientId === other.id);
+  const parc = records(s, 'parc'),
+    logistique = records(s, 'logistique');
+  const plan = Buffer.from('plan fictif du rez-de-chaussée');
+  const mine = [
+    parc.insert(
+      'niveau',
+      { building: 'A', floor: 'RDC', image: 'data:image/jpeg;base64,' + plan.toString('base64'), points: [] },
+      { clientId: site.id },
+    ),
+    parc.insert('pv', { jobId: visit.id, reserves: 'Aucune' }, { clientId: site.id }),
+    parc.insert('cycle', { component: 'Pile', months: 24 }, { clientId: site.id, days: 1 }),
+    logistique.insert('warranty', { serial: 'S-FICTIF' }, { clientId: site.id }),
+    parc.insert('pv', { jobId: visit.id, reserves: 'Annexe sans site' }),
+  ];
+  // Échéance dépassée mais pas encore purgée : toujours détenue, donc exportée.
+  s.db.prepare("UPDATE extension_records SET expires='2000-01-01' WHERE id=?").run(mine[2]);
+  const theirs = [
+    parc.insert(
+      'niveau',
+      {
+        building: 'B',
+        floor: 'R+1',
+        image: 'data:image/jpeg;base64,' + Buffer.from('autre').toString('base64'),
+      },
+      { clientId: other.id },
+    ),
+    parc.insert('pv', { jobId: foreign.id }, { clientId: other.id }),
+    parc.insert('pv', { jobId: foreign.id }),
+    logistique.insert('order', { code: 'CMD-1' }),
+  ];
+  const doc = s.db.prepare('INSERT INTO gestion_docs(id,clientId,number,data) VALUES (?,?,?,?)');
+  doc.run('d1', site.id, 'DEV-1', JSON.stringify({ kind: 'devis', amount: 120 }));
+  doc.run('d2', other.id, 'DEV-2', JSON.stringify({ kind: 'devis', amount: 90 }));
+  const directory = mkdtempSync(join(tmpdir(), 'terrain-export-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const folder = join(directory, 'site');
+  exportSite(s.db, site.id, folder);
+  const data = JSON.parse(readFileSync(join(folder, 'site.json')));
+  assert.deepEqual(data.dossiers.map((d) => d.id).sort(), [...mine].sort());
+  assert.ok(data.dossiers.every((d) => !theirs.includes(d.id)));
+  const level = data.dossiers.find((d) => d.kind === 'niveau');
+  assert.equal(level.domain, 'parc');
+  assert.equal(level.image, 'plan-' + mine[0] + '.jpg');
+  assert.deepEqual(readFileSync(join(folder, level.image)), plan);
+  assert.equal(data.dossiers.find((d) => d.kind === 'warranty').serial, 'S-FICTIF');
+  assert.equal(data.dossiers.find((d) => d.id === mine[2]).expires, '2000-01-01');
+  assert.deepEqual(
+    data.documents.map((d) => [d.id, d.number, d.amount]),
+    [['d1', 'DEV-1', 120]],
+  );
+  assert.deepEqual(
+    readdirSync(folder)
+      .filter((f) => f.startsWith('plan-'))
+      .sort(),
+    ['plan-' + mine[0] + '.jpg'],
+  );
+  assert.equal(readFileSync(join(folder, 'site.json'), 'utf8').includes('CMD-1'), false);
+});

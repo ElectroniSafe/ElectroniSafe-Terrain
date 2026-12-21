@@ -151,7 +151,8 @@ function exportSite(db, id, folder) {
   }
   fs.mkdirSync(folder, { mode: 0o700 });
   const options = { flag: 'wx', mode: 0o600 };
-  const receipts = transfer.tableNames(db).includes('receipts');
+  const tables = transfer.tableNames(db);
+  const receipts = tables.includes('receipts');
   for (const job of data.jobs) {
     if (receipts) {
       const r = db.prepare('SELECT * FROM receipts WHERE id=?').get(job.id);
@@ -171,6 +172,44 @@ function exportSite(db, id, folder) {
       });
     }
   }
+  // Pièces commerciales du site : devis, avenants et documents de gestion.
+  if (tables.includes('gestion_docs'))
+    data.documents = db
+      .prepare('SELECT id,contractId,number,data FROM gestion_docs WHERE clientId=? ORDER BY rowid')
+      .all(id)
+      .map((row) => ({
+        ...JSON.parse(row.data),
+        id: row.id,
+        contractId: row.contractId,
+        number: row.number,
+      }));
+  // Dossiers des outils métier rattachés au site ou à l’une de ses visites, y compris ceux
+  // dont l’échéance est passée mais pas encore purgée. Images des plans en fichiers JPEG.
+  if (tables.includes('extension_records'))
+    data.dossiers = db
+      .prepare(
+        `SELECT * FROM extension_records WHERE clientId=? OR (clientId IS NULL AND domain='parc'
+         AND json_extract(data,'$.jobId') IN (SELECT id FROM jobs WHERE clientId=?)) ORDER BY rowid`,
+      )
+      .all(id, id)
+      .map((row) => {
+        const record = {
+          ...JSON.parse(row.data),
+          id: row.id,
+          domain: row.domain,
+          kind: row.kind,
+          version: row.version,
+          expires: row.expires,
+        };
+        const prefix = 'data:image/jpeg;base64,';
+        if (typeof record.image === 'string' && record.image.startsWith(prefix)) {
+          const filename = 'plan-' + row.id + '.jpg';
+          const bytes = Buffer.from(record.image.slice(prefix.length), 'base64');
+          fs.writeFileSync(path.join(folder, filename), bytes, options);
+          record.image = filename;
+        }
+        return record;
+      });
   fs.writeFileSync(path.join(folder, 'site.json'), JSON.stringify(data, null, 2), options);
 }
 
