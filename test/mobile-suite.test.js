@@ -75,3 +75,18 @@ test('F097 · contrôles de cohérence avant signature', () => {
   item.job.lines = [{ equipmentId: 'e', photos: [], replacement: { local: true }, checks: [{ photo: 1 }] }];
   assert.equal(t.reviewIssues(item).length, 2);
 });
+test('F093 · l’échéance de la copie ne se renouvelle pas avec la saisie et ne concerne pas les anciennes tournées', async () => {
+  const { data } = sample(),
+    secret = crypto.randomUUID(),
+    salt = t.random(16),
+    key = await t.derive(secret, salt);
+  const first = await t.seal(data, key, salt);
+  assert(!t.expired(first, first.deadline - 1));
+  assert(t.expired(first, first.deadline));
+  assert.equal(first.deadline, data.created + 30 * 86400000);
+  const again = await t.seal({ ...data, suite: false, deadline: first.deadline }, key, salt);
+  assert.equal(again.deadline, first.deadline);
+  await assert.rejects(t.open({ ...first, deadline: first.deadline + 1 }, secret));
+  const legacy = await t.seal({ ...data, suite: false }, key, salt);
+  assert.equal(legacy.deadline, undefined);
+});

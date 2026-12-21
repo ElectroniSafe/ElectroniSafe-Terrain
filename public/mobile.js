@@ -29,7 +29,22 @@ const TerrainTour = (() => {
   }
   // Deux enveloppes avec la même protection. Le fichier des niveaux peut ainsi
   // expirer sans ouvrir le coffre et sans toucher aux travaux non synchronisés.
+  const lifetime = 30 * 86400000;
+  function expired(record, now = Date.now()) {
+    return (
+      !!record &&
+      record.deadline !== undefined &&
+      (!Number.isSafeInteger(record.deadline) || now >= record.deadline)
+    );
+  }
   async function seal(data, key, salt) {
+    if (!data.suite && !data.deadline) return sealCopy(data, key, salt);
+    const deadline = data.created + lifetime;
+    if (expired({ deadline })) throw Error('Cette tournée a atteint sa limite de 30 jours.');
+    const record = await sealCopy({ ...data, deadline }, key, salt);
+    return { ...record, deadline };
+  }
+  async function sealCopy(data, key, salt) {
     const { procedures, ...rest } = data;
     if (!data.suite || !procedures?.docs?.length || !(Date.now() < procedures.until))
       return sealPlans(rest, key, salt);
@@ -69,6 +84,12 @@ const TerrainTour = (() => {
     if (record.blocked && record.scope) throw Error('Tournée verrouillée. Reconnectez-vous en ligne.');
     const key = await derive(secret, record.salt);
     const data = await readBox(record, key);
+    if (
+      expired(record) ||
+      record.deadline !== data.deadline ||
+      (data.deadline !== undefined && data.deadline !== data.created + lifetime)
+    )
+      throw Error('Cette tournée a expiré ou sa date a changé.');
     if (data.procedureGroup) {
       if (record.guides && Date.now() < record.guides.until) {
         const copy = await readBox(record.guides, key);
@@ -612,6 +633,7 @@ const TerrainTour = (() => {
     queue,
     compare,
     guidesAllowed,
+    expired,
     purgePlans,
     candidates,
     checkOwner,
@@ -688,8 +710,14 @@ if (typeof window !== 'undefined')
         const tx = database.transaction('sealed', 'readwrite');
         const table = tx.objectStore('sealed');
         const req = table.get(keyName);
-        let stale = false;
+        let stale = false,
+          expired = false;
         req.onsuccess = () => {
+          if (TerrainTour.expired(req.result)) {
+            expired = true;
+            table.delete(keyName);
+            return;
+          }
           if (change === undefined) {
             if (TerrainTour.purgePlans(req.result)) table.put(req.result, keyName);
             return;
@@ -705,6 +733,11 @@ if (typeof window !== 'undefined')
         };
         tx.oncomplete = () => {
           database.close();
+          if (expired) {
+            if (data) clear();
+            reject(Error('Tournée expirée après 30 jours. Copie locale retirée.'));
+            return;
+          }
           resolve(req.result);
         };
         tx.onabort = () => {
@@ -943,7 +976,7 @@ if (typeof window !== 'undefined')
             !d
               ? '<p>Aucune intervention ouverte.</p>'
               : `
-      <p>Une journée sur cet appareil. Sites, consignes, équipements et brouillons seront chiffrés. Les photos déjà jointes à ces visites seront téléchargées dans le coffre.</p>
+      <p>Une journée sur cet appareil. Sites, consignes, équipements et brouillons seront chiffrés. Les photos déjà jointes à ces visites seront téléchargées dans le coffre.</p>${db?.suite ? '<p>Synchronisez chaque jour. Les brouillons et photos restés sur cet appareil seront effacés au premier accès après 30 jours, même sans synchronisation.</p>' : ''}
       <label class="field"><span>Jour de la tournée</span><select id="tour-date">${dates.map((s) => `<option value="${s}" ${s === d ? 'selected' : ''}>${longDate(s)}</option>`).join('')}</select></label>
       ${pass}
       <label class="field"><span>Confirmer la phrase secrète</span><input id="again" type="password" maxlength="256" autocomplete="new-password" /></label>
@@ -1026,6 +1059,7 @@ if (typeof window !== 'undefined')
       cryptoKey = key;
       record = sealed;
       data = tour;
+      if (sealed.deadline) data.deadline = sealed.deadline;
       list(
         (tour.suite && TerrainTour.missing(tour).length
           ? 'Téléchargement incomplet. Vérifiez la liste ci-dessous.'
@@ -1116,7 +1150,8 @@ if (typeof window !== 'undefined')
         : ''
     }
 ${note ? `<p class="done">${esc(note)}</p>` : ''}
-    <p>Copie du ${format(iso(new Date(data.created)))} à ${new Date(data.created).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}. Le coffre se verrouille après cinq minutes sans action. Enregistrez avant de quitter.</p>
+    ${record?.deadline ? `<p>À synchroniser avant le ${esc(new Date(record.deadline).toLocaleString('fr-FR'))}. Effacement automatique à cette échéance au prochain accès.</p>` : ''}
+<p>Copie du ${format(iso(new Date(data.created)))} à ${new Date(data.created).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}. Le coffre se verrouille après cinq minutes sans action. Enregistrez avant de quitter.</p>
     ${data.items
       .map(
         (item, i) => `<section class="tour-row">
