@@ -9,6 +9,83 @@ const Portail = (() => {
     approval: 'Devis et accords commerciaux',
   };
   const options = (rows, selected) => rows.map((x) => option(x.id, x.name, selected)).join('');
+
+  function assistance(d, call) {
+    const area = $('#pt-assistance');
+    if (!area) return;
+    $('#pt-welcome').onclick = () => Liaison.open().catch(failure);
+    $('#pt-logo').onclick = () => Marque.open().catch(failure);
+    const sites = db.clients.filter(
+      (c) =>
+        !c.archivedOn &&
+        (d.labels.some((l) => l.clientId === c.id) ||
+          d.grants.some((g) => g.clientId === c.id && g.rights.includes('support'))),
+    );
+    if (!sites.length) {
+      area.textContent =
+        'Accordez d’abord le droit Assistance à un compte nominatif pour créer une étiquette.';
+      return;
+    }
+    const secure = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+    area.innerHTML = `${select('clientId', 'Site de l’étiquette', options(sites), true)}
+      <p>Le code ouvre une demande après connexion. Il ne contient ni adresse du site, ni lien d’accès au dossier. Validité maximale d’un an.</p>
+      ${secure ? '' : '<p>Ouvrez Terrain en HTTPS pour préparer le code.</p>'}
+      <div id="pt-label"></div>`;
+    const choice = area.querySelector('select');
+    const box = $('#pt-label');
+    let busy = false;
+    const draw = async () => {
+      const clientId = choice.value;
+      const label = d.labels.find((l) => l.clientId === clientId);
+      box.innerHTML =
+        (label
+          ? `<p>Expiration le ${esc(label.expires)}. Le remplacement désactive aussitôt l’ancien code.</p>`
+          : '') +
+        `<div class="actions">${secure ? `<button class="btn slim" type="button" data-label="issue">${label ? 'Remplacer ce code' : 'Créer le code QR'}</button>` : ''}
+        ${label ? '<button class="btn slim" type="button" data-label="revoke">Révoquer</button>' : ''}</div>`;
+      box.onclick = async (event) => {
+        const btn = event.target.closest('button[data-label]');
+        if (!btn || busy) return;
+        const revoke = btn.dataset.label === 'revoke';
+        if (label && !confirm('Désactiver définitivement l’étiquette en place ?')) return;
+        choice.disabled = busy = true;
+        try {
+          const result = await call('etiquette', { clientId, previous: label?.id || '', revoke });
+          if (!area.isConnected) return;
+          d.labels = result.labels;
+          toast(revoke ? 'Étiquette désactivée' : 'Code créé');
+          await draw();
+        } catch (e) {
+          if (area.isConnected) failure(e);
+        } finally {
+          choice.disabled = busy = false;
+        }
+      };
+      if (!label || !secure) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 400;
+      canvas.setAttribute('aria-label', 'Code QR d’assistance');
+      box.append(canvas);
+      const z = await window.TerrainMobile.scanner();
+      if (!canvas.isConnected) return;
+      const link = location.origin + '/espace.html#assistance-' + label.id;
+      const matrix = new z.QRCodeWriter().encode(link, z.BarcodeFormat.QR_CODE, 400, 400, null);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, 400, 400);
+      ctx.fillStyle = 'black';
+      for (let y = 0; y < 400; y++)
+        for (let x = 0; x < 400; x++) if (matrix.get(x, y)) ctx.fillRect(x, y, 1, 1);
+      const png = document.createElement('a');
+      png.className = 'btn slim';
+      png.href = canvas.toDataURL('image/png');
+      png.download = 'assistance-' + label.id.slice(0, 8) + '.png';
+      png.textContent = 'Télécharger le code à imprimer';
+      box.append(png);
+    };
+    choice.onchange = () => draw().catch(failure);
+    draw().catch(failure);
+  }
   async function open(chosen = '') {
     if (!db?.suite) return;
     const manager = admin,
@@ -62,6 +139,13 @@ const Portail = (() => {
  <button class="btn slim" type="button" data-pt="invite" data-id="${a.id}" data-version="${a.version}">Réinitialiser l’accès</button> <button class="btn slim" type="button" data-pt="revoke" data-id="${a.id}" data-version="${a.version}">Fermer le compte</button></article>`,
    )
    .join('')}
+ ${
+   d.labels
+     ? `<h3>Personnaliser l’espace de mes clients</h3>
+ <div class="actions"><button type="button" class="btn slim" id="pt-welcome">Accueil, horaires et couleur</button><button type="button" class="btn slim" id="pt-logo">Logo des rapports et de l’espace</button></div>
+ <h3>Code QR d’assistance à poser sur site</h3><section id="pt-assistance"></section>`
+     : ''
+ }
  <h3>Changement d’horaire demandé par le client</h3><p>${d.others ? 'Si l’intervenant affecté est indisponible, un autre technicien habilité sur le site peut être proposé. Le changement d’intervenant est affiché avant votre validation.' : 'Les horaires proposés gardent toujours l’intervenant affecté.'}</p>
  <button class="btn slim" type="button" data-pt="intervenants" data-enabled="${d.others ? '' : '1'}">${d.others ? 'Garder toujours l’intervenant affecté' : 'Autoriser un autre intervenant habilité'}</button>
  <h3>Avis de satisfaction</h3>${d.ratings.map((a) => `<p>${esc(site(a.clientId))} · ${a.score}/5 ${a.ticket ? '· Rappel demandé' : ''}<br>${esc(a.comment)}</p>`).join('') || '<p>Aucune évaluation reçue.</p>'}`
@@ -87,6 +171,7 @@ const Portail = (() => {
       });
     }
     if (!manager) return;
+    if (d.labels) assistance(d, call);
     const f = $('#pt-grant');
     const selectAccount = () => {
       const a = d.people.find((x) => x.id === f.elements.accountId.value);

@@ -250,3 +250,62 @@
   padding: 4px;
   margin-bottom: 4px;
 }
+
+.es-theme .es-area .btn.primary,
+.es-theme .es-area nav button[aria-current] {
+  background: var(--es-color);
+  color: var(--es-on-color);
+  border-color: var(--stroke);
+}
+.es-next,
+.es-quote {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  padding: 15px 18px;
+  background: var(--card);
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+}
+.es-next {
+  border-left: 4px solid var(--es-color, var(--mint));
+}
+.es-next span {
+  font-size: 18px;
+  font-weight: 700;
+}
+.es-quote summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.es-quote form {
+  padding-top: 14px;
+}
+.es-history {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  padding-left: 20px;
+  margin-left: 6px;
+  border-left: 2px solid var(--stroke);
+}
+.es-history article {
+  position: relative;
+}
+.es-history article::before {
+  content: '';
+  position: absolute;
+  left: -29px;
+  top: 23px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--es-color, var(--mint));
+  border: 2px solid var(--ink);
+}
+#pt-assistance canvas {
+  display: block;
+  width: min(100%, 300px);
+  height: auto;
+  margin: 16px 0;
+}

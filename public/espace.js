@@ -68,15 +68,16 @@ const Espace = (() => {
     rapport: 'Rapport disponible',
     reception: 'Réception publiée',
   };
-  async function login(root, invitation) {
+  async function login(root, invitation, assistance) {
     try {
       const r = await fetch('/api/portail/actif', { cache: 'no-store' });
-      if (!r.ok || !(await r.json()).actif) throw Error();
+      const enabled = r.ok && (await r.json());
+      if (!enabled.actif || (assistance && !enabled.assistance)) throw Error();
     } catch {
       root.textContent = 'L’accès nominatif est indisponible.';
       return;
     }
-    root.innerHTML = `<main class="es-shell es-area"><h1>${invitation ? 'Activer mon accès' : 'Mon espace client'}</h1><form id="pt-login"><label>Courriel<input type="email" name="email" autocomplete="username" required></label><label>${invitation ? 'Créer un mot de passe de 12 caractères minimum' : 'Mot de passe'}<input type="password" minlength="12" maxlength="256" autocomplete="${invitation ? 'new-password' : 'current-password'}" name="password" required></label><p role="alert"></p><button class="btn primary" type="submit">${invitation ? 'Activer le compte' : 'Connexion'}</button></form></main>`;
+    root.innerHTML = `<main class="es-shell es-area"><h1>${invitation ? 'Activer mon accès' : 'Mon espace client'}</h1>${assistance ? '<p>Demander une intervention sur ce site</p><p>Connectez-vous avec le compte autorisé par votre installateur. Le code seul ne donne aucun accès.</p>' : ''}<form id="pt-login"><label>Courriel<input type="email" name="email" autocomplete="username" required></label><label>${invitation ? 'Créer un mot de passe de 12 caractères minimum' : 'Mot de passe'}<input type="password" minlength="12" maxlength="256" autocomplete="${invitation ? 'new-password' : 'current-password'}" name="password" required></label><p role="alert"></p><button class="btn primary" type="submit">${invitation ? 'Activer le compte' : 'Connexion'}</button></form></main>`;
     root.onsubmit = async (e) => {
       e.preventDefault();
       const form = e.target;
@@ -89,13 +90,13 @@ const Espace = (() => {
           cache: 'no-store',
           redirect: 'error',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...values, invitation }),
+          body: JSON.stringify({ ...values, invitation, assistance }),
         });
         const result = await res.json();
         if (!res.ok) throw Error(result.error || 'Connexion refusée.');
         form.reset();
         root.onsubmit = null;
-        client(root, result.value);
+        client(root, result.value, result.assistance);
       } catch (err) {
         form.elements.password.value = '';
         form.querySelector('[role=alert]').textContent = err.message;
@@ -112,7 +113,44 @@ const Espace = (() => {
       )
       .join('');
   }
-  function client(root, accountToken = '') {
+  function theme(root, data) {
+    const color = data.color;
+    const custom = data.relation && /^#[a-f0-9]{6}$/i.test(color);
+    if (!custom) {
+      if (root.classList?.contains('es-theme')) {
+        root.classList.remove('es-theme');
+        root.style.removeProperty('--es-color');
+        root.style.removeProperty('--es-on-color');
+      }
+      return;
+    }
+    root.classList.add('es-theme');
+    const [r, g, b] = color
+      .slice(1)
+      .match(/../g)
+      .map((pair) => {
+        const c = parseInt(pair, 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+    root.style.setProperty('--es-color', color);
+    root.style.setProperty('--es-on-color', 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff');
+  }
+  function maintenance(relation) {
+    if (!relation || relation.maintenance === undefined) return '';
+    const m = relation.maintenance;
+    const note =
+      m?.status === 'suggested'
+        ? 'Date conseillée dans le rapport. Le rendez-vous reste à fixer.'
+        : m?.status === 'pending'
+          ? 'Changement demandé. Cet horaire reste valable.'
+          : m?.status === 'declined'
+            ? 'Changement refusé. Cet horaire reste valable.'
+            : m?.status === 'approved' || m?.status === 'confirmed'
+              ? 'Rendez-vous confirmé'
+              : 'Rendez-vous prévu';
+    return `<aside class="es-next"><strong>Prochaine maintenance</strong>${m ? `<span>${when(m)}</span><small>${note}</small>` : '<small>Aucune date communiquée pour ce site.</small>'}</aside>`;
+  }
+  function client(root, accountToken = '', assistance = false) {
     let token = accountToken || location.hash.slice(1),
       selected = '';
     const named = !!accountToken;
@@ -120,7 +158,7 @@ const Espace = (() => {
     let data,
       until,
       watch,
-      tab = 'visits',
+      tab = assistance ? 'tickets' : 'visits',
       busy = false;
     function close(message) {
       if (named && token) send('leave').catch(() => {});
@@ -131,6 +169,7 @@ const Espace = (() => {
         message || 'Votre espace est fermé. Rouvrez votre lien personnel pour y accéder.',
       );
     }
+    if (!named && /^assistance-[a-f0-9-]{36}$/.test(token)) return login(root, '', token.slice(11));
     if (!named && (token === 'connexion' || /^activation-[a-zA-Z0-9_-]{43}$/.test(token)))
       return login(root, token === 'connexion' ? '' : token.slice(11));
     if (!/^[A-Za-z0-9_-]{43}$/.test(token))
@@ -170,7 +209,7 @@ const Espace = (() => {
       contracts: 'Contrats',
       documents: 'Documents',
       tickets: 'Assistance',
-      ...(named ? { preferences: 'Notifications' } : {}),
+      ...(named && !assistance ? { preferences: 'Notifications' } : {}),
     };
     function section() {
       if (tab === 'preferences')
@@ -192,7 +231,7 @@ const Espace = (() => {
                 j,
               ) => `<article>${visitText(j)}${(j.notice || []).map((a) => `<p>${join(eventLabels[a.kind], a.minutes ? a.minutes + ' min' : '', fr(a.at))}</p>`).join('')}
  ${j.answer?.status === 'pending' ? '<p>Votre horaire actuel reste valable jusqu’à la réponse du responsable.</p>' : ''}
- <div class="es-row">${!['confirmed', 'approved'].includes(j.answer?.status) ? button('confirm', 'Confirmer ce rendez-vous', j.id, true) : ''}${button('slots', 'Demander un autre horaire', j.id)}</div><div class="es-options" hidden></div></article>`,
+ <div class="es-row">${!['confirmed', 'approved'].includes(j.answer?.status) ? button('confirm', data.relation && j.answer?.status === 'pending' ? 'Annuler ma demande et garder cet horaire' : 'Confirmer ce rendez-vous', j.id, true) : ''}${button('slots', 'Demander un autre horaire', j.id)}</div><div class="es-options" hidden></div></article>`,
             ),
           ) || empty('Aucun rendez-vous à venir.')
         );
@@ -205,16 +244,19 @@ const Espace = (() => {
             ),
           ) || empty('Aucun contrat disponible.')
         );
-      if (tab === 'reports')
-        return (
-          lines(
-            data.reports.map(
-              (r) =>
-                `<article><strong>${join(r.type, date(r.date))}</strong><p class="es-text">${h(r.summary)}</p>${r.next ? `<p>Prochaine maintenance conseillée le ${date(r.next)}</p>` : ''}${button('pdf', 'Télécharger le rapport PDF', r.id)}
+      if (tab === 'reports') {
+        const reports = lines(
+          data.reports.map(
+            (r) =>
+              `<article><strong>${join(r.type, date(r.date), data.relation ? r.time : '')}</strong><p class="es-text">${h(r.summary)}</p>${r.next ? `<p>Prochaine maintenance conseillée le ${date(r.next)}</p>` : ''}${button('pdf', 'Télécharger le rapport PDF', r.id)}
  ${data.allowed && !r.feedback ? `<form data-feedback="${h(r.id)}"><label>Satisfaction<select name="score" required><option value="">Choisir…</option>${[1, 2, 3, 4, 5].map((x) => opt(x, x + '/5')).join('')}</select></label><label>Commentaire facultatif<textarea name="comment" maxlength="750"></textarea></label>${data.allowed.includes('support') ? '<label class="es-agree"><input type="checkbox" name="contact">Je souhaite être rappelé</label>' : ''}<button class="btn" type="submit">Envoyer mon avis</button></form>` : r.feedback === 'answered' ? button('withdraw', 'Retirer mon avis', r.id) : ''}</article>`,
-            ),
-          ) || empty('Aucun rapport disponible.')
+          ),
         );
+        if (!reports) return empty('Aucun rapport disponible.');
+        return data.relation
+          ? `<section class="es-history"><h3>Historique des interventions</h3>${reports}</section>`
+          : reports;
+      }
       if (tab === 'documents')
         return (
           shared(data) +
@@ -233,7 +275,14 @@ const Espace = (() => {
               ),
             ) || empty('Aucun devis, facture ou renouvellement partagé.'))
         );
-      return `<form id="es-sav"><h3>Demander une intervention</h3><label>Objet<input name="subject" required maxlength="120" placeholder="Défaut sur un détecteur"></label>
+      const quote = data.relation
+        ? `<details class="es-quote"><summary>Demander un devis</summary>
+      <form id="es-devis"><label>Objet du devis<input name="subject" required maxlength="100" placeholder="Ajouter un détecteur"></label>
+      <label>Votre projet<textarea name="detail" required rows="3" maxlength="3000" placeholder="Décrivez votre besoin, sans code d’accès."></textarea></label>
+      <small>Votre installateur répondra dans le suivi des demandes. Cet envoi ne vous engage pas.</small>
+      <button type="submit" class="btn primary">Envoyer la demande de devis</button></form></details>`
+        : '';
+      return `${quote}<form id="es-sav"><h3>Demander une intervention</h3><label>Objet<input name="subject" required maxlength="120" placeholder="Défaut sur un détecteur"></label>
  <label>Description<textarea name="detail" required rows="4" maxlength="3000" placeholder="Expliquez ce que vous avez constaté et depuis quand."></textarea></label>
  <label>Photos facultatives · 3 maximum<input type="file" name="photos" accept="image/*" multiple></label>
  <small>Évitez les visages, codes d’accès et numéros de carte. L’installateur recevra vos photos réduites. Pour une urgence, contactez-le directement.</small>
@@ -255,10 +304,12 @@ const Espace = (() => {
       const s = data.site;
       const welcome = data.welcome;
       if (welcome && /^#[a-f0-9]{6}$/i.test(welcome.color)) data.color = welcome.color;
+      theme(root, data);
       root.innerHTML = `<div class="es-head" ${/^#[a-f0-9]{6}$/i.test(data.color) ? 'style="border-color:' + data.color + ';border-bottom-width:3px"' : ''}><div class="es-shell"><strong>${data.logo ? '<img class="es-logo" alt="" src="data:image/jpeg;base64,' + h(data.logo) + '">' : ''}${h(data.company)}</strong><div class="es-row">${button('reload', 'Actualiser')}${button('close', 'Fermer')}</div></div></div>
  <main class="es-shell es-area"><div class="es-intro"><small>${h(welcome?.title || 'MON ESPACE CLIENT')}</small><h1>${h(s.name)}</h1>${welcome ? `<p>${h(welcome.message)}</p><p>${h(welcome.hours)}</p>` : ''}<p>${join(s.address, [s.zip, s.city].filter(Boolean).join(' '))}</p></div>
  ${data.welcome !== undefined ? '<p><a href="/confidentialite.html" target="_blank" rel="noopener noreferrer">Utilisation et durée de conservation des données</a></p>' : ''}
- ${data.scopes?.length ? `<label>Établissement<select id="pt-pick">${data.scopes.map((item) => opt(item.id, item.name, data.selected)).join('')}</select></label>` : ''}
+ ${data.scopes?.length && !assistance ? `<label>Établissement<select id="pt-pick">${data.scopes.map((item) => opt(item.id, item.name, item.id === data.selected)).join('')}</select></label>` : ''}
+ ${tab === 'visits' || tab === 'reports' ? maintenance(data.relation) : ''}
  <nav aria-label="Rubriques">${lines(
    Object.entries(sections)
      .filter(([id]) => visible(id))
@@ -307,7 +358,11 @@ const Espace = (() => {
       }
     }
     root.onchange = (e) => {
-      if (e.target.id !== 'pt-pick' || busy) return;
+      if (e.target.id !== 'pt-pick') return;
+      if (busy) {
+        e.target.value = selected;
+        return;
+      }
       const before = selected;
       selected = e.target.value;
       run(e.target, async () => {
@@ -315,6 +370,7 @@ const Espace = (() => {
           await refresh();
         } catch (err) {
           selected = before;
+          e.target.value = before;
           throw err;
         }
       });
@@ -367,7 +423,11 @@ const Espace = (() => {
             : empty('Aucun autre créneau disponible. Contactez votre installateur.');
           return;
         }
-        if (key === 'confirm' && confirm('Confirmer le rendez-vous du ' + when(j) + ' ?')) {
+        if (
+          key === 'confirm' &&
+          (data.relation || confirm('Confirmer le rendez-vous du ' + when(j) + ' ?'))
+        ) {
+          if (data.relation && j.answer?.status === 'pending') q.pendingAt = j.answer.at;
           await send('confirm', q);
           await refresh('Rendez-vous confirmé.');
         }
@@ -378,6 +438,10 @@ const Espace = (() => {
       const form = e.target,
         f = new FormData(form);
       run(form.querySelector('button'), async () => {
+        if (form.id === 'es-devis') {
+          await send('devis', { subject: f.get('subject'), detail: f.get('detail') });
+          return refresh('Demande de devis enregistrée. Retrouvez la réponse dans le suivi.');
+        }
         if (form.id === 'pt-pref') {
           await send('preferences', { enabled: f.getAll('enabled') });
           return refresh('Préférences enregistrées.');
