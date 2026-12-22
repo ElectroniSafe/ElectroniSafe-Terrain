@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://terrain.electronisafe.cloud/">Site</a> ·
   <a href="https://portail.electronisafe.cloud/terrain/essai">Essai gratuit</a> ·
-  <a href="https://youtu.be/_rHxN8TU9kA">Vidéo de présentation</a> ·
+  <a href="https://youtu.be/95tMn4Yhw1M">Vidéo des nouveautés 0.8</a> ·
   <a href="docs/videos/ElectroniSafe-Terrain-installation.mp4">Installation (vidéo)</a> ·
   <a href="#questions-fréquentes">FAQ</a> ·
   <a href="https://github.com/ElectroniSafe/ElectroniSafe-Terrain/discussions">Discussions</a>
@@ -23,8 +23,8 @@
 **ElectroniSafe Terrain est le logiciel de suivi des installations et des maintenances des installateurs d’alarme et de vidéosurveillance : de la tournée à la facture.** Le responsable organise depuis le bureau, chaque technicien retrouve sa journée sur son téléphone, et le client signe le rapport sur place. Logiciel libre (AGPL-3.0), conçu en France par [ElectroniSafe](https://electronisafe.cloud/).
 
 <p align="center">
-  <a href="https://youtu.be/_rHxN8TU9kA"><img alt="Regarder la présentation de la version 0.5 sur YouTube (2 min 41)" src="docs/videos/ElectroniSafe-Terrain-presentation.jpg" width="820"></a><br>
-  <sub>▶ Présentation de la version 0.5 (2 min 41) · images réelles du logiciel sur des données fictives</sub>
+  <a href="https://youtu.be/95tMn4Yhw1M"><img alt="Regarder les nouveautés de la version 0.8 sur YouTube (1 min 55)" src="docs/videos/ElectroniSafe-Terrain-nouveautes-08.jpg" width="820"></a><br>
+  <sub>▶ Nouveautés de la version 0.8 (1 min 55) · images réelles du logiciel sur des données fictives · <a href="https://youtu.be/_rHxN8TU9kA">présentation de la version 0.5</a></sub>
 </p>
 
 ## Ce que fait Terrain

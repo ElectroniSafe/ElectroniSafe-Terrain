@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://terrain.electronisafe.cloud/">Website</a> ·
   <a href="https://portail.electronisafe.cloud/terrain/essai">Free trial (in French)</a> ·
-  <a href="https://youtu.be/_rHxN8TU9kA">Video overview (in French)</a> ·
+  <a href="https://youtu.be/95tMn4Yhw1M">What’s new in 0.8 (video, in French)</a> ·
   <a href="docs/videos/ElectroniSafe-Terrain-installation.mp4">Installation video (in French)</a> ·
   <a href="#faq">FAQ</a> ·
   <a href="https://github.com/ElectroniSafe/ElectroniSafe-Terrain/discussions">Discussions</a>
@@ -25,8 +25,8 @@
 > **Terrain is available in French only**: the interface, the user guides, the videos and the free trial are in French, and there is no English interface yet. This page is an English summary; the screenshots show the French interface, and the detailed documentation in `docs/` is in French.
 
 <p align="center">
-  <a href="https://youtu.be/_rHxN8TU9kA"><img alt="Watch the version 0.5 overview on YouTube (2 min 41 s)" src="docs/videos/ElectroniSafe-Terrain-presentation.jpg" width="820"></a><br>
-  <sub>▶ Version 0.5 overview (2 min 41 s, in French) · real footage of the software with fictitious data</sub>
+  <a href="https://youtu.be/95tMn4Yhw1M"><img alt="Watch what’s new in version 0.8 on YouTube (1 min 55 s)" src="docs/videos/ElectroniSafe-Terrain-nouveautes-08.jpg" width="820"></a><br>
+  <sub>▶ What’s new in version 0.8 (1 min 55 s, in French) · real footage of the software with fictitious data · <a href="https://youtu.be/_rHxN8TU9kA">version 0.5 overview</a></sub>
 </p>
 
 ## What Terrain does
