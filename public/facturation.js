@@ -248,6 +248,7 @@ const Facturation = (() => {
       );
       sync();
     };
+    if (b.prefillVisit && db.simplicite && e.origin.value === origin) e.origin.onchange();
     lines.onchange = sync;
     f.onclick = (event) => {
       const key = event.target.closest('[data-bill]')?.dataset.bill;
@@ -527,5 +528,42 @@ ${!d.credit && !d.original ? button('credit', 'Établir un avoir', d.id) : ''}</
       lines: q.lines,
     });
   }
-  return { open, fromQuote };
+  async function fromJob(id) {
+    if (!admin || !db.simplicite?.modules.facturation) return;
+    const owner = db.me.id;
+    const state = await api('state');
+    const pending = (await request('bureau/factures')).find((x) => x.jobId === id);
+    if (!admin || db.me?.id !== owner) return;
+    const visit = byId('jobs', id);
+    const site = visit && byId('clients', visit.clientId);
+    if (
+      !pending ||
+      pending.conflict ||
+      pending.project ||
+      pending.pieces ||
+      !site ||
+      site.archivedOn ||
+      visit.formerOwner ||
+      visit.status !== 'done' ||
+      visit.clientId !== pending.clientId ||
+      state.bills.some(
+        (d) => !d.credit && (d.reference === 'visite/' + id || (!d.original && d.quotedVisit === id)),
+      )
+    )
+      throw Error('Vérifiez la visite et les pièces déjà émises avant de facturer.');
+    if (!state.seller) return issuer(state);
+    const q = state.quotes.find((d) => d.visitId === id);
+    if (q) return fromQuote(q.id);
+    if (pending.quote) throw Error('Vérifiez le devis lié à cette visite.');
+    const buyer = byId('customers', site.customerId);
+    const source = buyer?.address ? buyer : site;
+    create(state, {
+      clientId: site.id,
+      job: id,
+      prefillVisit: true,
+      delivery: visit.date,
+      address: [source.address, source.zip, source.city].filter(Boolean).join(' '),
+    });
+  }
+  return { open, fromQuote, fromJob };
 })();

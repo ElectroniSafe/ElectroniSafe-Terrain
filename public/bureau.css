@@ -1,0 +1,141 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.bu-home,
+.bu-stats,
+.bu-grid,
+.bu-sheet,
+.bu-item > div:first-child,
+.bu-order,
+.bu-model,
+.bu-margin[open] {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.bu-home,
+.bu-sheet {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.bu-home {
+  margin-bottom: 20px;
+  gap: 18px;
+}
+.bu-stats {
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+}
+.bu-stat,
+.bu-lane,
+.bu-job,
+.bu-margin {
+  display: block;
+  min-width: 0;
+  padding: 15px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  text-align: left;
+}
+.bu-stat > span,
+.bu-item strong,
+.bu-sheet h3 {
+  font-weight: 750;
+}
+.bu-stat > b {
+  font-size: 26px;
+  display: block;
+  margin: 4px 0;
+}
+.bu-stat small,
+.bu-sheet small {
+  display: block;
+  color: var(--sub);
+}
+.bu-stat:focus-visible,
+.bu-stat:hover,
+.bu-drop,
+.bu-job[draggable]:hover,
+.bu-job:focus-visible {
+  border-color: var(--mint);
+}
+.bu-item,
+.bu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.bu-item {
+  border-top: 1px solid var(--stroke);
+  padding-top: 12px;
+  justify-content: space-between;
+}
+.bu-item > div:first-child {
+  gap: 4px;
+}
+.bu-grid {
+  grid-template-columns: repeat(auto-fit, minmax(196px, 1fr));
+}
+.bu-lane > small {
+  margin-top: 10px;
+}
+.bu-job {
+  background: var(--raised);
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+}
+.bu-job[draggable] {
+  cursor: grab;
+}
+.bu-job[draggable]:active {
+  cursor: grabbing;
+}
+.bu-order,
+.bu-model {
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 98px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--stroke);
+}
+.bu-model {
+  grid-template-columns: minmax(0, 1fr) 98px auto;
+}
+.bu-actions .field,
+.bu-model .field,
+.bu-order .field,
+.bu-sheet .field,
+.bu-sheet .field select {
+  min-width: 0;
+  max-width: 100%;
+}
+.bu-sheet button,
+.bu-home .bu-actions button {
+  min-height: 42px;
+}
+.bu-sheet .bu-margin {
+  margin-bottom: 10px;
+}
+.bu-margin > p {
+  margin-top: 6px;
+}
+@media (max-width: 620px) {
+  .bu-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .bu-stat {
+    padding: 10px;
+  }
+  .bu-order,
+  .bu-model,
+  .bu-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bu-actions {
+    gap: 8px;
+  }
+  .bu-home .bu-actions .btn {
+    flex: auto;
+  }
+}
