@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 // Incrémenter à chaque publication de l’interface. Aucun fichier métier ne figure dans ces listes.
-const CACHE = 'terrain-interface-ext1-04';
+const CACHE = 'terrain-interface-ext1-05';
 const shell = [
   '/',
   '/index.html',
@@ -75,6 +75,13 @@ const shell = [
 ];
 // Mis en cache seulement si la page servie les référence (extensions, suite métier).
 const optional = [
+  '/simplicite.js',
+  '/proximite.js',
+  '/bureau.js',
+  '/journee.js',
+  '/simplicite.css',
+  '/bureau.css',
+  '/journee.css',
   '/portail.js',
   '/gouvernance.js',
   '/chantiers.js',

@@ -28,6 +28,7 @@ function createServer({
   demo = false,
   extensions = false,
   suite = false,
+  simplicite = false,
   publicOrigin = null,
   mailTransport = null,
   automation = null,
@@ -56,6 +57,8 @@ function createServer({
   const suspended = !!hosting?.suspended;
   const withExtensions = extensions === true || require('./lib/hebergement').extensions(hostingEnv);
   const withSuite = suite === true || require('./lib/hebergement').extensions(hostingEnv, 'TERRAIN_SUITE');
+  const withSimplicite =
+    simplicite === true || require('./lib/hebergement').extensions(hostingEnv, 'TERRAIN_SIMPLICITE');
   const database = store(filename, demo ? demoData : null);
   if (publicOrigin && !database.setting('company')) {
     database.db.close();
@@ -64,6 +67,7 @@ function createServer({
   if (withExtensions) {
     database.extensions = true;
     if (withSuite) database.suite = true;
+    if (withSuite && withSimplicite) database.simplicite = true;
     require('./lib/dossiers').init(database);
   }
   const auth = sessions(database.db, demo, !!publicOrigin, !!automation || !!hosting);
@@ -183,6 +187,23 @@ function createServer({
         ...(database.suite
           ? {
               portail: portail.route,
+              ...(database.simplicite
+                ? {
+                    simplicite: require('./lib/simplicite').service({
+                      database,
+                      signedIn,
+                      security,
+                      suspended,
+                    }),
+                    proximite: require('./lib/proximite').service({
+                      database,
+                      signedIn,
+                      security,
+                      suspended,
+                    }),
+                    bureau: require('./lib/bureau').service({ database, signedIn, security, suspended }),
+                  }
+                : {}),
               gouvernance: require('./lib/gouvernance').service({ database, signedIn, security, suspended }),
               chantiers: require('./lib/chantiers').service({ database, signedIn, security, suspended }),
               engagements: require('./lib/engagements').service({ database, signedIn, security, suspended }),
@@ -287,6 +308,7 @@ function createServer({
       ...view,
       ...(me && modules ? { extensions: true } : {}),
       ...(me && database.suite ? { suite: true } : {}),
+      ...(me && database.simplicite ? { simplicite: require('./lib/simplicite').view(database, me) } : {}),
       ...(me?.role === 'tech' && database.suite
         ? { procedureStamp: require('./lib/patrimoine').stamp(database, me) }
         : {}),
@@ -570,7 +592,7 @@ function createServer({
         if (/^\/aide\/(?:img\/)?responsable[-.]/.test(pathname))
           ensure(reader.role === 'admin', 403, 'Notice réservée au responsable.');
       }
-      return serveAsset(res, pathname, !!database.suite);
+      return serveAsset(res, pathname, !!database.suite, !!database.simplicite);
     }
     if (req.method === 'GET' && pathname === '/api/state') return json(res, await getState(req, res));
     if (req.method === 'GET' && /^\/api\/(clients|contracts|jobs|payments|planning)(\/|$)/.test(pathname)) {
@@ -688,6 +710,7 @@ function start() {
     publicOrigin,
     extensions: process.argv.includes('--extensions'),
     suite: process.argv.includes('--suite'),
+    simplicite: process.argv.includes('--simplicite'),
   });
   server.listen(port, host, () => {
     const url = publicOrigin?.origin || 'http://' + (host === '::1' ? '[::1]' : host) + ':' + port;

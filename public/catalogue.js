@@ -90,7 +90,20 @@ const Catalogue = (() => {
   }
   function identity(o) {
     return (
-      select('kind', 'Famille', families.map((k) => option(k, k, o.kind)).join('')) +
+      select(
+        'kind',
+        'Famille',
+        families
+          .filter(
+            (k) =>
+              !db.simplicite ||
+              k === o.kind ||
+              k === 'Autre' ||
+              (k === 'Alarme' ? db.simplicite.modules.alarmes : db.simplicite.modules.video),
+          )
+          .map((k) => option(k, k, o.kind))
+          .join(''),
+      ) +
       field(
         'name',
         'Équipement',

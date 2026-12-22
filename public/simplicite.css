@@ -1,0 +1,183 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.simple-box,
+.simple-form,
+.simple-near {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.simple-box {
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  background: var(--raised);
+  padding: 16px;
+  margin-block: 8px;
+  gap: 8px;
+}
+.simple-strip,
+.simple-sort > div,
+.simple-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.simple-strip {
+  margin: 8px 0 16px;
+}
+.simple-sort > div {
+  border-bottom: 1px solid var(--stroke);
+  padding: 8px 0;
+}
+.simple-check {
+  flex: 1;
+  min-width: 115px;
+  color: var(--ink);
+  font-weight: 650;
+}
+.simple-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.simple-grid:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 14px;
+}
+.simple-grid[hidden] {
+  display: none;
+}
+.simple-form select,
+.simple-form input:not([type='checkbox']) {
+  width: 100%;
+  margin-top: 5px;
+}
+.simple-form label {
+  min-width: 0;
+}
+.simple-near .btn,
+.simple-form .btn {
+  min-height: 42px;
+  white-space: normal;
+  height: auto;
+}
+:root[data-mode='clair'] {
+  color-scheme: light;
+  --bg: #f4f7fb;
+  --nav: #fff;
+  --card: #fff;
+  --raised: #edf3fa;
+  --stroke: #ced8e5;
+  --ink: #15293e;
+  --sub: #495e74;
+  --mint: #00694f;
+  --accent: #007659;
+  --deep: #d7f6eb;
+}
+[data-mode='clair'] .btn.primary {
+  background: #007656;
+  color: #fff;
+}
+[data-mode='clair'] .btn:not(.primary):not(.danger),
+[data-mode='clair'] .navlink,
+[data-mode='clair'] input,
+[data-mode='clair'] select,
+[data-mode='clair'] textarea,
+[data-mode='clair'] header,
+[data-mode='clair'] .bottomnav,
+[data-mode='clair'] dialog,
+[data-mode='clair'] .dialogHead {
+  background: var(--card);
+  color: var(--ink);
+}
+[data-mode='clair'] .navlink.chosen,
+[data-mode='clair'] .navlink:hover,
+[data-mode='clair'] .btn:not(.primary):hover {
+  background: var(--deep);
+  color: var(--mint);
+}
+[data-mode='clair'] .badge {
+  color: var(--ink);
+}
+[data-mode='clair'] .badge.green {
+  background: #d7f6eb;
+  color: #00503d;
+}
+[data-mode='clair'] .badge.amber {
+  background: #fff0d6;
+  color: #623700;
+}
+[data-mode='clair'] .badge.blue {
+  background: #dcecff;
+  color: #164982;
+}
+[data-mode='clair'] .badge.red {
+  background: #ffe5ea;
+  color: #94182d;
+}
+[data-mode='clair'] .days button,
+[data-mode='clair'] .rt-head,
+[data-mode='clair'] .rt-service,
+[data-mode='clair'] .rt-count,
+[data-mode='clair'] .row:hover,
+[data-mode='clair'] .stat:hover,
+[data-mode='clair'] .outil:hover,
+[data-mode='clair'] .search,
+[data-mode='clair'] .demo,
+[data-mode='clair'] .days span,
+[data-mode='clair'] .counter {
+  background: var(--raised);
+  border-color: var(--stroke);
+  color: var(--ink);
+}
+[data-mode='clair'] .days .selected,
+[data-mode='clair'] .days button:hover,
+[data-mode='clair'] .rt-service {
+  background: var(--deep);
+  border-color: var(--accent);
+}
+[data-mode='clair'] .days .selected span {
+  background: var(--mint);
+  color: white;
+}
+[data-mode='clair'] .field > span,
+[data-mode='clair'] .statlabel,
+[data-mode='clair'] .person,
+[data-mode='clair'] .ib,
+[data-mode='clair'] .info small.mobile-worker,
+[data-mode='clair'] .rt-leg,
+[data-mode='clair'] .bell,
+[data-mode='clair'] .search kbd,
+[data-mode='clair'] .navlink svg,
+[data-mode='clair'] nav h4,
+[data-mode='clair'] .demo svg,
+[data-mode='clair'] .bottomnav button {
+  color: var(--sub);
+}
+[data-mode='clair'] .link:hover,
+[data-mode='clair'] .bottomnav button.on,
+[data-mode='clair'] .navlink.chosen svg {
+  color: var(--mint);
+}
+[data-mode='clair'] .rt-leg.warning {
+  color: #7a4300;
+}
+[data-mode='clair'] .simple-near p {
+  color: var(--sub);
+}
+[data-mode='clair'] .bottomnav {
+  box-shadow: 0 -4px 14px #2030470d;
+}
+[data-mode] .bottomnav button {
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+  min-width: 0;
+}
+[data-mode] .simple-sort button {
+  min-width: 42px;
+}
+[data-mode] .simple-check input {
+  flex-shrink: 0;
+}

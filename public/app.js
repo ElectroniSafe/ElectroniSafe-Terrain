@@ -98,6 +98,10 @@ function can(name) {
   return admin || value === true || value === 'tous';
 }
 function allowedPage(key) {
+  if (db?.simplicite) {
+    if (key === 'contracts' && !db.simplicite.modules.contrats) return false;
+    if (key === 'home' && !admin) return !db.suspended && !db.simplicite.prefs.classic;
+  }
   if (admin) return true;
   if (['home', 'users'].includes(key)) return false;
   const grant = {
@@ -325,18 +329,31 @@ function warnings(all = false) {
 }
 function render() {
   if (!db.me) return login();
-  if (!page || !allowedPage(page)) page = admin ? 'home' : 'planning';
+  if (db.simplicite) Simplicite.theme();
+  else document.documentElement.removeAttribute('data-mode');
+  if (!page || !allowedPage(page)) page = allowedPage('home') ? 'home' : 'planning';
   const nav = (keys) =>
     keys
       .filter((k) => allowedPage(k))
-      .map((k) => btn('page:' + k, pages[k][1], pages[k][0], 'navlink' + (page === k ? ' chosen' : '')))
+      .map((k) =>
+        btn(
+          'page:' + k,
+          db.simplicite ? Simplicite.label(k) : pages[k][1],
+          pages[k][0],
+          'navlink' + (page === k ? ' chosen' : ''),
+        ),
+      )
       .join('');
   const who = db.me;
   app.innerHTML = `
  <aside>
  ${wordmark()}
- <nav><h4>Activité</h4>${nav(['home', 'planning', 'jobs', 'reports'])}
- <h4>Gestion</h4>${nav(['clients', 'equipment', 'catalog', 'consumption', 'contracts', 'users'])}${btn('outils', 'Outils métier', 'box', 'navlink')}</nav>
+ <nav>${
+   db.simplicite
+     ? Simplicite.nav(nav)
+     : `<h4>Activité</h4>${nav(['home', 'planning', 'jobs', 'reports'])}
+ <h4>Gestion</h4>${nav(['clients', 'equipment', 'catalog', 'consumption', 'contracts', 'users'])}${btn('outils', 'Outils métier', 'box', 'navlink')}`
+ }</nav>
  <div class="sidefoot">
  ${db.demo ? act('profile', `${icon('repeat-2', 17)} Mode démo ${icon('chevrons-up-down', 14)}`, 'demo', 'Changer de profil en démonstration') : ''}
  ${btn('settings', 'Paramètres', 'settings-2', 'navlink')}
@@ -354,12 +371,15 @@ function render() {
  </header>
  ${Conservation.banner()}
  <main></main>
- <div class="bottomnav">${[
-   ['planning', 'calendar-days', 'Planning'],
-   ['jobs', 'clipboard-list', 'Interventions'],
-   ['clients', 'users', 'Clients'],
-   ['more', 'menu', 'Plus'],
- ]
+ <div class="bottomnav">${(db.simplicite
+   ? Simplicite.mobile()
+   : [
+       ['planning', 'calendar-days', 'Planning'],
+       ['jobs', 'clipboard-list', 'Interventions'],
+       ['clients', 'users', 'Clients'],
+       ['more', 'menu', 'Plus'],
+     ]
+ )
    .map(([k, i, t]) => btn(k === 'more' ? k : 'page:' + k, t, i, k === page ? 'on' : ''))
    .join('')}</div>
  </div>`;
@@ -373,7 +393,11 @@ const newJob = () =>
 function paint() {
   $('main').innerHTML =
     page === 'home'
-      ? dashboard()
+      ? db.simplicite && !db.simplicite.prefs.classic && !db.suspended
+        ? admin
+          ? Bureau.render()
+          : Journee.render()
+        : dashboard()
       : page === 'planning'
         ? planning()
         : page === 'catalog'
@@ -393,7 +417,8 @@ function paint() {
     );
   if (page === 'catalog') Catalogue.bind();
   if (page === 'consumption') Consommation.bind();
-  if (page === 'home') positionPins();
+  if (db.simplicite) Simplicite.afterPaint();
+  if (page === 'home' && (!db.simplicite || db.simplicite.prefs.classic || db.suspended)) positionPins();
   if (page === 'planning') Tournees.mount();
 }
 function stats() {
@@ -820,6 +845,7 @@ function search() {
   searchResults('');
 }
 function searchResults(q) {
+  if (db.simplicite) return Simplicite.search(q);
   $('#quick').innerHTML =
     ['clients', 'equipment', 'contracts', 'jobs', 'users']
       .filter((k) => allowedPage(k))
@@ -855,6 +881,7 @@ function settings() {
   show(
     'Paramètres',
     `<div class="contact">${icon('building-2')}<b>${esc(db.company)}</b></div>${admin ? btn('edit:users:' + db.me.id, 'Modifier mon accès', 'user') + ' ' + btn('page:users', 'Gérer l’équipe', 'users') : btn('profile', 'Mon profil', 'user')}${admin ? planSummary() + Abonnement.settings() : ''}
+ ${db.simplicite ? Simplicite.settings() : ''}
  <h3>Accès et sécurité</h3>${terrainSecurity.buttons()}${admin ? Droits.settings() : ''}${Conservation.settings()}${ExportEntreprise.settings()}${Licence.settings()}${TerrainMobile.menu()}
  <p>Stockage · ${db.encrypted ? 'Base et fichiers photo chiffrés' : 'Base non chiffrée'}${db.hosted ? ' · Terrain Pro Hébergé' : ''}</p>${admin ? `<p id="extensions-state">Outils métier · ${db.extensions ? 'Activés sur ce serveur' : 'Désactivés sur ce serveur. Les dossiers déjà saisis restent conservés'}. Réglage de l’hébergeur ou de l’administrateur du serveur.</p>` : ''}
  <h3>Affichage</h3><p>Les rendez-vous sont saisis en heure locale. Les alertes signalent les contrats à renouveler sous 30 jours, les piles et batteries de 2 ans ou plus et les remplacements à vérifier. Les seuils de consommation se règlent sur les équipements. Vérifiez la durée recommandée par le fabricant.</p>
@@ -892,6 +919,8 @@ function help() {
 }
 async function action(key) {
   const [a, k, id, c] = key.split(':');
+  if (db?.simplicite && a === 'simple') return Simplicite.action(k, id);
+  if (db?.simplicite && a === 'proximite') return Proximite.open();
   if (a === 'droits' && admin) return Droits.action(k, id);
   if (a === 'export-entreprise' && admin) return ExportEntreprise.open();
   if (a === 'licence' && admin) return Licence.action(k);
@@ -922,7 +951,10 @@ async function action(key) {
     case 'more':
       show(
         'Menu',
-        Object.entries(pages)
+        (db.simplicite
+          ? Simplicite.ordered().map((p) => [p, [pages[p][0], Simplicite.label(p)]])
+          : Object.entries(pages)
+        )
           .filter(([p]) => allowedPage(p))
           .map(([p, [i, t]]) => btn('page:' + p, t, i, 'navlink'))
           .join('') +
@@ -954,7 +986,7 @@ async function action(key) {
     case 'switch':
       await request('demo', { id: k });
       await load();
-      navigate(admin ? 'home' : 'planning');
+      navigate(allowedPage('home') ? 'home' : 'planning');
       break;
     case 'password':
       updatePassword();
@@ -1083,7 +1115,16 @@ async function refresh() {
     await window.TerrainMobile?.refresh?.(fresh);
     if (ending || db?.me !== previous) return;
     if (!db.demo && fresh.me?.id !== previous.id) return await endSession();
-    if (!admin && JSON.stringify(previous.rights) !== JSON.stringify(fresh.me?.rights)) {
+    if (
+      (!admin && JSON.stringify(previous.rights) !== JSON.stringify(fresh.me?.rights)) ||
+      (db.simplicite?.proximite !== fresh.simplicite?.proximite &&
+        (!modal.open || !!modal.querySelector('.simple-near'))) ||
+      !!db.simplicite !== !!fresh.simplicite
+    ) {
+      if (!!db.simplicite !== !!fresh.simplicite) {
+        location.reload();
+        return;
+      }
       $('dialog.signature[open]')?.close();
       hide();
       db = fresh;
@@ -1100,7 +1141,7 @@ async function refresh() {
         const changedUser = fresh.me?.id !== db.me?.id;
         db = fresh;
         admin = db.me?.role === 'admin';
-        if (changedUser) navigate(admin ? 'home' : 'planning');
+        if (changedUser) navigate(allowedPage('home') ? 'home' : 'planning');
         else render();
       }
     }
