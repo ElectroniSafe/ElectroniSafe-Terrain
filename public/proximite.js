@@ -21,9 +21,12 @@ const Proximite = (() => {
       const queue = rows
         .map((d, i) => {
           const j = admin && byId('jobs', d.jobId);
-          return `<section class="simple-box"><b>${admin ? join(byId('users', d.userId)?.name, j && customer(j)?.name, j && customer(j)?.phone, j?.duration && dur(j.duration)) : 'En attente du responsable'}</b><p>Début prévu à ${esc(d.time)} · réponse avant ${esc(deadline(d.until))}</p><div class="simple-strip">${admin ? button('accepter:' + i, 'Accepter', true) + button('refuser:' + i, 'Refuser') : button('annuler:' + i, 'Annuler ma demande')}</div></section>`;
+          if (d.expired)
+            return `<section class="simple-box" role="status"><b>Demande expirée sans réponse</b><p>Le responsable n’a pas validé le créneau de ${esc(d.time)} avant ${esc(deadline(d.until))}. La visite n’est pas à votre planning.</p><div class="simple-strip">${button('annuler:' + i, 'Retirer ce message')}</div></section>`;
+          return `<section class="simple-box"><b>${admin ? join(byId('users', d.userId)?.name, j && customer(j)?.name, j && customer(j)?.phone, j?.duration && dur(j.duration)) : 'En attente du responsable'}</b><p>Début prévu à ${esc(d.time)} · réponse avant ${esc(deadline(d.until))}${admin ? ' · l’heure d’arrivée sera recalculée à la validation' : ''}</p><div class="simple-strip">${admin ? button('accepter:' + i, 'Accepter', true) + button('refuser:' + i, 'Refuser') : button('annuler:' + i, 'Annuler ma demande')}</div></section>`;
         })
         .join('');
+      const waiting = rows.some((d) => !d.expired);
       const search = `<p>Partez d’une visite terminée aujourd’hui ou saisissez une commune. Aucun suivi GPS. Aucune adresse de départ enregistrée.</p>
 <form class="simple-form">${current.length ? `<label>Départ<select name="from">${current.map((j) => option(j.id, join(j.time, customer(j)?.name))).join('')}${option('', 'Autre commune')}</select></label>` : ''}
 <div data-place class="simple-grid">${field('city', 'Commune française', '', 'text', 'maxlength="100"')}${field('zip', 'Code postal (facultatif)', '', 'text', 'inputmode="numeric" maxlength="5"')}</div>
@@ -32,7 +35,7 @@ const Proximite = (() => {
 ${submit('Chercher autour de moi', 'search')}</form><div role="status" data-results></div>`;
       show(
         'Maintenances à proximité',
-        `<div class="simple-near">${queue || (admin ? '<p>Aucune demande en attente.</p>' : search)}<div class="simple-strip">${button('actualiser', 'Actualiser')}${admin ? btn('simple:acces', 'Gérer les accès', 'settings-2') : ''}</div>${errorBox}</div>`,
+        `<div class="simple-near">${admin ? queue || '<p>Aucune demande en attente.</p>' : queue + (waiting ? '' : search)}<div class="simple-strip">${button('actualiser', 'Actualiser')}${admin ? btn('simple:acces', 'Gérer les accès', 'settings-2') : ''}</div>${errorBox}</div>`,
       );
       const root = modal.querySelector('.simple-near'),
         f = root.querySelector('form');

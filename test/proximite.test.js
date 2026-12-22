@@ -7,13 +7,19 @@ const { store } = require('../lib/store');
 const { ledger, view } = require('../lib/simplicite');
 const { records } = require('../lib/dossiers');
 const date = '2030-04-02';
+// Fuseau de l'entreprise explicite : les essais ne dépendent pas du fuseau de la machine.
+process.env.TERRAIN_TZ = 'Europe/Paris';
 function fixture(t) {
-  let at = new Date(date + 'T09:00:00').getTime();
+  let at = Date.parse(date + 'T09:00:00+02:00');
   const s = store(':memory:');
   t.after(() => s.db.close());
   s.suite = s.extensions = s.simplicite = true;
   for (const id of ['direction', 'un', 'deux'])
     s.insert('users', { role: id === 'direction' ? 'admin' : 'tech', active: true, name: id }, id);
+  // Techniciens qui voient tous les sites : seule cette portée autorise la prise directe.
+  const rights = require('../lib/droits').config(s);
+  rights.assignments = { un: { profile: 'chef', overrides: {} }, deux: { profile: 'chef', overrides: {} } };
+  s.set('droits.v1', JSON.stringify(rights));
   s.insert('customers', { name: 'Compte de test' }, 'client');
   for (const [id, city] of [
     ['ici', 'Chambéry'],
@@ -287,7 +293,69 @@ test('Même en mode direct, le technicien peut demander confirmation et une dema
   await grant();
   const { id } = await call('un', 'choisir', { ref: (await search()).rows[0].ref, requestApproval: true });
   assert.ok(id);
-  advance(6);
+  advance(21);
   assert.equal((await call('direction', 'export', undefined, true)).demande.length, 0);
   await assert.rejects(call('direction', 'accepter', { id, version: 1, confirm: true }), code(409));
+});
+test('Le responsable a jusqu’au début du créneau pour valider, l’arrivée est recalculée et le technicien voit l’expiration', async (t) => {
+  const { s, grant, choose, search, call, advance } = fixture(t);
+  await grant('un', 'proposer');
+  const first = await choose('un', (await search()).rows[0].ref, false);
+  // Début proposé à 09:20 heure de Paris : la demande vit jusque-là, et non plus 5 minutes.
+  assert.equal(first.until, Date.parse(date + 'T09:20:00+02:00'));
+  advance(10);
+  const [row] = (await call('direction', 'demandes')).rows;
+  assert.equal(row.id, first.id);
+  await call('direction', 'accepter', { id: row.id, version: row.version, confirm: true });
+  // Accord à 09:10 : 10 min pour partir et 10 min d'aller, arrivée 09:30 au lieu de 09:20.
+  assert.deepEqual([s.get('jobs', 'attente').userId, s.get('jobs', 'attente').time], ['un', '09:30']);
+  s.update('jobs', 'attente', { ...s.get('jobs', 'attente'), userId: null, time: '15:00' });
+  const second = await choose('un', (await search()).rows[0].ref, false);
+  advance(30);
+  assert.equal((await call('direction', 'demandes')).rows.length, 0);
+  const [mine] = (await call('un', 'demandes')).rows;
+  assert.deepEqual([mine.id, mine.expired], [second.id, true]);
+  await assert.rejects(
+    call('direction', 'accepter', { id: second.id, version: 1, confirm: true }),
+    code(409),
+  );
+  await call('un', 'annuler', { id: second.id, version: 1 });
+  assert.equal((await call('un', 'demandes')).rows.length, 0);
+});
+test('Horaires calculés dans le fuseau de l’entreprise, pas dans celui du serveur', () => {
+  const { zoned, instant } = require('../lib/proximite');
+  assert.deepEqual(zoned(Date.parse('2030-01-15T07:45:00Z')), { date: '2030-01-15', minutes: 8 * 60 + 45 });
+  assert.deepEqual(zoned(Date.parse('2030-04-02T22:30:00Z')), { date: '2030-04-03', minutes: 30 });
+  assert.equal(instant('2030-01-15', '08:30'), Date.parse('2030-01-15T07:30:00Z'));
+  assert.equal(instant('2030-07-01', '08:30'), Date.parse('2030-07-01T06:30:00Z'));
+  process.env.TERRAIN_TZ = 'Zone/Inconnue';
+  assert.deepEqual(zoned(Date.parse('2030-01-15T07:45:00Z')).minutes, 8 * 60 + 45);
+  process.env.TERRAIN_TZ = 'Europe/Paris';
+});
+test('Sans le droit de voir tous les sites, la prise directe devient une proposition à valider', async (t) => {
+  const { s, grant, choose, search, call } = fixture(t);
+  const rights = require('../lib/droits').config(s);
+  rights.assignments.un = { profile: 'technicien', overrides: {} };
+  s.set('droits.v1', JSON.stringify(rights));
+  await grant('un', 'prendre');
+  assert.equal(view(s, s.get('users', 'un')).proximite, 'proposer');
+  const answer = await choose('un', (await search()).rows[0].ref);
+  assert.equal(answer.pending, true);
+  assert.equal(s.get('jobs', 'attente').userId, null);
+  assert.equal((await call('direction', 'demandes')).rows.length, 1);
+});
+test('Le responsable ne retire que les réglages d’un compte technicien existant', async (t) => {
+  const { s, call } = fixture(t);
+  ledger(s).insert('vue', { userId: 'direction', theme: 'clair' }, { days: 180 });
+  await assert.rejects(call('direction', 'retirer', { userId: 'direction' }, true), code(400));
+  await assert.rejects(call('direction', 'retirer', { userId: 'inconnu' }, true), code(400));
+  assert.equal(ledger(s).list('vue').length, 1);
+  ledger(s).insert('vue', { userId: 'un', theme: 'clair' }, { days: 180 });
+  assert.equal((await call('direction', 'retirer', { userId: 'un' }, true)).id ?? 'un', 'un');
+  assert.deepEqual(
+    ledger(s)
+      .list('vue')
+      .map((x) => x.userId),
+    ['direction'],
+  );
 });

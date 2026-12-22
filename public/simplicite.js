@@ -222,7 +222,7 @@ const Simplicite = (() => {
 <h3>2 · Affiner les rubriques visibles</h3><div class="simple-grid">${Object.entries(names)
         .map(([k, t]) => check(k, t, state.modules[k]))
         .join('')}</div>
-<h3>3 · Vérifier avant validation</h3><p id="simple-summary" role="status"></p><p>Les dossiers existants restent consultables. Le réglage de l’entreprise est valable 365 jours. Chaque technicien personnalise ensuite ses raccourcis.</p>${state.version ? actionBtn('initialiser', 'Réinitialiser les rubriques') : ''}`,
+<h3>3 · Vérifier avant validation</h3><p id="simple-summary" role="status"></p><p>Les dossiers existants restent consultables par le responsable. Le réglage de l’entreprise reste en place jusqu’à sa modification ou sa réinitialisation. Le portail client est éteint tant que vous ne l’avez pas coché. Chaque technicien personnalise ensuite ses raccourcis.</p>${state.version ? actionBtn('initialiser', 'Réinitialiser les rubriques') : ''}`,
       'Appliquer à l’équipe',
       (b) =>
         send('agence', {
@@ -256,7 +256,7 @@ const Simplicite = (() => {
       );
     const f = form(
       'Accès aux visites proches',
-      `<p>Chaque technicien commence sans accès. Une proposition doit être validée par le responsable sous cinq minutes. En prise directe, le technicien doit avoir l’accord du client.</p>
+      `<p>Chaque technicien commence sans accès. Une proposition reste à valider jusqu’au début du créneau proposé, 24 heures au plus ; l’heure d’arrivée est recalculée à la validation. En prise directe, le technicien doit avoir l’accord du client. Sans le droit de voir tous les sites, la prise directe devient une proposition à valider.</p>
 <label>Technicien<select name="userId">${techs.map((u) => option(u.id, u.name)).join('')}</select></label>
 <label>Autorisation<select name="mode">${option('non', 'Désactivée') + option('proposer', 'Proposer au responsable') + option('prendre', 'Prendre après accord du client')}</select></label>
 <p id="simple-expiry"></p>

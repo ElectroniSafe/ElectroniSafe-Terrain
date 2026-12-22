@@ -99,7 +99,8 @@ function can(name) {
 }
 function allowedPage(key) {
   if (db?.simplicite) {
-    if (key === 'contracts' && !db.simplicite.modules.contrats) return false;
+    // Rubrique masquée pour l’équipe ; le responsable garde l’accès aux contrats existants.
+    if (key === 'contracts' && !db.simplicite.modules.contrats && !admin) return false;
     if (key === 'home' && !admin) return !db.suspended && !db.simplicite.prefs.classic;
   }
   if (admin) return true;

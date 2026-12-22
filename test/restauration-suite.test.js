@@ -175,7 +175,7 @@ function prepareSource(file, day) {
     const trash = put('simplicite', 'corbeille', { date: day, time: '09:00', duration: 30 }, 7);
     const access = options.insert('acces', { userId, mode: 'proposer', advance: 0 }, { days: 7 });
     const prefs = options.insert('vue', { userId, theme: 'clair' }, { days: 180 });
-    const company = options.insert('agence', { modules: { portail: true } }, { days: 365 });
+    require('../lib/simplicite').setCompany(s, { portail: true, facturation: false });
     const template = records(s, 'bureau').insert(
       'modele',
       { name: 'Modèle fictif', lines: [{ id: catalogId, version: 1, qty: 1 }] },
@@ -183,7 +183,7 @@ function prepareSource(file, day) {
     );
     const label = put('relation', 'etiquette', {}, 365);
     const transient = [pending, option, signal, request],
-      permanent = [document, incident, chantier, cycle, company, template, label];
+      permanent = [document, incident, chantier, cycle, template, label];
     return {
       photos,
       expected: fingerprint(s.db),
@@ -289,6 +289,9 @@ function simulate(file, day, source) {
     assert.ok(!present(source.prefs));
     at(365);
     assert.ok(source.permanent.every((id) => !present(id)));
+    // Le réglage de l'entreprise est restauré et ne disparaît pas avec la purge.
+    assert.equal(require('../lib/simplicite').settings(s).modules.portail, true);
+    assert.equal(require('../lib/simplicite').settings(s).modules.facturation, false);
     assert.equal(dashboard().history[0].day, now);
     assert.equal(dashboard().history[0].ok, true);
     assertPhoto(s, file, recent);

@@ -27,6 +27,7 @@ async function server(t, app) {
 }
 test('Palier 0.8 fermé même sur une 0.7 complète, y compris les ressources et variantes de casse', async (t) => {
   for (const hostingEnv of [
+    {},
     { TERRAIN_EXTENSIONS: '1', TERRAIN_SUITE: '1' },
     { TERRAIN_SIMPLICITE: '1' },
     { TERRAIN_SIMPLICITE: '1', TERRAIN_SUITE: '1' },
@@ -39,6 +40,7 @@ test('Palier 0.8 fermé même sur une 0.7 complète, y compris les ressources et
       'simplicite.js',
       'Proximite.js',
       'journee.css',
+      'journee.js',
       'bureau.js',
       'api/bureau/state',
       'api/simplicite/reglages',
@@ -54,6 +56,8 @@ test('Activation explicite, cache séparé, session exigée', async (t) => {
   for (const key of ['bureau/state', 'simplicite/reglages', 'proximite/demandes'])
     await call('/api/' + key, undefined, 401);
   assert.match(await call('/'), /proximite\.js/);
+  // Témoin : la même ressource est servie quand les trois interrupteurs sont allumés.
+  assert.match(await call('/journee.js'), /const Journee/);
   assert.match(await call('/sw.js'), /-suite-simple'/);
   assert.throws(
     () => createServer({ filename: ':memory:', hostingEnv: { TERRAIN_SIMPLICITE: 'oui' } }),
@@ -125,7 +129,7 @@ test('La purge fonctionne même après extinction des options et hors effacement
   r.insert('acces', { userId: 'un', mode: 'prendre' }, { days: 5 });
   r.insert('demande', { userId: 'un', until: now.getTime() - 1 }, { days: 1 });
   r.insert('corbeille', { notes: 'Fictif' }, { days: 7 });
-  r.insert('agence', { modules: {} }, { days: 365 });
+  require('../lib/simplicite').setCompany(s, { portail: true, facturation: false });
   const count = () =>
     s.db.prepare("SELECT count(*) n FROM extension_records WHERE domain='simplicite'").get().n;
   s.set('retention.policy', JSON.stringify({ ...require('../lib/conservation').defaults, automatic: false }));
@@ -139,14 +143,18 @@ test('La purge fonctionne même après extinction des options et hors effacement
   t.after(service.stop);
   for (const [days, expected] of [
     [0, 4],
-    [5, 3],
-    [7, 2],
-    [180, 1],
-    [365, 0],
+    [5, 2],
+    [7, 1],
+    [180, 0],
+    [3650, 0],
   ]) {
     offset = days;
     service.run();
     assert.equal(count(), expected);
   }
+  // Le réglage de l'entreprise n'expire jamais : une rubrique éteinte ne se rallume pas seule.
+  const kept = require('../lib/simplicite').settings(s).modules;
+  assert.equal(kept.facturation, false);
+  assert.equal(kept.portail, true);
   assert.equal(view(s, { id: 'un', role: 'tech' }).prefs.version, 0);
 });

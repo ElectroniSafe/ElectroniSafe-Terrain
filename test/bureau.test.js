@@ -97,9 +97,7 @@ test('Bureau réservé au responsable actif, options et session relues au moment
     status: 403,
   });
   assert.equal((await call('modeles')).length, 0);
-  records(s, 'simplicite').insert('agence', {
-    modules: { stocks: false, facturation: false, alarmes: false },
-  });
+  require('../lib/simplicite').setCompany(s, { stocks: false, facturation: false, alarmes: false });
   assert.deepEqual(await call('state'), {});
   for (const k of ['commandes', 'factures', 'marges']) await assert.rejects(call(k), { status: 403 });
   await assert.rejects(call('commande', {}), { status: 403 });
@@ -189,7 +187,7 @@ test('Marge par client multisite non chiffrée tant que les coûts manquent', as
   );
   const [after] = await call('marges');
   assert.deepEqual([after.parts, after.work, after.travel, after.invoicedMargin], [500, 2000, 1500, -4000]);
-  records(s, 'simplicite').insert('agence', { modules: { statistiques: false } });
+  require('../lib/simplicite').setCompany(s, { statistiques: false });
   await assert.rejects(call('marges'), { status: 403 });
 });
 

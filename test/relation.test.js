@@ -16,6 +16,7 @@ function setup(t) {
   }));
   t.after(() => s.db.close());
   s.extensions = s.suite = s.simplicite = true;
+  require('../lib/simplicite').setCompany(s, { portail: true });
   const customerId = s.insert('customers', { name: 'Compte fictif' });
   const site = (name, id = customerId) =>
     s.insert('clients', { customerId: id, name, city: 'Ville fictive' });
@@ -87,7 +88,15 @@ function setup(t) {
     const result = await send('portail/etiquette', { clientId, previous, revoke });
     return result.labels.find((l) => l.clientId === clientId);
   }
-  return { s, a, b, c, send, job, open, info, label, log, advance: (n) => (now += n) };
+  // Étiquette refusée après de bons identifiants : session normale, refus tracé, aucun 403 distinct.
+  async function refused(login, assistance) {
+    const result = await send('portail/connexion', { ...login, assistance });
+    assert.equal(result.etiquette, 'fermee');
+    assert.equal(result.assistance, undefined);
+    assert.ok(log.some(([, event]) => event === 'client-connexion-etiquette-refusee'));
+    return result;
+  }
+  return { s, a, b, c, send, job, open, info, label, log, refused, advance: (n) => (now += n) };
 }
 test('Relation · aucun nouvel accès par défaut, désactivation du module à la requête suivante', async (t) => {
   const { s, a, open, label, send } = setup(t);
@@ -100,16 +109,25 @@ test('Relation · aucun nouvel accès par défaut, désactivation du module à l
   s.simplicite = true;
   const { id } = await label();
   const { value } = await send('portail/connexion', { ...login, assistance: id });
-  records(s, 'simplicite').insert('agence', { modules: { portail: false } });
+  require('../lib/simplicite').setCompany(s, { portail: false });
   await assert.rejects(send('espace/client/view', {}, value, a), { status: 403 });
-  await assert.rejects(send('portail/connexion', { ...login, assistance: id }), { status: 403 });
+  // Interrupteur éteint : le champ assistance est ignoré, comme en 0.7 (pas d'oracle de mot de passe).
+  const ignored = await send('portail/connexion', { ...login, assistance: id });
+  assert.equal(ignored.assistance, undefined);
+  assert.equal(ignored.etiquette, undefined);
+  await assert.rejects(
+    send('portail/connexion', { ...login, password: 'mauvais-mot-de-passe', assistance: id }),
+    {
+      status: 401,
+    },
+  );
   const normal = await send('portail/connexion', login);
   assert.equal((await send('espace/client/view', {}, normal.value, a)).relation, undefined);
   await assert.rejects(send('espace/client/devis', {}, normal.value, a), { status: 404 });
 });
 
 test('Relation · QR sans session, restriction à l’assistance du site, rotation et retrait immédiat', async (t) => {
-  const { a, b, c, info, open, label, send, job, log } = setup(t);
+  const { a, b, c, info, open, label, send, job, log, refused } = setup(t);
   await assert.rejects(label(), { status: 409 });
   const { id, login } = await open();
   await send('portail/grant', { ...info, accountId: id, clientId: b });
@@ -123,7 +141,7 @@ test('Relation · QR sans session, restriction à l’assistance du site, rotati
   assert.deepEqual(Object.keys(code).sort(), ['clientId', 'expires', 'id', 'version']);
   assert.ok(log.some(([user, event]) => user.id === 'u0' && event === 'etiquette-assistance-creation'));
   const other = await label(c);
-  await assert.rejects(send('portail/connexion', { ...login, assistance: other.id }), { status: 403 });
+  await refused(login, other.id);
   await assert.rejects(send('espace/client/view', {}, code.id, b), { status: 403 });
   const access = () => send('portail/connexion', { ...login, assistance: code.id });
   const { value } = await access();
@@ -145,13 +163,15 @@ test('Relation · QR sans session, restriction à l’assistance du site, rotati
   const changed = await label(b, code.id);
   assert.notEqual(changed.id, code.id);
   await assert.rejects(get('view'), { status: 403 });
-  await assert.rejects(access(), { status: 403 });
+  await refused(login, code.id);
   assert.equal(await label(b, changed.id, true), undefined);
-  await assert.rejects(send('portail/connexion', { ...login, assistance: changed.id }), { status: 403 });
+  const fallback = await refused(login, changed.id);
+  // La session de repli ne donne que les accès ordinaires du compte.
+  assert.equal((await send('espace/client/view', {}, fallback.value, b)).relation.assistance, false);
 });
 
 test('Relation · aucun QR, devis ou échange après retrait du droit Assistance', async (t) => {
-  const { a, open, label, send, info } = setup(t);
+  const { a, open, label, send, info, refused } = setup(t);
   const { id, login, customer } = await open();
   const code = await label();
   const grant = (await send('portail/state')).grants[0];
@@ -162,7 +182,7 @@ test('Relation · aucun QR, devis ou échange après retrait du droit Assistance
     accountId: id,
     rights: ['reports'],
   });
-  await assert.rejects(send('portail/connexion', { ...login, assistance: code.id }), { status: 403 });
+  await refused(login, code.id);
   await assert.rejects(customer('devis'), { status: 403 });
   await assert.rejects(customer('sav'), { status: 403 });
 });
@@ -291,4 +311,15 @@ test('Relation · export, périmètre de sauvegarde, purge à échéance et effa
   s.update('clients', a, { ...s.get('clients', a), customerId: s.get('clients', c).customerId });
   assert.deepEqual(records(s, 'relation').list('etiquette'), []);
   assert.equal(s.db.prepare('SELECT count(*) n FROM espace_requests').get().n, 0);
+});
+
+test('Relation · prochaine maintenance tirée du dernier rapport qui porte une date conseillée', async (t) => {
+  const { open, job } = setup(t);
+  const { customer } = await open();
+  const base = { status: 'done', snapshot: { client: { name: 'A' } }, summary: 'Rapport fictif' };
+  const advised = plus(today(), 0, 120);
+  job({ ...base, date: plus(today(), 0, -20), next: advised });
+  job({ ...base, date: plus(today(), 0, -5), type: 'Dépannage', next: plus(today(), 0, 400) });
+  job({ ...base, date: today(), next: '' });
+  assert.deepEqual((await customer('view')).relation.maintenance, { date: advised, status: 'suggested' });
 });

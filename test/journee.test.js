@@ -6,6 +6,10 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
 const script = new vm.Script(readFileSync(join(__dirname, '../public/journee.js'), 'utf8') + '\nJournee;');
+// Le vrai échappement de l'application, extrait de public/app.js, et non une doublure.
+const appSource = readFileSync(join(__dirname, '../public/app.js'), 'utf8');
+const escSource = /^const esc = \(s\) =>[\s\S]*?\n {2}\);$/m.exec(appSource)[0];
+const realEsc = vm.runInNewContext(escSource + '\nesc;');
 const date = '2030-01-02';
 function visit(id, extra = {}) {
   return { id, date, time: '09:00', clientId: 's', userId: 't', status: 'planned', duration: 30, ...extra };
@@ -20,10 +24,7 @@ function fixture(jobs = []) {
     jobs,
     simplicite: { modules: { stocks: true } },
   };
-  const esc = (s) =>
-    String(s || '')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
+  const esc = realEsc;
   const ctx = {
     db,
     Event,
@@ -100,10 +101,14 @@ test('Reprise même le lendemain, chronomètre en cours prioritaire, retrait imm
 });
 test('Consignes séparées, échappées, absentes si non transmises', () => {
   const { ui } = fixture();
-  const text = ui.notices({ notes: 'Échelle <b>stationnement</b>' }, { notes: 'Chien <img>' });
+  const text = ui.notices(
+    { notes: 'Échelle <b>stationnement</b> & "code" l\'entrée' },
+    { notes: 'Chien <img src=x onerror="alert(1)">' },
+  );
   assert.match(text, /Échelle &lt;b&gt;/);
-  assert.match(text, /Chien &lt;img&gt;/);
-  assert.doesNotMatch(text, /<img>|<b>/);
+  assert.match(text, /&amp; &quot;code&quot; l&#39;entrée/);
+  assert.match(text, /Chien &lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
+  assert.doesNotMatch(text, /<img|<b>|"code"|onerror="/);
   assert.equal(ui.notices({}, {}), '');
 });
 test('Aucun bouton de proximité ni de tournée sans autorisation, stocks masqués sans requête', () => {

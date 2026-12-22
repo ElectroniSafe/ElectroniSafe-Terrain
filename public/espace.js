@@ -96,7 +96,14 @@ const Espace = (() => {
         if (!res.ok) throw Error(result.error || 'Connexion refusée.');
         form.reset();
         root.onsubmit = null;
-        client(root, result.value, result.assistance);
+        client(
+          root,
+          result.value,
+          result.assistance,
+          result.etiquette === 'fermee'
+            ? 'Ce code QR n’est plus valable. Vous êtes connecté à votre espace habituel ; prévenez votre installateur.'
+            : '',
+        );
       } catch (err) {
         form.elements.password.value = '';
         form.querySelector('[role=alert]').textContent = err.message;
@@ -150,7 +157,7 @@ const Espace = (() => {
               : 'Rendez-vous prévu';
     return `<aside class="es-next"><strong>Prochaine maintenance</strong>${m ? `<span>${when(m)}</span><small>${note}</small>` : '<small>Aucune date communiquée pour ce site.</small>'}</aside>`;
   }
-  function client(root, accountToken = '', assistance = false) {
+  function client(root, accountToken = '', assistance = false, notice = '') {
     let token = accountToken || location.hash.slice(1),
       selected = '';
     const named = !!accountToken;
@@ -306,7 +313,7 @@ const Espace = (() => {
       if (welcome && /^#[a-f0-9]{6}$/i.test(welcome.color)) data.color = welcome.color;
       theme(root, data);
       root.innerHTML = `<div class="es-head" ${/^#[a-f0-9]{6}$/i.test(data.color) ? 'style="border-color:' + data.color + ';border-bottom-width:3px"' : ''}><div class="es-shell"><strong>${data.logo ? '<img class="es-logo" alt="" src="data:image/jpeg;base64,' + h(data.logo) + '">' : ''}${h(data.company)}</strong><div class="es-row">${button('reload', 'Actualiser')}${button('close', 'Fermer')}</div></div></div>
- <main class="es-shell es-area"><div class="es-intro"><small>${h(welcome?.title || 'MON ESPACE CLIENT')}</small><h1>${h(s.name)}</h1>${welcome ? `<p>${h(welcome.message)}</p><p>${h(welcome.hours)}</p>` : ''}<p>${join(s.address, [s.zip, s.city].filter(Boolean).join(' '))}</p></div>
+ <main class="es-shell es-area">${notice ? `<p class="es-notice" role="status">${h(notice)}</p>` : ''}<div class="es-intro"><small>${h(welcome?.title || 'MON ESPACE CLIENT')}</small><h1>${h(s.name)}</h1>${welcome ? `<p>${h(welcome.message)}</p><p>${h(welcome.hours)}</p>` : ''}<p>${join(s.address, [s.zip, s.city].filter(Boolean).join(' '))}</p></div>
  ${data.welcome !== undefined ? '<p><a href="/confidentialite.html" target="_blank" rel="noopener noreferrer">Utilisation et durée de conservation des données</a></p>' : ''}
  ${data.scopes?.length && !assistance ? `<label>Établissement<select id="pt-pick">${data.scopes.map((item) => opt(item.id, item.name, item.id === data.selected)).join('')}</select></label>` : ''}
  ${tab === 'visits' || tab === 'reports' ? maintenance(data.relation) : ''}

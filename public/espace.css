@@ -54,6 +54,13 @@
 .es-intro {
   padding: 24px 0 10px;
 }
+.es-notice {
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--raised);
+}
 .es-intro h1 {
   font-size: clamp(24px, 5vw, 36px);
   line-height: 1.2;

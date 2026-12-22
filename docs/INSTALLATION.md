@@ -70,6 +70,8 @@ Les outils métier de la 0.6 (pilotage, carnet du parc, commerce, logistique, ac
 
 La suite métier de la 0.7 demande en plus `$env:TERRAIN_SUITE = "1"`, comme l’option `--suite`. Sans `TERRAIN_EXTENSIONS=1`, elle reste fermée. Mêmes règles de valeur : absente, vide ou à `0`, elle est désactivée ; toute autre valeur que `1` bloque le démarrage. Voir [Suite métier](SUITE.md).
 
+L’espace personnalisable de la 0.8 (Ma journée, bureau, portail QR, proximité) demande en plus `$env:TERRAIN_SIMPLICITE = "1"`, avec les deux options précédentes. Mêmes règles de valeur. Voir [Espace personnalisable](SIMPLICITE.md). Les horaires de la recherche à proximité utilisent le fuseau `TERRAIN_TZ` (nom IANA, `Europe/Paris` par défaut) ; un nom inconnu retombe sur `Europe/Paris`.
+
 3. Placer un proxy HTTPS devant le port local 4317. Garder le port applicatif inaccessible depuis Internet. Le proxy doit préserver Host, Origin et les cookies sécurisés. Installé sur la même machine, il doit aussi écrire l’adresse du visiteur dans `X-Forwarded-For`, ce que Caddy fait par défaut. Les limites de tentatives de connexion par adresse en dépendent. Exemple de configuration [Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) à adapter au domaine et au réseau.
 
 ```text
