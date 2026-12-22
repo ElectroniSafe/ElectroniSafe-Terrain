@@ -113,6 +113,8 @@ Pour revenir à la version précédente :
 2. Avec l’**ancienne** version, restaurer la sauvegarde d’avant la mise à jour dans un dossier neuf : `node donnees.js restaurer "D:\Coffre\avant-mise-a-jour-2026-12-20.sqlite" "D:\Coffre\retour-arriere"`.
 3. Définir `TERRAIN_DATA_DIR` sur ce dossier et relancer l’ancienne version. Les saisies faites depuis la mise à jour ne sont pas reprises : les relever dans la nouvelle base, isolée, puis les ressaisir. Réappliquer les effacements intervenus entre-temps.
 
+De la 0.6 à la 0.7 : la 0.7 n’ajoute aucune table. Avec ou sans la suite métier, la base garde le schéma de la 0.6 et ses nouveaux dossiers vont dans `extension_records`. La 0.6 peut donc rouvrir une base ouverte par la 0.7. Les dossiers de la suite y restent alors en base, sans écran, et la purge de la 0.6 les efface à leur échéance enregistrée. La sauvegarde préalable reste obligatoire.
+
 Ne jamais rouvrir avec l’ancienne version la base déjà ouverte par la nouvelle. Une version antérieure à celle-ci n’a aucun moyen de lire ces tables : la sauvegarde préalable est alors la seule voie. À partir de cette version, si aucune sauvegarde préalable n’existe, l’option `--tables-inconnues` est acceptée pour `sauvegarder`, `restaurer`, `chiffrer` et `externaliser`. Elle affiche alors la liste des tables inconnues, les recopie telles quelles et vérifie leur empreinte ligne par ligne, sans en connaître le contenu : elles peuvent contenir des accès temporaires ou des données personnelles qu’une version récente aurait écartées. Protéger la copie en conséquence. L’option est refusée pour `exporter` et `purger`, qui pourraient oublier des données du site placées dans ces tables.
 
 ## Extraire un site

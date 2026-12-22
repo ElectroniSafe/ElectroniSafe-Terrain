@@ -58,6 +58,18 @@ A **customer portal** per site, opened with a time-limited link: appointments to
 
 <p align="center"><img alt="Customer portal on a phone: appointments and reports" src="docs/images/espace-client-en.png" width="560"></p>
 
+## New in version 0.7
+
+Version 0.7 adds a **business suite that is turned off by default**: without activation, Terrain behaves like 0.6, with the same database, screens and routes. To turn it on, set both `TERRAIN_EXTENSIONS=1` and `TERRAIN_SUITE=1`, or start `node server.js --extensions --suite`. To try it on fictitious in-memory data, run `node scripts/essai.js --suite`; entries are lost when the process stops. Full guide (French): [Business suite](docs/SUITE.md).
+
+- **Customer relations**: named per-site customer accounts, request threads, appointment proposals, departure or delay notices, feedback on reports.
+- **[Studies and projects](docs/CHANTIERS.md)**: from prospect to survey, sizing, tiered quote, phased project, tests and handover with snag clearance.
+- **[Contracts and organisation](docs/ENGAGEMENTS.md)**: framework contracts, call-outs and support with deadlines, qualifications, on-call duty, replacements, staged invoicing and payment reminders prepared without sending.
+- **[Equipment and workshop](docs/PATRIMOINE.md)**: technical file, procedures, depots, loans, repairs, inventories and recalled batches.
+- **Handovers and controls**: visit handover, access review, tracking of data subject requests, purge summary, import and duplicate checks.
+
+Each record has its own retention period and is deleted automatically: see the [register of business tools](docs/REGISTRE-EXTENSIONS.md). No employee location tracking.
+
 ## New in version 0.6
 
 Version 0.6 adds business tools that are **turned off by default**: without activation, Terrain behaves like 0.5. To turn them on, start `node server.js --extensions` or set `TERRAIN_EXTENSIONS=1` in the service environment. To try them on fictitious in-memory data, run `node scripts/essai.js` (or **Essai-06.cmd** on Windows); entries are lost when the process stops. Guides are in French.
@@ -142,6 +154,9 @@ In the self-hosted version, SMS invitations and reminders work with a provider y
 
 **Does Terrain replace accounting software?**
 No. It produces PDF invoices and credit notes and tracks payments. Accounting and regulated electronic invoice transmission are not included.
+
+**How do I upgrade from 0.6 to 0.7?**
+Make a backup with 0.6 **before** installing 0.7. Version 0.7 adds no table and, without `TERRAIN_SUITE`, keeps the 0.6 database. See [Updating and rolling back](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière) (French).
 
 **How do I upgrade from 0.5 to 0.6?**
 Make a backup with 0.5 **before** installing 0.6. Without turning on the business tools, the database stays as in 0.5. See [Updating and rolling back](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière) (French).

@@ -2,6 +2,35 @@
 
 Les versions 0.1 à 0.3 regroupent les évolutions du pilote privé. La version 0.4.0 est la première version publique.
 
+## 0.7.0 — décembre 2026
+
+### Avant de mettre à jour
+
+- Faire une sauvegarde avec la version 0.6 **avant** d’installer la 0.7. La 0.7 n’ajoute aucune table : la suite métier enregistre ses dossiers dans la table `extension_records` de la 0.6. Sans `TERRAIN_SUITE`, l’interface, les routes et la base restent celles de la 0.6. Voir [Mettre à jour et revenir en arrière](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière).
+
+### Ajouté
+
+- [Suite métier](docs/SUITE.md), désactivée par défaut. Elle demande les deux options `TERRAIN_EXTENSIONS=1` et `TERRAIN_SUITE=1`, ou `--extensions --suite`. Toute autre valeur que 0 ou 1 bloque le démarrage. Sans elle, ses fichiers ne sont ni servis, ni chargés, ni mis en cache sur les téléphones. Pour l’essayer sur des données fictives en mémoire : `node scripts/essai.js --suite`.
+- **Relation client** : accès nominatifs par site, avec rubriques et date limite choisies par le responsable, fil de discussion des demandes, propositions d’horaires qui gardent l’intervenant affecté, annonce de départ ou de retard, préférences d’avis du portail, évaluation d’un rapport et demande de rappel avec le droit Assistance.
+- [Études et chantiers](docs/CHANTIERS.md) : prospects, études et implantation, dimensionnement du stockage et des liaisons, chiffrage par niveaux, chantier par phases, contributions de l’équipe, registre d’essais, réception et levée des réserves.
+- [Contrats et organisation](docs/ENGAGEMENTS.md) : cadres de contrat, dépannage et assistance avec échéances, habilitations et permanences, remplacements, contrôle des départs, facturation par étapes, acomptes, relances préparées sans envoi et rapprochement d’un relevé de virements.
+- [Parc et atelier](docs/PATRIMOINE.md) : dossier technique par site, procédures, dépôts, prêts, réparations, inventaires, traçabilité et retrait des lots rappelés.
+- **Passations et contrôles** : transmission d’une visite entre techniciens, revue des droits et des accès, suivi des demandes d’exercice des droits, bilan des purges, contrôle des imports et des doublons.
+- Tournée hors ligne avec la suite : brouillon chiffré sur le téléphone, comparaison avec le serveur avant synchronisation, procédures et plans chiffrés disponibles 24 heures au maximum.
+
+### Modifié
+
+- L’export d’un site par `node donnees.js exporter` comprend les comptes nominatifs du portail de son titulaire, sans secret d’authentification ni compte d’un autre client.
+- Les notices du responsable, du technicien et les questions fréquentes présentent la suite métier et son activation. Le README et le guide d’installation indiquent comment l’activer.
+
+### Protection des données
+
+- Chaque dossier de la suite porte sa durée de conservation et s’efface automatiquement, même désactivée. Les durées figurent dans le [registre des outils métier](docs/REGISTRE-EXTENSIONS.md) et dans chaque guide.
+- Prospects : extrait personnel et effacement par le responsable. Un refus de relance est gardé sous forme d’empreinte salée du courriel ou du téléphone, avec sa date, 1 095 jours, pour être respecté après la purge.
+- Demandes d’exercice des droits : échéance d’un mois, prolongeable une fois de deux mois sur motif, alerte du responsable, aucune purge d’une demande ouverte, aucun justificatif d’identité conservé.
+- Une tournée préparée avec la suite expire après 30 jours, brouillons non transmis compris. Synchroniser chaque jour.
+- Aucune géolocalisation des salariés, aucun nouveau prestataire.
+
 ## 0.6.0 — décembre 2026
 
 ### Avant de mettre à jour

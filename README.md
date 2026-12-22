@@ -54,6 +54,18 @@ Un **espace client** par site, ouvert par un lien temporaire : rendez-vous à co
 
 <p align="center"><img alt="Espace client sur téléphone : rendez-vous et rapports" src="docs/images/espace-client.png" width="560"></p>
 
+## Nouveau dans la version 0.7
+
+La 0.7 ajoute une **suite métier désactivée par défaut** : sans activation, Terrain se comporte comme la 0.6, avec la même base, les mêmes écrans et les mêmes routes. Pour l’ouvrir, il faut les deux options `TERRAIN_EXTENSIONS=1` et `TERRAIN_SUITE=1`, ou `node server.js --extensions --suite`. Pour l’essayer sur des données fictives en mémoire, lancer `node scripts/essai.js --suite` : les saisies disparaissent à la fermeture. Guide complet : [Suite métier](docs/SUITE.md).
+
+- **Relation client** : accès nominatifs par site pour les clients, fil des demandes, propositions d’horaires, annonce de départ ou de retard, avis sur les rapports.
+- **[Études et chantiers](docs/CHANTIERS.md)** : du prospect à l’étude, au dimensionnement, au devis par niveaux, au chantier par phases, aux essais et à la réception avec levée des réserves.
+- **[Contrats et organisation](docs/ENGAGEMENTS.md)** : contrats cadres, dépannage et assistance avec échéances, habilitations, permanences, remplacements, facturation par étapes et relances préparées sans envoi.
+- **[Parc et atelier](docs/PATRIMOINE.md)** : dossier technique, procédures, dépôts, prêts, réparations, inventaires et lots rappelés.
+- **Passations et contrôles** : transmission d’une visite, revue des accès, suivi des demandes de droits des personnes, bilan des purges, contrôle des imports et des doublons.
+
+Chaque dossier a sa durée de conservation et s’efface automatiquement : voir le [registre des outils métier](docs/REGISTRE-EXTENSIONS.md). Aucune géolocalisation des salariés.
+
 ## Nouveau dans la version 0.6
 
 La 0.6 ajoute des outils métier **désactivés par défaut** : sans activation, Terrain se comporte comme la 0.5. Pour les ouvrir, lancer `node server.js --extensions` ou définir `TERRAIN_EXTENSIONS=1` dans l’environnement du service. Pour les essayer sur des données fictives en mémoire, lancer `node scripts/essai.js` (ou **Essai-06.cmd** sous Windows) : les saisies disparaissent à la fermeture.
@@ -138,6 +150,9 @@ Dans la version libre, les invitations et rappels par SMS fonctionnent avec un p
 
 **Terrain remplace-t-il un logiciel de comptabilité ?**
 Non. Il produit des factures et des avoirs en PDF et suit les règlements. La comptabilité et les transmissions électroniques réglementées ne sont pas incluses.
+
+**Comment passer de la version 0.6 à la 0.7 ?**
+Faire une sauvegarde avec la 0.6 **avant** d’installer la 0.7. La 0.7 n’ajoute aucune table et, sans `TERRAIN_SUITE`, garde la base de la 0.6. Voir [Mettre à jour et revenir en arrière](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière).
 
 **Comment passer de la version 0.5 à la 0.6 ?**
 Faire une sauvegarde avec la 0.5 **avant** d’installer la 0.6. Sans activation des outils métier, la base reste celle de la 0.5. Voir [Mettre à jour et revenir en arrière](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière).
