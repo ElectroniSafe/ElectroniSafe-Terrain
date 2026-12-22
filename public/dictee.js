@@ -19,14 +19,15 @@ const Dictee = (() => {
     if (engine.processLocally !== true) return null;
     return engine;
   }
-  function bind(input) {
+  let active;
+  function bind(input, normal = 'Dicter la conclusion') {
     if (!input) return;
+    const guided = typeof db !== 'undefined' && !!db?.simplicite;
     const line = document.createElement('div');
     line.className = 'metier-bar';
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'btn slim';
-    const normal = 'Dicter la conclusion';
     button.textContent = normal;
     const note = document.createElement('small');
     note.setAttribute('role', 'status');
@@ -35,12 +36,19 @@ const Dictee = (() => {
     const dialog = input.closest('dialog');
     let running;
     const abort = () => {
-      if (running) running.abort();
+      if (!running) return;
+      if (!guided) return running.abort();
+      const engine = running;
+      // Un moteur arrêté en arrière-plan peut ne jamais notifier la fin.
+      done();
+      note.textContent = 'Dictée interrompue.';
+      engine.abort();
     };
     const watch = new MutationObserver(() => {
       if (!input.isConnected) abort();
     });
     function done() {
+      if (active === running) active = null;
       running = null;
       watch.disconnect();
       button.textContent = normal;
@@ -60,8 +68,13 @@ const Dictee = (() => {
             'Dictée locale française indisponible sur cet appareil. La saisie au clavier reste possible.';
           return;
         }
-        if (!input.isConnected || !dialog?.open) return;
+        if (!input.isConnected || !dialog?.open || (guided && document.hidden)) return;
+        if (guided && active) {
+          note.textContent = 'Terminez d’abord la dictée en cours.';
+          return;
+        }
         running = engine;
+        if (guided) active = engine;
         watch.observe(dialog, { childList: true, subtree: true });
         dialog.addEventListener('close', abort);
         document.addEventListener('visibilitychange', abort);
@@ -74,6 +87,10 @@ const Dictee = (() => {
           }
         };
         engine.onerror = () => {
+          if (guided) {
+            if (running !== engine) return;
+            done();
+          }
           note.textContent = 'Dictée interrompue ou microphone indisponible.';
         };
         engine.onresult = (e) => {
@@ -90,7 +107,9 @@ const Dictee = (() => {
           }
           input.value = text;
           input.dispatchEvent(new Event('input', { bubbles: true }));
-          note.textContent = 'Texte ajouté. Relisez la conclusion avant de signer.';
+          note.textContent = guided
+            ? 'Texte ajouté. Relisez la saisie avant de signer.'
+            : 'Texte ajouté. Relisez la conclusion avant de signer.';
         };
         engine.start();
       } catch {

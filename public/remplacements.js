@@ -50,7 +50,7 @@ const Remplacements = (() => {
       ${groups.map((c) => `<div class="repl-total"><span>${labels[c.kind]} · ${esc(c.ref)}</span><strong>× ${c.qty}</strong></div>`).join('')}
     </section>`;
   }
-  function heading(equipment, lines) {
+  function heading(equipment, lines, grouped = false) {
     if (!equipment.length) return '';
     const pending = new Set(lines.filter((l) => l.replacement).map((l) => l.equipmentId));
     const boxes = kinds
@@ -58,7 +58,7 @@ const Remplacements = (() => {
         const n = equipment.filter((e) => !pending.has(e.id) && e.power?.some((p) => p.kind === kind)).length;
         if (!n) return '';
         return `<label class="checkbox"><input type="checkbox" data-bulk="${kind}">
-        Toutes les ${kind}s · ${many(n, 'équipement')}</label>`;
+        Toutes les ${kind}s${grouped ? ' remplacées' : ''} · ${many(n, 'équipement')}</label>`;
       })
       .join('');
     return `<section class="repl-head">
@@ -185,7 +185,7 @@ const Remplacements = (() => {
     }
     return { records, incomplete };
   }
-  function bind(root) {
+  function bind(root, grouped = false) {
     const live = root?.querySelector('[data-repl-live]');
     if (!live) return;
     const groups = [...root.querySelectorAll('[data-bulk]')].map((control) => ({
@@ -218,9 +218,29 @@ const Remplacements = (() => {
         ? 'Renseignez les lignes à compléter.'
         : counts(totals(lines)) || 'Aucun remplacement saisi';
     }
-    root.addEventListener('input', ({ target }) => {
+    root.addEventListener('input', (event) => {
+      const { target } = event;
       const group = groups.find((g) => g.control === target);
       if (group) {
+        if (grouped) {
+          const changed = group.targets.filter((r) => check(r).checked !== target.checked);
+          const action = target.checked
+            ? 'Confirmer le remplacement'
+            : 'Annuler la déclaration de remplacement';
+          const question =
+            action +
+            ' des ' +
+            target.dataset.bulk +
+            's sur ' +
+            many(changed.length, 'ligne') +
+            ' ? Vérifiez ensuite les quantités et les références.';
+          if (!confirm(question)) {
+            // La sélection a été annulée, le formulaire n’a pas changé.
+            event.stopPropagation();
+            refresh();
+            return;
+          }
+        }
         const touched = new Set();
         for (const r of group.targets) {
           check(r).checked = target.checked;

@@ -37,7 +37,7 @@ function mission(id) {
     `<div class="jobtop">${status(j)}<b>${format(j.date)} · ${j.time}</b><span>${dur(j.duration)}</span></div>
  <div class="site"><h2>${esc(c.name)}</h2><p>${esc(fullAddress(c))}</p><p>${esc(c.contact)}</p>${directions(c)}</div>
  <div class="jobtop">${avatar(worker(j))}<b>${esc(worker(j)?.name)}</b><span>${j.contractId ? 'Sous contrat' : 'À la demande'}</span>${admin || (can('creer_modifier_rendez_vous') && j.status === 'planned') ? ib('reschedule:' + id, 'pencil', 'Modifier le rendez-vous') : ''}</div>
- ${j.notes || c.notes ? `<div class="note preserve">${esc([c.notes, j.notes].filter(Boolean).join('\n'))}</div>` : ''}
+ ${db.simplicite ? Journee.notices(c, j) : j.notes || c.notes ? `<div class="note preserve">${esc([c.notes, j.notes].filter(Boolean).join('\n'))}</div>` : ''}
  ${Bibliotheque.reader()}
  ${
    j.status === 'planned'
@@ -48,7 +48,7 @@ function mission(id) {
        }`
      : `${Temps.timer(j)}<form id="work"><div class="panelHead"><h3>Travaux par équipement</h3>${can('ajouter_materiel_en_visite') ? btn('install', 'Ajouter', 'plus', 'link') : ''}</div>
  <p>Ne photographiez que le matériel, sans visage, écran ni code d’accès. Les photos seront jointes au rapport.</p>
- <div id="lines">${Remplacements.heading(forSite('equipment', j.clientId), j.lines)}${
+ <div id="lines">${Remplacements.heading(forSite('equipment', j.clientId), j.lines, !!db.simplicite)}${
    forSite('equipment', j.clientId)
      .map((e) => lineForm(e))
      .join('') || empty('Ajoutez un équipement pour détailler les travaux.')
@@ -69,10 +69,11 @@ function mission(id) {
   Bibliotheque.bindReader(modal);
   if (j.status === 'active') {
     Temps.bind(j);
-    Remplacements.bind($('#lines'));
+    Remplacements.bind($('#lines'), !!db.simplicite);
     Controles.bind($('#lines'), forSite('equipment', j.clientId), draft.lines, db.controls);
     onSubmit($('#work'), async () => saveWork(true));
     Dictee.bind($('#work [name=summary]'));
+    if (db.simplicite) Journee.bindMission($('#work'), j);
     for (const input of $$('#work input[type=file]')) input.onchange = () => addPhotos(input);
   }
 }
@@ -136,6 +137,7 @@ async function addPhotos(input) {
       line.photos.push(src);
       Controles.photos($('#work'), line, Number(input.dataset.checkIndex));
       $('#photos-' + id).innerHTML = previews(line);
+      if (db.simplicite) Journee.compare($('#photos-' + id));
       editing = true;
     }
   } catch (e) {
@@ -234,6 +236,7 @@ function report(j) {
     null,
     'wide',
   );
+  if (db.simplicite) for (const list of modal.querySelectorAll('.reportLine .proof')) Journee.compare(list);
   if (snap.brand) Marque.decorate(modal.querySelector('.report'), j);
   if (linked) $('#linked-sav').onclick = () => void Controles.open(j.id);
   if (db.extensions) Parc.bindReceipt(j);
@@ -286,6 +289,7 @@ async function missionAction(a, k, id) {
       const l = lineFor(k);
       l.photos.splice(Number(id), 1);
       $('#photos-' + k).innerHTML = previews(l);
+      if (db.simplicite) Journee.compare($('#photos-' + k));
       editing = true;
       break;
     }
