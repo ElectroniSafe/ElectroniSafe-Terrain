@@ -54,6 +54,16 @@ Un **espace client** par site, ouvert par un lien temporaire : rendez-vous à co
 
 <p align="center"><img alt="Espace client sur téléphone : rendez-vous et rapports" src="docs/images/espace-client.png" width="560"></p>
 
+## Nouveau dans la version 0.8
+
+La 0.8 ajoute un **espace personnalisable désactivé par défaut** : sans activation, Terrain se comporte comme la 0.7, avec la même base, les mêmes écrans et les mêmes routes. Pour l’ouvrir, il faut les trois options `TERRAIN_EXTENSIONS=1`, `TERRAIN_SUITE=1` et `TERRAIN_SIMPLICITE=1`, ou `node server.js --extensions --suite --simplicite`. Pour l’essayer sur des données fictives en mémoire, lancer `node scripts/essai.js --simplicite`. Guide complet : [Espace personnalisable](docs/SIMPLICITE.md).
+
+- **Ma journée** pour le technicien : visites du jour, reprise, consignes, chargement du matin, intervention guidée, dictée locale et comparaison de photos. Voir [Ma journée](docs/JOURNEE.md).
+- **Bureau du responsable** : compteurs du jour, répartition des visites, factures et commandes à préparer, modèles d’installation, rentabilité par client. Voir [Bureau](docs/BUREAU.md).
+- **Espace client sur téléphone** : étiquette QR d’assistance par site, avec connexion nominative, confirmation du rendez-vous et demande de devis. Voir [Espace client](docs/RELATION.md).
+- **Maintenances à proximité** : une maintenance due qui tient dans le temps libre du technicien, sans GPS, proposée au responsable ou prise après accord du client.
+- **Personnalisation** : menus Essentiel, Équipe ou Complet, favoris, ordre des pages et thème clair ou sombre.
+
 ## Nouveau dans la version 0.7
 
 La 0.7 ajoute une **suite métier désactivée par défaut** : sans activation, Terrain se comporte comme la 0.6, avec la même base, les mêmes écrans et les mêmes routes. Pour l’ouvrir, il faut les deux options `TERRAIN_EXTENSIONS=1` et `TERRAIN_SUITE=1`, ou `node server.js --extensions --suite`. Pour l’essayer sur des données fictives en mémoire, lancer `node scripts/essai.js --suite` : les saisies disparaissent à la fermeture. Guide complet : [Suite métier](docs/SUITE.md).
@@ -150,6 +160,9 @@ Dans la version libre, les invitations et rappels par SMS fonctionnent avec un p
 
 **Terrain remplace-t-il un logiciel de comptabilité ?**
 Non. Il produit des factures et des avoirs en PDF et suit les règlements. La comptabilité et les transmissions électroniques réglementées ne sont pas incluses.
+
+**Comment passer de la version 0.7 à la 0.8 ?**
+Faire une sauvegarde avec la 0.7 **avant** d’installer la 0.8. La 0.8 n’ajoute aucune table et, sans `TERRAIN_SIMPLICITE`, garde l’interface et les routes de la 0.7. Voir [Mettre à jour et revenir en arrière](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière).
 
 **Comment passer de la version 0.6 à la 0.7 ?**
 Faire une sauvegarde avec la 0.6 **avant** d’installer la 0.7. La 0.7 n’ajoute aucune table et, sans `TERRAIN_SUITE`, garde la base de la 0.6. Voir [Mettre à jour et revenir en arrière](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière).

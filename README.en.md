@@ -58,6 +58,16 @@ A **customer portal** per site, opened with a time-limited link: appointments to
 
 <p align="center"><img alt="Customer portal on a phone: appointments and reports" src="docs/images/espace-client-en.png" width="560"></p>
 
+## New in version 0.8
+
+Version 0.8 adds a **customisable workspace that is turned off by default**: without activation, Terrain behaves like 0.7, with the same database, screens and routes. To turn it on, set `TERRAIN_EXTENSIONS=1`, `TERRAIN_SUITE=1` and `TERRAIN_SIMPLICITE=1`, or start `node server.js --extensions --suite --simplicite`. To try it on fictitious in-memory data, run `node scripts/essai.js --simplicite`. Full guide (French): [Customisable workspace](docs/SIMPLICITE.md).
+
+- **My day** for technicians: today’s visits, resume, instructions, morning load, guided visit, on-device dictation and photo comparison.
+- **Manager’s desk**: daily counters, visit dispatch, invoices and orders to prepare, installation templates, profitability per customer.
+- **Customer space on the phone**: revocable assistance QR label per site, with named sign-in, appointment confirmation and quote request.
+- **Nearby maintenance**: a due maintenance that fits the technician’s free time, without GPS, proposed to the manager or taken after the customer agrees.
+- **Personalisation**: Essential, Team or Full menus, favourites, page order and light or dark theme.
+
 ## New in version 0.7
 
 Version 0.7 adds a **business suite that is turned off by default**: without activation, Terrain behaves like 0.6, with the same database, screens and routes. To turn it on, set both `TERRAIN_EXTENSIONS=1` and `TERRAIN_SUITE=1`, or start `node server.js --extensions --suite`. To try it on fictitious in-memory data, run `node scripts/essai.js --suite`; entries are lost when the process stops. Full guide (French): [Business suite](docs/SUITE.md).
@@ -154,6 +164,9 @@ In the self-hosted version, SMS invitations and reminders work with a provider y
 
 **Does Terrain replace accounting software?**
 No. It produces PDF invoices and credit notes and tracks payments. Accounting and regulated electronic invoice transmission are not included.
+
+**How do I upgrade from 0.7 to 0.8?**
+Make a backup with 0.7 **before** installing 0.8. Version 0.8 adds no table and, without `TERRAIN_SIMPLICITE`, keeps the 0.7 interface and routes. See [Updating and rolling back](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière) (French).
 
 **How do I upgrade from 0.6 to 0.7?**
 Make a backup with 0.6 **before** installing 0.7. Version 0.7 adds no table and, without `TERRAIN_SUITE`, keeps the 0.6 database. See [Updating and rolling back](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière) (French).

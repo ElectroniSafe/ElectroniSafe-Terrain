@@ -2,6 +2,36 @@
 
 Les versions 0.1 à 0.3 regroupent les évolutions du pilote privé. La version 0.4.0 est la première version publique.
 
+## 0.8.0 — décembre 2026
+
+### Avant de mettre à jour
+
+- Faire une sauvegarde avec la version 0.7 **avant** d’installer la 0.8. La 0.8 n’ajoute aucune table : ses dossiers vont dans `extension_records`, et le réglage des rubriques de l’entreprise dans la table des paramètres. Sans `TERRAIN_SIMPLICITE`, l’interface, les routes et la base restent celles de la 0.7. Une base ouverte en 0.8 se rouvre en 0.7. Voir [Mettre à jour et revenir en arrière](docs/DONNEES.md#mettre-à-jour-et-revenir-en-arrière).
+
+### Ajouté
+
+- [Espace personnalisable](docs/SIMPLICITE.md), désactivé par défaut. Il demande les trois options `TERRAIN_EXTENSIONS=1`, `TERRAIN_SUITE=1` et `TERRAIN_SIMPLICITE=1`, ou `--extensions --suite --simplicite`. Toute autre valeur que 0 ou 1 bloque le démarrage. Sans lui, ses fichiers ne sont ni servis, ni chargés, ni mis en cache sur les téléphones. Pour l’essayer sur des données fictives en mémoire : `node scripts/essai.js --simplicite`.
+- **Personnalisation** : assistant de configuration avec les modèles de menu Essentiel, Équipe et Complet, rubriques selon l’activité, favoris, ordre des pages, accueil classique, conseils et thème clair, sombre ou selon l’appareil. Les choix d’affichage ne remplacent pas les droits du serveur.
+- [Ma journée](docs/JOURNEE.md) pour le technicien : visites du jour, reprise de l’intervention, accès et consignes, chargement du matin, intervention guidée en six étapes, contrôles rapides confirmés, dictée locale sur chaque ligne et comparaison avant / après de deux photos.
+- [Bureau du responsable](docs/BUREAU.md) : compteurs du jour, répartition des visites par glisser-déposer ou au doigt, préparation des factures et des commandes sans envoi, modèles d’installation, rentabilité par client avec signalement des coûts incomplets.
+- [Espace client sur téléphone](docs/RELATION.md) : étiquette QR d’assistance révocable par site, avec connexion nominative obligatoire, confirmation du rendez-vous, demande de devis dans le suivi SAV, chronologie des rapports autorisés, prochaine maintenance et identité visuelle de l’entreprise.
+- **Maintenances à proximité** : entre deux rendez-vous, le technicien autorisé cherche autour d’une visite terminée ou d’une commune les maintenances dues qui tiennent dans son temps libre, trajets, pauses, habilitations, pièces et engagements compris. Aucun GPS. Accès fermé par défaut, accordé par le responsable pour 1 à 365 jours, en proposition à valider ou en prise directe après accord du client.
+- Corbeille de sept jours réservée aux brouillons de maintenance libres sans contrat, travaux ni dossier lié.
+
+### Modifié
+
+- Une demande de proximité reste valable jusqu’au début du créneau proposé, 24 heures au plus. L’heure d’arrivée est recalculée à la validation. Le technicien voit une demande expirée sans réponse.
+- Les horaires de la recherche à proximité suivent le fuseau de l’entreprise, `TERRAIN_TZ` (`Europe/Paris` par défaut), et non celui du serveur.
+- Sans le droit de voir tous les sites, la prise directe d’une visite proche devient une proposition à valider par le responsable.
+- Les notices du responsable, du technicien et les questions fréquentes présentent l’espace personnalisable et son activation.
+
+### Protection des données
+
+- Le réglage des rubriques de l’entreprise n’expire pas et le portail client est éteint par défaut : une rubrique éteinte ne se rallume jamais seule.
+- Portail QR éteint, le champ d’étiquette est ignoré à la connexion, comme en 0.7. Une étiquette fermée ouvre la session ordinaire du compte et le refus est journalisé, sans réponse qui permettrait de tester un mot de passe.
+- Préférences personnelles 180 jours, modèles d’installation et étiquettes 365 jours, accès de proximité 1 à 365 jours, demandes purgées 24 heures après leur échéance. Le point de recherche n’est jamais enregistré. Durées dans le [registre des outils métier](docs/REGISTRE-EXTENSIONS.md).
+- La dictée utilise le moteur français local de l’appareil : aucun audio conservé ni transmis par Terrain. Aucune géolocalisation des salariés, aucun nouveau prestataire.
+
 ## 0.7.0 — décembre 2026
 
 ### Avant de mettre à jour

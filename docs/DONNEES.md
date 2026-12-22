@@ -115,6 +115,8 @@ Pour revenir à la version précédente :
 
 De la 0.6 à la 0.7 : la 0.7 n’ajoute aucune table. Avec ou sans la suite métier, la base garde le schéma de la 0.6 et ses nouveaux dossiers vont dans `extension_records`. La 0.6 peut donc rouvrir une base ouverte par la 0.7. Les dossiers de la suite y restent alors en base, sans écran, et la purge de la 0.6 les efface à leur échéance enregistrée. La sauvegarde préalable reste obligatoire.
 
+De la 0.7 à la 0.8 : la 0.8 n’ajoute aucune table. Ses dossiers vont dans `extension_records` et le réglage des rubriques de l’entreprise dans la table des paramètres (`settings`, clé `simplicite.agence`). La 0.7 peut donc rouvrir une base ouverte par la 0.8 : elle ignore ce réglage et sa purge efface les dossiers de la 0.8 à leur échéance enregistrée. La sauvegarde préalable reste obligatoire.
+
 Ne jamais rouvrir avec l’ancienne version la base déjà ouverte par la nouvelle. Une version antérieure à celle-ci n’a aucun moyen de lire ces tables : la sauvegarde préalable est alors la seule voie. À partir de cette version, si aucune sauvegarde préalable n’existe, l’option `--tables-inconnues` est acceptée pour `sauvegarder`, `restaurer`, `chiffrer` et `externaliser`. Elle affiche alors la liste des tables inconnues, les recopie telles quelles et vérifie leur empreinte ligne par ligne, sans en connaître le contenu : elles peuvent contenir des accès temporaires ou des données personnelles qu’une version récente aurait écartées. Protéger la copie en conséquence. L’option est refusée pour `exporter` et `purger`, qui pourraient oublier des données du site placées dans ces tables.
 
 ## Extraire un site

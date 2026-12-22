@@ -23,7 +23,7 @@
     <main>
       <h1>Guide du responsable</h1>
       <p class="meta">
-        ElectroniSafe Terrain version 0.7.0 · décembre 2026 · pour le compte responsable de l’entreprise
+        ElectroniSafe Terrain version 0.8.0 · décembre 2026 · pour le compte responsable de l’entreprise
       </p>
       <p>
         Ce guide accompagne pas à pas la personne qui gère l’espace Terrain de l’entreprise : réglages,
@@ -857,6 +857,166 @@
         confidentialité et dans le registre des outils métier.
       </p>
 
+      <h3 id="espace-08">Espace personnalisable de la version 0.8 (si activé)</h3>
+      <p>
+        L’espace personnalisable est <b>désactivé par défaut</b>. Il demande, en plus des outils de la 0.6 et
+        de la suite métier de la 0.7, une troisième activation par l’hébergeur ou l’administrateur du serveur.
+        Sans elle, Terrain reste identique à la 0.7. Les images ci-dessous viennent du logiciel, sur des
+        données de démonstration fictives.
+      </p>
+      <h4>Configurer l’entreprise et ses menus</h4>
+      <ol class="steps">
+        <li>
+          Ouvrez <b class="ui">Paramètres</b> puis <b class="ui">Configurer l’entreprise</b>. Choisissez un
+          point de départ : <b class="ui">Essentiel</b>, <b class="ui">Équipe</b> ou
+          <b class="ui">Complet</b>.
+        </li>
+        <li>
+          Cochez ou décochez les rubriques, gardez au moins une activité et cliquez sur
+          <b class="ui">Appliquer à l’équipe</b>. Ce réglage reste en place jusqu’à ce que vous le modifiiez.
+          Le portail client reste éteint tant que vous ne l’avez pas coché.
+        </li>
+        <li>
+          Chacun règle ensuite <b class="ui">Menus et apparence</b> : thème clair, sombre ou selon l’appareil,
+          jusqu’à quatre favoris et l’ordre des pages. Ces choix d’affichage ne changent aucun droit.
+        </li>
+      </ol>
+      <div class="pair">
+        <figure class="">
+          <img
+            src="img/responsable-configurer-entreprise.jpg"
+            alt="Fenêtre Configurer l’entreprise avec les modèles Essentiel, Équipe et Complet"
+            width="560"
+            height="820"
+          />
+          <figcaption>Configurer l’entreprise : modèle de menu et rubriques visibles.</figcaption>
+        </figure>
+        <figure class="">
+          <img
+            src="img/responsable-menus-apparence.jpg"
+            alt="Fenêtre Menus et apparence avec le thème et les raccourcis"
+            width="560"
+            height="820"
+          />
+          <figcaption>Menus et apparence : thème, favoris et ordre des pages.</figcaption>
+        </figure>
+      </div>
+      <h4>Le bureau du responsable</h4>
+      <p>
+        Le tableau de bord résume la journée : visites du jour, à affecter, en retard, à facturer et à
+        commander. <b class="ui">Répartir les visites</b> permet de glisser une visite sur un intervenant, ou
+        de la déplacer au bouton sur un écran tactile ; vérifiez la personne, la date et l’heure avant de
+        valider. <b class="ui">Préparer</b> ouvre une facture ou un bon de commande sans rien envoyer.
+        <b class="ui">Rentabilité par client</b> signale les coûts incomplets.
+      </p>
+      <figure>
+        <img
+          src="img/responsable-bureau-08.jpg"
+          alt="Tableau de bord du responsable avec les compteurs du jour"
+          width="1100"
+          height="725"
+        />
+        <figcaption>Le bureau du responsable, version 0.8.</figcaption>
+      </figure>
+      <h4>Maintenances à proximité</h4>
+      <ol class="steps">
+        <li>
+          Dans <b class="ui">Paramètres → Accès aux visites proches</b>, choisissez un technicien,
+          l’autorisation (<b class="ui">Proposer au responsable</b> ou
+          <b class="ui">Prendre après accord du client</b>), l’avance maximale sur l’échéance et la validité,
+          de 1 à 365 jours. Sans le droit de voir tous les sites, une prise directe devient une proposition à
+          valider.
+        </li>
+        <li>
+          Quand un technicien propose une visite, le bandeau du tableau de bord l’indique. Ouvrez
+          <b class="ui">Demandes de proximité</b>, vérifiez avec le client l’accès, le trajet réel et le
+          matériel, puis <b class="ui">Accepter</b> ou <b class="ui">Refuser</b>. La demande reste valable
+          jusqu’au début du créneau proposé, 24 heures au plus. À l’acceptation, l’heure d’arrivée est
+          recalculée à partir de ce moment ; elle n’est jamais avancée.
+        </li>
+      </ol>
+      <div class="pair">
+        <figure class="">
+          <img
+            src="img/responsable-acces-proximite.jpg"
+            alt="Fenêtre Accès aux visites proches"
+            width="560"
+            height="812"
+          />
+          <figcaption>Accès aux visites proches, fermé par défaut.</figcaption>
+        </figure>
+        <figure class="">
+          <img
+            src="img/responsable-proximite-validation.jpg"
+            alt="Demande de proximité à accepter ou refuser"
+            width="560"
+            height="402"
+          />
+          <figcaption>Une proposition du technicien à valider.</figcaption>
+        </figure>
+      </div>
+      <h4>Le code QR d’assistance pour vos clients</h4>
+      <ol class="steps">
+        <li>
+          Cochez <b class="ui">Espace et relation client</b> dans Configurer l’entreprise. Dans
+          <b class="ui">Relation client</b>, donnez le droit <b class="ui">Assistance</b> à un compte
+          nominatif du site et transmettez l’invitation en privé.
+        </li>
+        <li>
+          Dans <b class="ui">Code QR d’assistance à poser sur site</b>, choisissez le site, créez le code et
+          téléchargez-le pour l’impression. Testez-le avant de le poser. Le code seul ne donne aucun accès.
+        </li>
+        <li>
+          Le client scanne le code et se connecte avec son compte : il arrive sur l’assistance de ce seul
+          site.
+          <b class="ui">Remplacer ce code</b> ou <b class="ui">Révoquer</b> ferme l’ancien code ; s’il est
+          encore scanné, le client arrive sur son espace habituel avec un message, et le refus est tracé.
+        </li>
+      </ol>
+      <figure class="dialog">
+        <img
+          src="img/responsable-qr-assistance.jpg"
+          alt="Code QR d’assistance généré pour un site"
+          width="560"
+          height="482"
+        />
+        <figcaption>Le code QR d’assistance, valable un an au plus, révocable.</figcaption>
+      </figure>
+      <div class="pair">
+        <figure class="phone">
+          <img
+            src="img/client-qr-connexion.jpg"
+            alt="Connexion du client après le scan du code QR"
+            width="560"
+            height="760"
+          />
+          <figcaption>Après le scan : connexion nominative obligatoire.</figcaption>
+        </figure>
+        <figure class="phone">
+          <img
+            src="img/client-qr-assistance.jpg"
+            alt="Espace client limité à l’assistance du site"
+            width="560"
+            height="1212"
+          />
+          <figcaption>Assistance du site : demande d’intervention ou de devis.</figcaption>
+        </figure>
+        <figure class="phone">
+          <img
+            src="img/client-espace-08.jpg"
+            alt="Espace client avec la prochaine maintenance"
+            width="560"
+            height="1212"
+          />
+          <figcaption>Connexion habituelle : prochaine maintenance et rendez-vous à confirmer.</figcaption>
+        </figure>
+      </div>
+      <p>
+        Les rubriques choisies pour l’entreprise n’expirent pas. Les préférences personnelles sont gardées 180
+        jours, les modèles d’installation et les codes QR 365 jours. Le point de départ d’une recherche à
+        proximité n’est jamais enregistré. Aucune géolocalisation des techniciens.
+      </p>
+
       <h2 id="rgpd">9. Durées de conservation et RGPD</h2>
       <div class="law">
         <p>
@@ -1030,7 +1190,7 @@
       </ol>
 
       <p class="foot">
-        ElectroniSafe Terrain · notice d’utilisation du responsable · version 0.7.0. Captures réalisées avec
+        ElectroniSafe Terrain · notice d’utilisation du responsable · version 0.8.0. Captures réalisées avec
         des données fictives. Questions : <a href="faq.html">questions fréquentes</a> ou
         contact@electronisafe.fr.
       </p>
