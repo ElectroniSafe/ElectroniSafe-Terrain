@@ -44,6 +44,15 @@ async function run() {
     );
     await p.goto(url);
     await p.waitForSelector('h1');
+    // Le portail client est éteint par défaut : le responsable le coche dans Configurer l’entreprise.
+    await p.evaluate(async () => {
+      await request('simplicite/agence', {
+        version: db.simplicite.version,
+        modules: { ...db.simplicite.modules, portail: true },
+      });
+      await load();
+    });
+    if (!(await p.evaluate(() => db.simplicite.modules.portail))) throw Error('Portail non activé');
 
     await p.evaluate(async () => {
       await load();
@@ -101,6 +110,8 @@ async function run() {
     };
     await login(target);
     await p.waitForSelector('.es-next span');
+    // Le bloc doit occuper la largeur du contenu, pas une colonne écrasée sur le bord.
+    assert((await p.locator('.es-next').boundingBox()).width > 300, 'Prochaine maintenance écrasée');
     await width();
     assert.equal(await p.locator('.es-intro small').innerText(), 'Accueil fictif');
     const btn = p.locator('[data-es=confirm]').first();

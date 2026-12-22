@@ -155,7 +155,7 @@ const Espace = (() => {
             : m?.status === 'approved' || m?.status === 'confirmed'
               ? 'Rendez-vous confirmé'
               : 'Rendez-vous prévu';
-    return `<aside class="es-next"><strong>Prochaine maintenance</strong>${m ? `<span>${when(m)}</span><small>${note}</small>` : '<small>Aucune date communiquée pour ce site.</small>'}</aside>`;
+    return `<section class="es-next" aria-label="Prochaine maintenance"><strong>Prochaine maintenance</strong>${m ? `<span>${when(m)}</span><small>${note}</small>` : '<small>Aucune date communiquée pour ce site.</small>'}</section>`;
   }
   function client(root, accountToken = '', assistance = false, notice = '') {
     let token = accountToken || location.hash.slice(1),
