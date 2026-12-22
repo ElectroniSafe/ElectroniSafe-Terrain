@@ -119,3 +119,11 @@ Le responsable gère aussi les factures, les avoirs, les règlements, les envois
 Les nouvelles routes demandent les deux options décrites dans [Suite métier](SUITE.md). Un changement de rôle ou de délégation est vérifié sur le serveur. Les paramètres sensibles, la configuration des droits, les demandes d’exercice des droits et les contrôles d’import restent réservés au responsable. N’accorder que les rubriques nécessaires, avec une date de fin. Ne jamais transmettre un lien d’activation à une boîte collective.
 
 Une copie déconnectée ne reçoit les retraits d’accès qu’au retour du réseau. Protéger le téléphone, verrouiller le coffre, synchroniser puis effacer la tournée à la fin de la journée. Les nouvelles procédures expirent indépendamment des brouillons. En cas de départ, retirer le compte, vérifier les terminaux, les copies et les passations. Les services de supervision lisent des dépôts autorisés et ne commandent aucun équipement.
+
+## Espace personnalisable
+
+Les commandes du [nouvel espace](SIMPLICITE.md) nécessitent les trois options de démarrage. Les préférences des menus ne changent pas les droits existants. Seul le responsable peut modifier les rubriques d’entreprise, gérer les accès de proximité ou restaurer une visite. Le chargement d’une page et chaque action vérifient l’identité du compte côté serveur.
+
+L’accès de proximité est distinct de la gestion générale du planning et fermé par défaut. Ne l’ouvrez qu’aux intervenants qui en ont besoin. Préférez la proposition au responsable. La prise directe exige une confirmation de l’accord du client par le technicien. Cette déclaration ne tient pas lieu de signature. Le serveur utilise une référence temporaire liée au technicien, vérifie les versions, les disponibilités et les contraintes avant affectation et ignore les champs de planning fournis par le navigateur lors de la prise. La recherche ne donne pas accès aux fiches d’autres sites.
+
+Une personne ayant un accès de proximité peut déduire qu’une visite est prévue dans une commune et estimer son éloignement. Cet accès mérite une révision régulière. Désactivez-le à tout changement de mission. À la restauration d’une sauvegarde, vérifiez les délégations et les étiquettes avant de rouvrir l’instance. Les étiquettes d’assistance n’accordent aucun droit sans authentification nominative et autorisation sur le site.

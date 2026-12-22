@@ -179,3 +179,7 @@ Avant de [configurer un prestataire](TOURNEES.md), consigner son identité, le p
 Les factures PDF, les avoirs et les règlements sont conservés ensemble. Le calcul suit le réglage de durée des rapports et la dernière date du groupe. L’archivage du site retire son partage sans détruire les pièces. Vérifier les échéances et signaler les exceptions dans la liste des données à effacer. Les références provenant d’une facturation externe suivent leur propre circuit.
 
 Les [SMS](SMS.md) sont désactivés par défaut. Les paramètres d’accord et de programmation du site sont retirés des copies de restauration. Reprendre contact et contrôler les destinataires avant toute réactivation. Les [fiches techniques](BIBLIOTHEQUE.md) sont communes à l’entreprise. Ne pas y inscrire les coordonnées, codes ou installations particulières des clients.
+
+## Réglages, brouillons et proximité
+
+La [notice de l’espace personnalisable](SIMPLICITE.md) précise comment exporter et effacer les réglages, annuler les demandes de proximité ou retirer un brouillon. Le [registre des extensions](REGISTRE-EXTENSIONS.md) indique les durées, les destinataires et les précautions après restauration. Les dossiers utilisent les tables existantes. Retirer l’option ne suspend pas les purges quotidiennes. Les archives déjà créées et les documents téléchargés doivent être gérés séparément.

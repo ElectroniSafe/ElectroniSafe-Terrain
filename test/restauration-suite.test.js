@@ -169,14 +169,30 @@ function prepareSource(file, day) {
     s.db
       .prepare('INSERT INTO sessions(id,userId,expires) VALUES(?,?,?)')
       .run(randomUUID(), userId, Date.now() + 3600000);
-    const transient = [pending, option, signal],
-      permanent = [document, incident, chantier, cycle];
+    // Les dossiers facultatifs passent par le même circuit que les données de la suite.
+    const options = records(s, 'simplicite');
+    const request = put('simplicite', 'demande', { userId, jobId: 'visite', until: Date.now() + 300000 }, 1);
+    const trash = put('simplicite', 'corbeille', { date: day, time: '09:00', duration: 30 }, 7);
+    const access = options.insert('acces', { userId, mode: 'proposer', advance: 0 }, { days: 7 });
+    const prefs = options.insert('vue', { userId, theme: 'clair' }, { days: 180 });
+    const company = options.insert('agence', { modules: { portail: true } }, { days: 365 });
+    const template = records(s, 'bureau').insert(
+      'modele',
+      { name: 'Modèle fictif', lines: [{ id: catalogId, version: 1, qty: 1 }] },
+      { days: 365 },
+    );
+    const label = put('relation', 'etiquette', {}, 365);
+    const transient = [pending, option, signal, request],
+      permanent = [document, incident, chantier, cycle, company, template, label];
     return {
       photos,
       expected: fingerprint(s.db),
       rows: dossierRows(s),
       transient,
       permanent,
+      trash,
+      access,
+      prefs,
       contact,
       right,
       article,
@@ -243,7 +259,9 @@ function simulate(file, day, source) {
     assert.ok(dashboard().history.some((x) => x.day === now && !x.ok));
     assert.ok(source.transient.every((id) => !present(id)));
     assert.ok(present(source.contact) && present(source.right));
+    assert.ok(present(source.trash) && present(source.access));
     at(7);
+    assert.ok(!present(source.trash) && !present(source.access));
     assert.equal(present(source.contact), false);
     assert.equal(present(source.right), false);
     at(29);
@@ -266,6 +284,9 @@ function simulate(file, day, source) {
     assert.deepEqual(prepare(s, s.get('users', userId), day).procedures.docs, []);
     assert.ok(source.permanent.every(present));
     assert.ok(dashboard().history.every((h) => h.day > plus(day, 0, 60)));
+    assert.ok(present(source.prefs));
+    at(180);
+    assert.ok(!present(source.prefs));
     at(365);
     assert.ok(source.permanent.every((id) => !present(id)));
     assert.equal(dashboard().history[0].day, now);
